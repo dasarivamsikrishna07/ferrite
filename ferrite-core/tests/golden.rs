@@ -165,8 +165,10 @@ fn all_ops_match_pytorch() {
         let st = SafeTensors::load(&path).unwrap();
         let case = path.file_stem().unwrap().to_string_lossy().to_string();
         let op = st.metadata.get("op").cloned().unwrap_or_default();
-        if op.starts_with("gpt_") {
-            continue; // whole-model cases are checked in ferrite-nn/tests/gpt.rs
+        if op.is_empty() || op.starts_with("gpt_") {
+            // whole-model cases: gpt_* in ferrite-nn/tests/gpt.rs, and files with no op
+            // (gpt2_124m_logits, made by make_gpt2_logits.py) in ferrite-nn/tests/gpt2_weights.rs
+            continue;
         }
         let params: Value = st
             .metadata
