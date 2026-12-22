@@ -1,5 +1,6 @@
 # build output
 /target/
+/target-*/
 
 # training runs: checkpoints, logs and samples are reproducible from the commands in the README
 /runs/

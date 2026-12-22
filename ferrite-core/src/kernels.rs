@@ -4,7 +4,60 @@
 use rayon::prelude::*;
 
 /// Rows below this many multiply-adds run serially: thread hand-off would cost more than it saves.
-const PAR_THRESHOLD: usize = 1 << 15;
+pub const PAR_THRESHOLD: usize = 1 << 15;
+
+/// √(2/π), the constant inside GPT-2's tanh GELU.
+pub const GELU_C: f32 = 0.797_884_6;
+/// The cubic coefficient of GPT-2's tanh GELU.
+pub const GELU_A: f32 = 0.044_715;
+
+/// GELU, tanh approximation (GPT-2): 0.5·x·(1 + tanh(√(2/π)·(x + 0.044715·x³))).
+#[inline]
+pub fn gelu(x: f32) -> f32 {
+    0.5 * x * (1.0 + (GELU_C * (x + GELU_A * x * x * x)).tanh())
+}
+
+/// In place: row ← softmax(scale · row), max-subtracted so large values don't overflow.
+#[inline]
+pub fn softmax_scaled(row: &mut [f32], scale: f32) {
+    let mx = row.iter().fold(f32::NEG_INFINITY, |m, &x| m.max(x * scale));
+    let mut z = 0.0f32;
+    for x in row.iter_mut() {
+        *x = (*x * scale - mx).exp();
+        z += *x;
+    }
+    for x in row.iter_mut() {
+        *x /= z;
+    }
+}
+
+/// LayerNorm of every `c`-long row of `x` into `out`: (x − mean) / sqrt(var + eps) · w + b with the
+/// biased variance. The exact arithmetic of `Tensor::layernorm`, which calls this.
+pub fn layernorm_rows(
+    x: &[f32],
+    w: &[f32],
+    b: &[f32],
+    eps: f32,
+    out: &mut [f32],
+) -> Vec<(f32, f32)> {
+    let c = w.len();
+    let stats: Vec<(f32, f32)> = x
+        .chunks(c)
+        .map(|xr| {
+            let mu = xr.iter().sum::<f32>() / c as f32;
+            let var = xr.iter().map(|v| (v - mu) * (v - mu)).sum::<f32>() / c as f32;
+            (mu, 1.0 / (var + eps).sqrt())
+        })
+        .collect();
+    for_rows(out, c, |r, row| {
+        let (mu, rs) = stats[r];
+        let xr = &x[r * c..(r + 1) * c];
+        for j in 0..c {
+            row[j] = (xr[j] - mu) * rs * w[j] + b[j];
+        }
+    });
+    stats
+}
 
 /// out[b] = a[b] @ w[b or shared]: a is [batch, m, k], w is [batch?, k, n], out is [batch, m, n].
 ///

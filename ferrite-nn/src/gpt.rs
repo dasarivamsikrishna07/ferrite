@@ -6,6 +6,8 @@
 
 use ferrite_core::{Tensor, safetensors};
 
+use crate::kv_cache::KvCache;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Config {
     pub vocab_size: usize,
@@ -64,7 +66,7 @@ pub struct Gpt {
     pub lnf_b: Tensor,
 }
 
-const LN_EPS: f32 = 1e-5;
+pub(crate) const LN_EPS: f32 = 1e-5;
 
 /// Sample an index from logits: keep the top-k, apply temperature, softmax, draw.
 fn sample(logits: &[f32], temperature: f32, top_k: usize, rng: &mut u64) -> usize {
@@ -225,8 +227,13 @@ impl Gpt {
         self.forward(ids, b, t).cross_entropy(targets)
     }
 
-    /// Sample `n` new tokens after `prompt` (temperature + top-k). Recomputes the whole window each
-    /// step: simple and exact. A KV cache (reuse past keys/values) is the planned speed-up.
+    /// Sample `n` new tokens after `prompt` (temperature + top-k; `temperature <= 0` is greedy).
+    /// Returns the prompt followed by the new tokens.
+    ///
+    /// Uses the KV cache ([`KvCache`]): the prompt is prefilled once, then each step runs one token.
+    /// The model only sees the last `ctx_len` tokens; once the sequence is longer than that, every
+    /// step re-prefills the sliding window (positions shift, so the cached keys no longer apply).
+    /// That is exactly what [`Gpt::generate_uncached`] computes, so both return the same tokens.
     pub fn generate(
         &self,
         prompt: &[usize],
@@ -235,6 +242,42 @@ impl Gpt {
         top_k: usize,
         seed: u64,
     ) -> Vec<usize> {
+        assert!(!prompt.is_empty(), "generate needs a non-empty prompt");
+        let ctx = self.cfg.ctx_len;
+        let mut ids = prompt.to_vec();
+        if n == 0 {
+            return ids;
+        }
+        let mut rng = seed.wrapping_mul(0x2545_F491_4F6C_DD1D) | 1;
+        let mut cache = KvCache::new(&self.cfg);
+        let mut logits = self.next_logits(&ids[ids.len().saturating_sub(ctx)..], &mut cache);
+        for step in 0..n {
+            let next = sample(&logits, temperature, top_k, &mut rng);
+            ids.push(next);
+            if step + 1 == n {
+                break;
+            }
+            logits = if ids.len() <= ctx {
+                self.next_logits(&[next], &mut cache)
+            } else {
+                cache.clear();
+                self.next_logits(&ids[ids.len() - ctx..], &mut cache)
+            };
+        }
+        ids
+    }
+
+    /// [`Gpt::generate`] without the cache: re-runs the full forward over the whole window for every
+    /// token. Kept as the reference the cached path is tested and benchmarked against.
+    pub fn generate_uncached(
+        &self,
+        prompt: &[usize],
+        n: usize,
+        temperature: f32,
+        top_k: usize,
+        seed: u64,
+    ) -> Vec<usize> {
+        assert!(!prompt.is_empty(), "generate needs a non-empty prompt");
         let mut ids = prompt.to_vec();
         let mut rng = seed.wrapping_mul(0x2545_F491_4F6C_DD1D) | 1;
         ferrite_core::no_grad(|| {

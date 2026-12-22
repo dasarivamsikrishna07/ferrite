@@ -283,7 +283,39 @@ sampler must stop or slide a window (re-prefilling the last 1024 tokens).
 
 The KV cache is an inference-only path: no tape and no gradients.
 
-> [code reference: filled in after implementation — sampler and KV-cache data structure]
+**In Ferrite** ([`ferrite-nn/src/kv_cache.rs`](../../ferrite-nn/src/kv_cache.rs)):
+
+- `KvCache` holds, per layer, one `Vec<f32>` of keys and one of values laid out `[position, C]`
+  (head `h` of position `j` is the slice `j·C + h·D .. j·C + (h+1)·D`), preallocated to the context
+  length, plus the number of cached positions. Batch size is 1: one cache per sequence.
+- `Gpt::forward_cached(ids, &mut cache)` runs only the new positions: embeddings at positions
+  `cache.len() ..`, then per layer LayerNorm → one qkv matmul for the new rows → append their k, v
+  to the cache → each new query attends to cached keys `0..=its own position` → output projection →
+  MLP. A prompt goes in as one call (prefill), each generated token as a one-token call (decode).
+  `next_logits` is the same but applies the output head to the last position only.
+- It works on plain slices with the same kernels as the tensor ops (`ferrite_core::kernels`:
+  matmul, LayerNorm, softmax, GELU) and the same summation order, so its logits are not just close
+  to `Gpt::forward`'s, they are bit-identical (`ferrite-nn/tests/kv_cache.rs` checks every position
+  to 1e-5 relative and reports how many differ; none do). A one-row decode matmul splits the output
+  columns across threads, since the shared kernel parallelises over rows and a decode step has one.
+- `Gpt::generate` uses it. Past the context length it slides the window: positions shift, so the
+  cache is cleared and the last `ctx_len` tokens are re-prefilled each step. That is exactly what the
+  uncached loop computes, and the test checks both return identical tokens (greedy and sampled).
+  `Gpt::generate_uncached` keeps the old full-recompute loop as the reference.
+
+`cargo run -p ferrite-nn --release --example bench_generate` measures both (greedy, random weights,
+asserting identical tokens). Measured on the i5-1235U while another training job was using most of
+the CPU, so treat the absolute numbers as a lower bound; the ratio is the point:
+
+| model | tokens | without cache | with cache | speed-up |
+|---|---|---|---|---|
+| 6 layers × 384, ctx 512, vocab 512 (11.0M) | 16-token prompt + 256 | 1.4 tok/s | 52.0 tok/s | 38× |
+| GPT-2 small shape (124.4M) | 16-token prompt + 32 | 0.3 tok/s | 3.0 tok/s | 9× |
+
+The gap grows with sequence length, because the uncached loop's cost per token grows with $T$ and the
+cached one's barely does. At GPT-2 size a decode step is bound by reading the weights (~500 MB per
+token in f32), so the next speed-ups are lower precision and batching several sequences per step, not
+more cache.
 
 ## 13. Sampling: temperature and top-k
 

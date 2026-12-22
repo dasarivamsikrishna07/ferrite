@@ -9,7 +9,9 @@
 //! row-major and ops that rearrange memory (permute, narrow) copy. That keeps every kernel simple,
 //! and the CPU engine is the reference the CUDA backend is tested against.
 
-mod kernels;
+/// The raw CPU kernels on plain slices, public so inference paths without autograd (the KV-cache
+/// decoder in ferrite-nn) run exactly the same arithmetic as the tensor ops.
+pub mod kernels;
 mod ops;
 pub mod safetensors;
 mod tensor;

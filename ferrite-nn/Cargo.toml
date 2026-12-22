@@ -8,3 +8,9 @@ rust-version.workspace = true
 
 [dependencies]
 ferrite-core = { path = "../ferrite-core" }
+rayon.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# examples/generate_gpt2.rs and tests/gpt2_weights.rs tokenize with the exact GPT-2 BPE
+ferrite-tok = { path = "../ferrite-tok" }

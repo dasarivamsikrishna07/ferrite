@@ -28,6 +28,7 @@ implemented in this repository. PyTorch appears only in `reference/`, as the ans
 | The model can learn | overfits one batch: loss 3.035 → 0.024 |
 | Training resumes **bit-identically** after a crash | `tests/checkpoint.rs`: stop, reload into a fresh process, continue → identical losses and weights |
 | The tokenizer is GPT-2's tokenizer | identical ids to `tiktoken` on 29 edge cases and on 22.5 MB of TinyStories (5,532,654 tokens) |
+| KV-cache generation is exact | cached logits are bit-identical to the full forward at every position (prefill, one token at a time, and mixed), and `generate` returns the same tokens as the uncached loop, greedy and sampled, including past the context window (`tests/kv_cache.rs`) |
 
 Numbers come from the test suite on an i5-1235U laptop (12 threads, no GPU). Nothing in this table is
 an estimate.
@@ -37,7 +38,7 @@ an estimate.
 | crate | what it is |
 |---|---|
 | [`ferrite-core`](ferrite-core) | `Tensor` (f32, row-major) with define-by-run reverse-mode autograd. Ops: add, mul (broadcast), matmul (batched), permute/transpose/reshape/narrow, sum, mean, softmax, causal softmax, GELU, LayerNorm, embedding, fused cross-entropy. Rayon CPU kernels; safetensors I/O. |
-| [`ferrite-nn`](ferrite-nn) | GPT-2 (pre-LayerNorm, tied embeddings, GPT-2 initialisation), AdamW with decoupled weight decay, warmup + cosine LR, global-norm clipping, sampling (temperature, top-k), resumable checkpoints. |
+| [`ferrite-nn`](ferrite-nn) | GPT-2 (pre-LayerNorm, tied embeddings, GPT-2 initialisation), AdamW with decoupled weight decay, warmup + cosine LR, global-norm clipping, sampling (temperature, top-k), resumable checkpoints, KV-cache inference, a loader for Hugging Face GPT-2 `model.safetensors`. |
 | [`ferrite-tok`](ferrite-tok) | Byte-level BPE: exact GPT-2 encoding (154 MB/s on 12 threads), a deterministic trainer, and a from-scratch pre-tokenizer validated against the GPT-2 regex. See its [README](ferrite-tok/README.md). |
 | [`reference/`](reference) | PyTorch scripts that generate the golden test files and cross-check them against Hugging Face. |
 
@@ -49,6 +50,19 @@ cargo test --workspace --release          # all tests, including the PyTorch gol
 # train a small character-level GPT on any text file (CPU, resumable)
 cargo run -p ferrite-nn --release --example train_char -- my_text.txt --steps 3000 --out runs/demo
 # stop it any time; the same command continues from the last checkpoint
+
+# generation speed with and without the KV cache (random weights; both must give the same tokens)
+cargo run -p ferrite-nn --release --example bench_generate
+```
+
+To run OpenAI's GPT-2 124M, download Hugging Face's
+[`model.safetensors`](https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors)
+(548 MB) to `ferrite-nn/testdata/gpt2/model.safetensors` (or set `FERRITE_GPT2_WEIGHTS`), then:
+
+```bash
+cargo run -p ferrite-nn --release --example generate_gpt2 -- "The meaning of life is"
+reference/.venv/Scripts/python.exe reference/make_gpt2_logits.py      # golden logits from Hugging Face
+cargo test -p ferrite-nn --release --test gpt2_weights -- --nocapture  # ferrite vs those logits
 ```
 
 `train_char` writes `runs/<name>/log.csv` (loss curve), `samples.txt` (a generated sample every
@@ -92,8 +106,10 @@ plan for the language model: architecture, the compute budget on free GPUs, and 
 - [x] GPT-2 model, AdamW, schedule, clipping, checkpoints, sampling
 - [x] Exact GPT-2 BPE tokenizer and trainer
 - [x] CPU training demo (char-level)
-- [ ] KV cache for generation
-- [ ] Load OpenAI's GPT-2 124M weights and match Hugging Face logits
+- [x] KV cache for generation (exact, see above; `--example bench_generate` measures the speed-up)
+- [ ] Load OpenAI's GPT-2 124M weights and match Hugging Face logits: the loader, the test
+  (`ferrite-nn/tests/gpt2_weights.rs`), the golden-file script (`reference/make_gpt2_logits.py`) and
+  `--example generate_gpt2` are written; the check against the real 548 MB weights has not been run yet
 - [ ] CUDA backend (cudarc + cuBLAS + fused kernels), mixed precision (fp16 + fp32 master weights)
 - [ ] **Ember**: train on FineWeb-Edu on Kaggle T4s, evaluate on HellaSwag and val loss vs GPT-2
 

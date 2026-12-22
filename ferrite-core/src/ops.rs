@@ -5,11 +5,8 @@
 //! gradient of the loss w.r.t. this op's output and accumulates gradients into its inputs.
 //! Derivations: docs/guide/03-backward-derivations.md.
 
-use crate::kernels;
+use crate::kernels::{self, GELU_A, GELU_C, gelu};
 use crate::tensor::{Tensor, numel};
-
-const GELU_C: f32 = 0.797_884_6; // sqrt(2/pi)
-const GELU_A: f32 = 0.044_715;
 
 pub(crate) enum Op {
     Add {
@@ -288,10 +285,6 @@ fn narrow_dims(shape: &[usize], dim: usize) -> (usize, usize, usize) {
     (outer, shape[dim], inner)
 }
 
-fn gelu(x: f32) -> f32 {
-    0.5 * x * (1.0 + (GELU_C * (x + GELU_A * x * x * x)).tanh())
-}
-
 fn gelu_grad(x: f32) -> f32 {
     let u = GELU_C * (x + GELU_A * x * x * x);
     let t = u.tanh();
@@ -549,17 +542,7 @@ impl Tensor {
         let mut out = self.to_vec();
         kernels::for_rows(&mut out, c, |r, row| {
             let valid = if causal { r % t + 1 } else { c };
-            let mx = row[..valid]
-                .iter()
-                .fold(f32::NEG_INFINITY, |m, &x| m.max(x * scale));
-            let mut z = 0.0f32;
-            for x in row[..valid].iter_mut() {
-                *x = (*x * scale - mx).exp();
-                z += *x;
-            }
-            for x in row[..valid].iter_mut() {
-                *x /= z;
-            }
+            kernels::softmax_scaled(&mut row[..valid], scale);
             row[valid..].iter_mut().for_each(|x| *x = 0.0);
         });
         let saved = out.clone();
@@ -588,26 +571,9 @@ impl Tensor {
         let x = self.data();
         let (wd, bd) = (w.data(), b.data());
         let rows = x.len() / c;
-        // per-row statistics first (cheap), then the normalised rows in parallel
-        let stats: Vec<(f32, f32)> = x
-            .chunks(c)
-            .map(|xr| {
-                let mu = xr.iter().sum::<f32>() / c as f32;
-                let var = xr.iter().map(|v| (v - mu) * (v - mu)).sum::<f32>() / c as f32;
-                (mu, 1.0 / (var + eps).sqrt())
-            })
-            .collect();
         let mut out = vec![0.0f32; x.len()];
-        // plain slices (RefCell guards are not Sync, slices are)
-        let (xs, ws, bs): (&[f32], &[f32], &[f32]) = (&x, &wd, &bd);
-        kernels::for_rows(&mut out, c, |r, row| {
-            let (mu, rs) = stats[r];
-            let (wd, bd) = (ws, bs);
-            let xr = &xs[r * c..(r + 1) * c];
-            for j in 0..c {
-                row[j] = (xr[j] - mu) * rs * wd[j] + bd[j];
-            }
-        });
+        // per-row statistics first (cheap), then the normalised rows in parallel
+        let stats = kernels::layernorm_rows(&x, &wd, &bd, eps, &mut out);
         let (mean, rstd): (Vec<f32>, Vec<f32>) = stats.into_iter().unzip();
         debug_assert_eq!(mean.len(), rows);
         drop((x, wd, bd));

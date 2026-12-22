@@ -29,6 +29,24 @@ impl SafeTensors {
     }
 
     pub fn parse(bytes: &[u8]) -> io::Result<SafeTensors> {
+        SafeTensors::parse_filtered(bytes, |_| true)
+    }
+
+    /// Load only the tensors whose name passes `keep`. Skipped tensors are not decoded and their
+    /// dtype is not checked (e.g. Hugging Face GPT-2 files also hold the attention-mask buffers,
+    /// which are not parameters).
+    pub fn load_filtered(
+        path: impl AsRef<Path>,
+        keep: impl Fn(&str) -> bool,
+    ) -> io::Result<SafeTensors> {
+        let path = path.as_ref();
+        let bytes = fs::read(path)
+            .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))?;
+        SafeTensors::parse_filtered(&bytes, keep)
+    }
+
+    /// [`SafeTensors::parse`] keeping only the tensors whose name passes `keep`.
+    pub fn parse_filtered(bytes: &[u8], keep: impl Fn(&str) -> bool) -> io::Result<SafeTensors> {
         if bytes.len() < 8 {
             return Err(bad("file too short"));
         }
@@ -49,9 +67,15 @@ impl SafeTensors {
                 }
                 continue;
             }
+            if !keep(name) {
+                continue;
+            }
             let dtype = info["dtype"].as_str().unwrap_or("");
             if dtype != "F32" {
-                return Err(bad(format!("{name}: only F32 supported, got {dtype}")));
+                return Err(bad(format!(
+                    "{name}: dtype {dtype} is not supported; ferrite reads F32 only \
+                     (re-save the file as float32)"
+                )));
             }
             let shape: Vec<usize> = info["shape"]
                 .as_array()

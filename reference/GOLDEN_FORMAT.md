@@ -94,3 +94,12 @@ Cross-checks done by the generator: each explicit implementation equals the torc
 F.scaled_dot_product_attention(is_causal=True)). `verify_hf_gpt2.py` loads gpt_tiny's parameters into a randomly
 initialised Hugging Face `GPT2LMHeadModel`, with no download, and checks that logits, loss and every gradient
 match in float64. `check_golden.py` re-validates every file.
+
+## Appendix C: GPT-2 124M logits (`gpt2_124m_logits.safetensors`)
+
+Not an op case: written by `reference/make_gpt2_logits.py` from OpenAI's GPT-2 weights (the Hugging Face
+`openai-community/gpt2` `model.safetensors`, F32, 548 MB, not in the repository) and read by
+`ferrite-nn/tests/gpt2_weights.rs`, which loads the same file with `Gpt::from_hf_gpt2`. Tensors: `ids` [T] (prompt
+ids, F32 integers), `logits_last` [50257], `cols` [K] (every 97th vocab id), `logits_cols` [T, K], `greedy` [16]
+(greedy continuation, full forward per step) and `greedy_margin` [16] (top-1 minus top-2 logit per step). Metadata:
+`prompt`, `weights_sha256`, versions, `f32_vs_f64`, and `atol` = max(10 × f32_vs_f64, 1e-4), `rtol` = 1e-5.
