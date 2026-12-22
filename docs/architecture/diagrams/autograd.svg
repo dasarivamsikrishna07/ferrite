@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640" role="img" aria-label="Autograd worked example: L equals (a times b plus a) squared at a = 2 and b = 3 gives L = 64, gradient of a = 64, gradient of b = 32. Side panel explains the Tensor structure and the backward algorithm.">
+<title>Autograd worked example: L equals (a times b plus a) squared at a = 2 and b = 3 gives L = 64, gradient of a = 64, gradient of b = 32. Side panel explains the Tensor structure and the backward algorithm.</title>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F2328"/></marker>
+  <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#CF222E"/></marker>
+  <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8250DF"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="999" height="639" rx="12" fill="#FFFFFF" stroke="#D0D7DE"/>
+<text x="32" y="44" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Autograd: how gradients are computed (ferrite-core)</text>
+<text x="32" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Worked example L = (a·b + a)² at a = 2, b = 3   ·   black = forward value, red = gradient ∂L/∂·</text>
+<path d="M134 214 L260 312" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M134 372 L258 336" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M320 312 L440 248" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M134 202 L436 226" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M504 230 L616 230" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<circle cx="100" cy="200" r="34" fill="#DDF4FF" stroke="#0969DA" stroke-width="1.6"/>
+<text x="100" y="205" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="15" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">a</text>
+<text x="100" y="156" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">2</text>
+<text x="100" y="254" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">ā = 64</text>
+<circle cx="100" cy="380" r="34" fill="#DDF4FF" stroke="#0969DA" stroke-width="1.6"/>
+<text x="100" y="385" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="15" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">b</text>
+<text x="100" y="336" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">3</text>
+<text x="100" y="434" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">b̄ = 32</text>
+<circle cx="290" cy="330" r="34" fill="#FFF8C5" stroke="#9A6700" stroke-width="1.6"/>
+<text x="290" y="335" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="15" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">×</text>
+<text x="290" y="286" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">c = 6</text>
+<text x="290" y="384" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">c̄ = 16</text>
+<circle cx="470" cy="230" r="34" fill="#FFF8C5" stroke="#9A6700" stroke-width="1.6"/>
+<text x="470" y="235" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="15" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">+</text>
+<text x="470" y="186" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">d = 8</text>
+<text x="470" y="284" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">d̄ = 16</text>
+<circle cx="650" cy="230" r="34" fill="#FFEBE9" stroke="#CF222E" stroke-width="1.6"/>
+<text x="650" y="235" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="15" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">x²</text>
+<text x="650" y="186" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">L = 64</text>
+<text x="650" y="284" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">L̄ = 1</text>
+<text x="560" y="300" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="500" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">d̄ = 2·d·L̄ = 16</text>
+<text x="380" y="330" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="500" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">c̄ = d̄ = 16</text>
+<text x="380" y="158" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="500" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">ā += d̄ = 16</text>
+<text x="150" y="300" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="500" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">ā += c̄·b = 48  → 64</text>
+<text x="190" y="455" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="500" fill="#CF222E" text-anchor="middle" xml:space="preserve" style="white-space:pre">b̄ = c̄·a = 32</text>
+<text x="100" y="520" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Check by algebra: ∂L/∂a = 2(ab+a)(b+1) = 64,  ∂L/∂b = 2(ab+a)·a = 32.</text>
+<text x="100" y="542" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">a feeds two ops, so its gradient is the SUM of both paths (16 + 48).</text>
+<rect x="740" y="96" width="236" height="512" rx="10" fill="#EEF1F4" stroke="#D0D7DE"/>
+<text x="756" y="126" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">What a Tensor is</text>
+<text x="756" y="146" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Tensor(Rc&lt;Inner&gt;)</text>
+<text x="756" y="166" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Inner {</text>
+<text x="756" y="186" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">  shape, data: Vec&lt;f32&gt;</text>
+<text x="756" y="206" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">  grad: Option&lt;Vec&lt;f32&gt;&gt;</text>
+<text x="756" y="226" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">  requires_grad: bool</text>
+<text x="756" y="246" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">  op: Option&lt;Op&gt;</text>
+<text x="756" y="266" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">}</text>
+<text x="756" y="286" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8" font-weight="400" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre"></text>
+<text x="756" y="294" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Op::Mul { a, b } holds its</text>
+<text x="756" y="314" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">inputs, so the graph is just</text>
+<text x="756" y="334" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">pointers between tensors.</text>
+<text x="756" y="354" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="8" font-weight="400" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre"></text>
+<text x="756" y="362" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">backward()</text>
+<text x="756" y="382" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">1. Forward ops record the graph</text>
+<text x="756" y="402" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">   as they run (define-by-run).</text>
+<text x="756" y="422" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">2. Topological sort, iterative</text>
+<text x="756" y="442" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">   (no recursion: 20k-deep ok).</text>
+<text x="756" y="462" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">3. Seed L̄ = 1, then visit nodes</text>
+<text x="756" y="482" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">   in reverse order: each Op's</text>
+<text x="756" y="502" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">   hand-written backward adds</text>
+<text x="756" y="522" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">   into its inputs' grads (+=).</text>
+<text x="756" y="542" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">4. no_grad(|| …) skips graph</text>
+<text x="756" y="562" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">   building for inference.</text>
+</svg>

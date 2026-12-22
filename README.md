@@ -74,6 +74,13 @@ Details in [docs/guide/06-verification.md](docs/guide/06-verification.md).
 
 ## Documentation
 
+**[Architecture](docs/architecture/README.md)** is the map, with diagrams drawn from the code: the
+system, the GPT model with exact GPT-2 parameter counts, a transformer block, attention shape by shape,
+autograd on a worked example, the training step, checkpoints, the KV cache, the tokenizer and the
+verification chain.
+
+[![Ferrite system overview](docs/architecture/diagrams/system.svg)](docs/architecture/README.md)
+
 [`docs/guide/`](docs/guide) is a 10-chapter guide written for someone new to the topic:
 tensors and strides → autograd → **derivations of every backward pass** → the transformer →
 training → verification → GPUs → evaluation → interview Q&A. [`docs/ember/`](docs/ember) holds the

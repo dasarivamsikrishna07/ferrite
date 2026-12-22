@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1080" viewBox="0 0 1000 1080" role="img" aria-label="GPT model: token and position embeddings, n_layer pre-LayerNorm transformer blocks with residual connections, final LayerNorm, tied LM head, cross-entropy loss. GPT-2 small has 124,439,808 parameters.">
+<title>GPT model: token and position embeddings, n_layer pre-LayerNorm transformer blocks with residual connections, final LayerNorm, tied LM head, cross-entropy loss. GPT-2 small has 124,439,808 parameters.</title>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F2328"/></marker>
+  <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#CF222E"/></marker>
+  <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8250DF"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="999" height="1079" rx="12" fill="#FFFFFF" stroke="#D0D7DE"/>
+<text x="32" y="44" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">The GPT model (Gpt::forward)</text>
+<text x="32" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">GPT-2 architecture: decoder-only, pre-LayerNorm, learned positions, tied output head</text>
+<rect x="210.0" y="100" width="300" height="46" rx="8" fill="#F6F8FA" stroke="#59636E" stroke-width="1.5"/>
+<text x="360.0" y="119.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Token ids</text>
+<text x="360.0" y="137.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">ids: [B, T]</text>
+<path d="M290 146 L290 186" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="170" y="188" width="240" height="58" rx="8" fill="#DDF4FF" stroke="#0969DA" stroke-width="1.5"/>
+<text x="290.0" y="213.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Token embedding</text>
+<text x="290.0" y="231.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">wte [V, C]  · gather rows</text>
+<rect x="430" y="188" width="220" height="58" rx="8" fill="#DDF4FF" stroke="#0969DA" stroke-width="1.5"/>
+<text x="540.0" y="213.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Position embedding</text>
+<text x="540.0" y="231.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">wpe [ctx, C] · rows 0..T</text>
+<text x="430" y="178" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">positions 0, 1, …, T-1</text>
+<path d="M290 246 L352 296" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M540 246 L368 296" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<circle cx="360" cy="308" r="13" fill="#FBEFFF" stroke="#8250DF" stroke-width="1.5"/><path d="M354 308H366M360 302V314" stroke="#8250DF" stroke-width="2"/>
+<text x="382" y="312" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">x: [B, T, C]</text>
+<path d="M360 321 L360 356" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="150.0" y="358" width="420" height="350" rx="14" fill="none" stroke="#8250DF" stroke-width="1.5" stroke-dasharray="7 5"/>
+<text x="164.0" y="382" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#8250DF" text-anchor="start" xml:space="preserve" style="white-space:pre">Transformer block  × n_layer  (12 in GPT-2 small)</text>
+<rect x="240.0" y="400" width="240" height="40" rx="8" fill="#F3F4F6" stroke="#6E7781" stroke-width="1.5"/>
+<text x="360.0" y="425.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">LayerNorm 1</text>
+<rect x="240.0" y="466" width="240" height="54" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="360.0" y="489.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Causal self-attention</text>
+<text x="360.0" y="507.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">12 heads · D = C/H</text>
+<circle cx="360" cy="556" r="13" fill="#FBEFFF" stroke="#8250DF" stroke-width="1.5"/><path d="M354 556H366M360 550V562" stroke="#8250DF" stroke-width="2"/>
+<rect x="240.0" y="590" width="240" height="40" rx="8" fill="#F3F4F6" stroke="#6E7781" stroke-width="1.5"/>
+<text x="360.0" y="615.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">LayerNorm 2</text>
+<rect x="240.0" y="640" width="240" height="40" rx="8" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+<text x="360.0" y="665.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">MLP  C → 4C → C (GELU)</text>
+<circle cx="360" cy="694" r="13" fill="#FBEFFF" stroke="#8250DF" stroke-width="1.5"/><path d="M354 694H366M360 688V700" stroke="#8250DF" stroke-width="2"/>
+<path d="M360 390 L360 400" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M360 440 L360 466" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M360 520 L360 543" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M360 569 L360 590" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M360 630 L360 640" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M360 680 L360 681" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<path d="M360 392 L190.0 392 L190.0 556 L345 556" fill="none" stroke="#8250DF" stroke-width="1.5" marker-end="url(#ahp)"/>
+<path d="M360 578 L190.0 578 L190.0 694 L345 694" fill="none" stroke="#8250DF" stroke-width="1.5" marker-end="url(#ahp)"/>
+<text x="158.0" y="480" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#8250DF" text-anchor="start" xml:space="preserve" style="white-space:pre">residual</text>
+<text x="584.0" y="694" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre" font-style="italic">→ details: block.svg</text>
+<path d="M360 707 L360 738" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="210.0" y="740" width="300" height="40" rx="8" fill="#F3F4F6" stroke="#6E7781" stroke-width="1.5"/>
+<text x="360.0" y="765.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Final LayerNorm  ·  lnf.w, lnf.b</text>
+<path d="M360 780 L360 806" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="210.0" y="808" width="300" height="58" rx="8" fill="#FFEBE9" stroke="#CF222E" stroke-width="1.5"/>
+<text x="360.0" y="833.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">LM head:  x · wteᵀ</text>
+<text x="360.0" y="851.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">tied to the token embedding</text>
+<path d="M170 220 L110 220 L110 836 L208.0 836" fill="none" stroke="#0969DA" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+<text transform="rotate(-90 98 540)" x="98" y="540" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0969DA" text-anchor="middle" xml:space="preserve" style="white-space:pre">same matrix (weight tying)</text>
+<path d="M360 866 L360 892" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="210.0" y="894" width="300" height="46" rx="8" fill="#FFEBE9" stroke="#CF222E" stroke-width="1.5"/>
+<text x="360.0" y="913.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Logits</text>
+<text x="360.0" y="931.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B·T, V]</text>
+<path d="M360 940 L360 966" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="210.0" y="968" width="300" height="58" rx="8" fill="#FFEBE9" stroke="#CF222E" stroke-width="1.5"/>
+<text x="360.0" y="993.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Cross-entropy (fused softmax)</text>
+<text x="360.0" y="1011.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">loss: scalar, mean over B·T</text>
+<rect x="560.0" y="975" width="210" height="46" rx="8" fill="#F6F8FA" stroke="#59636E" stroke-width="1.5"/>
+<text x="665.0" y="994.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Targets</text>
+<text x="665.0" y="1012.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">ids shifted left by 1</text>
+<path d="M558.0 998 L512.0 998" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="690" y="100" width="280" height="560" rx="10" fill="#EEF1F4" stroke="#D0D7DE"/>
+<text x="706" y="130" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">GPT-2 small, exactly</text>
+<text x="706" y="162" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">B</text>
+<text x="734" y="162" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">batch size</text>
+<text x="706" y="184" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">T</text>
+<text x="734" y="184" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">sequence length ≤ 1024</text>
+<text x="706" y="206" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">C</text>
+<text x="734" y="206" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">width = 768</text>
+<text x="706" y="228" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">H</text>
+<text x="734" y="228" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">heads = 12</text>
+<text x="706" y="250" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">D</text>
+<text x="734" y="250" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">head size = C/H = 64</text>
+<text x="706" y="272" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">V</text>
+<text x="734" y="272" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">vocab = 50,257</text>
+<text x="706" y="294" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">L</text>
+<text x="734" y="294" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">layers = 12</text>
+<text x="706" y="334" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Parameters</text>
+<text x="706" y="360" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">wte  V×C</text>
+<text x="954" y="360" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">38,597,376</text>
+<text x="706" y="382" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">wpe  ctx×C</text>
+<text x="954" y="382" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">786,432</text>
+<text x="706" y="404" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">blocks  12 × 7,087,872</text>
+<text x="954" y="404" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">85,054,464</text>
+<text x="706" y="426" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">lnf  2C</text>
+<text x="954" y="426" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">1,536</text>
+<path d="M706 444H954" stroke="#D0D7DE"/>
+<text x="706" y="462" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">total</text>
+<text x="954" y="462" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">124,439,808</text>
+<text x="706" y="494" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Per block</text>
+<text x="706" y="520" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">ln1, ln2</text>
+<text x="954" y="520" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">3,072</text>
+<text x="706" y="542" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">attn.qkv  C×3C+3C</text>
+<text x="954" y="542" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">1,771,776</text>
+<text x="706" y="564" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">attn.proj  C×C+C</text>
+<text x="954" y="564" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">590,592</text>
+<text x="706" y="586" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">mlp.fc  C×4C+4C</text>
+<text x="954" y="586" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">2,362,368</text>
+<text x="706" y="608" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">mlp.proj  4C×C+C</text>
+<text x="954" y="608" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="end" xml:space="preserve" style="white-space:pre">2,360,064</text>
+<text x="706" y="640" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre" font-style="italic">Same count as OpenAI's GPT-2;</text>
+<text x="706" y="658" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre" font-style="italic">checked by parameter_count_matches_gpt2.</text>
+</svg>

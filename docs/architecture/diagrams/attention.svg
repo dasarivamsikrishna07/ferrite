@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700" role="img" aria-label="Causal self-attention: input times W_qkv, reshape and permute into q, k, v per head, scores q times k transpose, causal softmax with 1 over root D scaling, weights times v, merge heads, output projection. Includes the lower-triangular causal mask.">
+<title>Causal self-attention: input times W_qkv, reshape and permute into q, k, v per head, scores q times k transpose, causal softmax with 1 over root D scaling, weights times v, merge heads, output projection. Includes the lower-triangular causal mask.</title>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F2328"/></marker>
+  <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#CF222E"/></marker>
+  <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8250DF"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="999" height="699" rx="12" fill="#FFFFFF" stroke="#D0D7DE"/>
+<text x="32" y="44" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Causal self-attention, shape by shape (Gpt::attention)</text>
+<text x="32" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">One matmul makes q, k and v for all heads; heads are a reshape, not separate layers</text>
+<rect x="32" y="100" width="172" height="70" rx="8" fill="#F3F4F6" stroke="#6E7781" stroke-width="1.5"/>
+<text x="118.0" y="131.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">input (after LN1)</text>
+<text x="118.0" y="149.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, T, C]</text>
+<path d="M204 135 L224 135" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="226" y="100" width="172" height="70" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="312.0" y="131.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">x · W_qkv + b</text>
+<text x="312.0" y="149.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, T, 3C]</text>
+<path d="M398 135 L418 135" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="420" y="100" width="172" height="70" rx="8" fill="#F6F8FA" stroke="#59636E" stroke-width="1.5"/>
+<text x="506.0" y="131.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">reshape</text>
+<text x="506.0" y="149.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, T, 3, H, D]</text>
+<path d="M592 135 L612 135" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="614" y="100" width="172" height="70" rx="8" fill="#F6F8FA" stroke="#59636E" stroke-width="1.5"/>
+<text x="700.0" y="131.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">permute (2,0,3,1,4)</text>
+<text x="700.0" y="149.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[3, B, H, T, D]</text>
+<path d="M786 135 L806 135" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="808" y="100" width="172" height="70" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="894.0" y="131.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">narrow → q, k, v</text>
+<text x="894.0" y="149.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">each [B, H, T, D]</text>
+<path d="M894 170 L894 200 L118 200 L118 228" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="32" y="230" width="172" height="70" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="118.0" y="261.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">scores = q · kᵀ</text>
+<text x="118.0" y="279.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, H, T, T]</text>
+<path d="M204 265 L224 265" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="226" y="230" width="172" height="70" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="312.0" y="261.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">causal_softmax</text>
+<text x="312.0" y="279.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">scale 1/√D, mask j &gt; i</text>
+<path d="M398 265 L418 265" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="420" y="230" width="172" height="70" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="506.0" y="261.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">weights · v</text>
+<text x="506.0" y="279.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, H, T, D]</text>
+<path d="M592 265 L612 265" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="614" y="230" width="172" height="70" rx="8" fill="#F6F8FA" stroke="#59636E" stroke-width="1.5"/>
+<text x="700.0" y="261.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">permute + reshape</text>
+<text x="700.0" y="279.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, T, H, D] → [B, T, C]</text>
+<path d="M786 265 L806 265" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="808" y="230" width="172" height="70" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="894.0" y="261.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">· W_proj + b</text>
+<text x="894.0" y="279.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, T, C]</text>
+<text x="70" y="366" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">The causal mask (T = 6)</text>
+<rect x="70" y="380" width="32" height="32" rx="3" fill="#FFD8B5" opacity="1.00" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="104" y="380" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="120.0" y="401.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="138" y="380" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="154.0" y="401.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="172" y="380" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="188.0" y="401.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="206" y="380" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="222.0" y="401.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="240" y="380" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="256.0" y="401.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="70" y="414" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.68" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="104" y="414" width="32" height="32" rx="3" fill="#FFD8B5" opacity="1.00" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="138" y="414" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="154.0" y="435.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="172" y="414" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="188.0" y="435.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="206" y="414" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="222.0" y="435.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="240" y="414" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="256.0" y="435.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="70" y="448" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.57" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="104" y="448" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.78" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="138" y="448" width="32" height="32" rx="3" fill="#FFD8B5" opacity="1.00" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="172" y="448" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="188.0" y="469.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="206" y="448" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="222.0" y="469.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="240" y="448" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="256.0" y="469.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="70" y="482" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.51" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="104" y="482" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.68" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="138" y="482" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.84" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="172" y="482" width="32" height="32" rx="3" fill="#FFD8B5" opacity="1.00" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="206" y="482" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="222.0" y="503.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="240" y="482" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="256.0" y="503.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="70" y="516" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.48" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="104" y="516" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.61" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="138" y="516" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.74" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="172" y="516" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.87" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="206" y="516" width="32" height="32" rx="3" fill="#FFD8B5" opacity="1.00" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="240" y="516" width="32" height="32" rx="3" fill="#EEF1F4" opacity="1.00" stroke="#D0D7DE" stroke-width=".8"/>
+<text x="256.0" y="537.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#8C959F" text-anchor="middle" xml:space="preserve" style="white-space:pre">0</text>
+<rect x="70" y="550" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.46" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="104" y="550" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.57" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="138" y="550" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.68" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="172" y="550" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.78" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="206" y="550" width="32" height="32" rx="3" fill="#FFD8B5" opacity="0.89" stroke="#BC4C00" stroke-width=".8"/>
+<rect x="240" y="550" width="32" height="32" rx="3" fill="#FFD8B5" opacity="1.00" stroke="#BC4C00" stroke-width=".8"/>
+<text x="172.0" y="606" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">key position j →</text>
+<text transform="rotate(-90 58 482.0)" x="58" y="482.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">query i →</text>
+<text x="290" y="400" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Row i is a probability distribution</text>
+<text x="290" y="418" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">over positions 0..i only: token i</text>
+<text x="290" y="436" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">cannot see the future, so every</text>
+<text x="290" y="454" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">position trains as next-token</text>
+<text x="290" y="472" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">prediction at once.</text>
+<text x="290" y="504" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Masked scores are set before the</text>
+<text x="290" y="522" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">softmax, so they become exactly 0</text>
+<text x="290" y="540" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">and pass no gradient back.</text>
+<text x="560" y="366" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">How the 3C columns split into heads</text>
+<rect x="560" y="380" width="128" height="44" rx="4" fill="#FFD8B5" stroke="#BC4C00"/>
+<path d="M592.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<path d="M624.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<path d="M656.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<text x="624.0" y="442" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">q: columns 0C … 1C</text>
+<text x="576.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h0</text>
+<text x="608.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h1</text>
+<text x="640.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h2</text>
+<text x="672.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">…</text>
+<rect x="694" y="380" width="128" height="44" rx="4" fill="#FFE7C2" stroke="#BC4C00"/>
+<path d="M726.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<path d="M758.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<path d="M790.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<text x="758.0" y="442" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">k: columns 1C … 2C</text>
+<text x="710.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h0</text>
+<text x="742.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h1</text>
+<text x="774.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h2</text>
+<text x="806.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">…</text>
+<rect x="828" y="380" width="128" height="44" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<path d="M860.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<path d="M892.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<path d="M924.0 380V424" stroke="#BC4C00" stroke-width=".8"/>
+<text x="892.0" y="442" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">v: columns 2C … 3C</text>
+<text x="844.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h0</text>
+<text x="876.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h1</text>
+<text x="908.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">h2</text>
+<text x="940.0" y="407" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">…</text>
+<text x="560" y="480" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Head h uses columns h·D … (h+1)·D of each third,</text>
+<text x="560" y="498" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">so all H heads run as one batched matmul</text>
+<text x="560" y="516" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">over the [B, H] dimensions.</text>
+<rect x="560" y="538" width="400" height="62" rx="8" fill="#EEF1F4" stroke="#D0D7DE"/>
+<text x="760" y="565" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Attention(Q, K, V) = softmax( QKᵀ / √D + M ) · V</text>
+<text x="760" y="586" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">M[i, j] = −∞ if j &gt; i, else 0</text>
+</svg>

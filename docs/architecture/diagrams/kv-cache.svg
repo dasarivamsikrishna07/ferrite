@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="566" viewBox="0 0 1000 566" role="img" aria-label="KV cache: prefill runs the prompt once and stores keys and values per layer; each decode step computes one new query, key and value, appends them, and attends over the cache. About 75 MB for GPT-2 small.">
+<title>KV cache: prefill runs the prompt once and stores keys and values per layer; each decode step computes one new query, key and value, appends them, and attends over the cache. About 75 MB for GPT-2 small.</title>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F2328"/></marker>
+  <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#CF222E"/></marker>
+  <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8250DF"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="999" height="565" rx="12" fill="#FFFFFF" stroke="#D0D7DE"/>
+<text x="32" y="44" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Generation with a KV cache (kv_cache.rs)</text>
+<text x="32" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Keys and values of past positions never change under a causal mask, so compute them once</text>
+<text x="40" y="112" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">1 · Prefill: the prompt, all positions at once</text>
+<rect x="40" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="61" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t0</text>
+<rect x="88" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="109" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t1</text>
+<rect x="136" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="157" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t2</text>
+<rect x="184" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="205" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t3</text>
+<rect x="232" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="253" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t4</text>
+<path d="M150 166 L150 196" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="40" y="198" width="240" height="40" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="160.0" y="223.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">all L blocks</text>
+<path d="M150 238 L150 262" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="40" y="270" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">K, V cache · layer l</text>
+<rect x="66" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="87" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k0</text>
+<rect x="114" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="135" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k1</text>
+<rect x="162" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="183" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k2</text>
+<rect x="210" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="231" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k3</text>
+<rect x="258" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="279" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k4</text>
+<text x="48" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">K</text>
+<rect x="66" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="87" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v0</text>
+<rect x="114" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="135" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v1</text>
+<rect x="162" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="183" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v2</text>
+<rect x="210" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="231" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v3</text>
+<rect x="258" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="279" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v4</text>
+<text x="48" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">V</text>
+<text x="40" y="402" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre" font-style="italic">→ logits for the last position → sample t5</text>
+<text x="520" y="112" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">2 · Decode: one new token per step</text>
+<rect x="520" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="541" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t0</text>
+<rect x="568" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="589" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t1</text>
+<rect x="616" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="637" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t2</text>
+<rect x="664" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="685" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t3</text>
+<rect x="712" y="130" width="42" height="32" rx="5" fill="#DDF4FF" stroke="#0969DA"/>
+<text x="733" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t4</text>
+<rect x="760" y="130" width="42" height="32" rx="5" fill="#FFEBE9" stroke="#CF222E"/>
+<text x="781" y="151" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">t5</text>
+<path d="M781 166 L781 196" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="670" y="198" width="222" height="40" rx="8" fill="#FFEBE9" stroke="#CF222E" stroke-width="1.5"/>
+<text x="781.0" y="223.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">q5, k5, v5 (one row)</text>
+<path d="M781 238 L781 262" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="520" y="270" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">K, V cache · layer l</text>
+<rect x="546" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="567" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k0</text>
+<rect x="594" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="615" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k1</text>
+<rect x="642" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="663" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k2</text>
+<rect x="690" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="711" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k3</text>
+<rect x="738" y="300" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="759" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k4</text>
+<rect x="786" y="300" width="42" height="32" rx="4" fill="#FFEBE9" stroke="#CF222E"/>
+<text x="807" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">k5</text>
+<text x="528" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">K</text>
+<rect x="546" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="567" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v0</text>
+<rect x="594" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="615" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v1</text>
+<rect x="642" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="663" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v2</text>
+<rect x="690" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="711" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v3</text>
+<rect x="738" y="340" width="42" height="32" rx="4" fill="#FFF1E5" stroke="#BC4C00"/>
+<text x="759" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v4</text>
+<rect x="786" y="340" width="42" height="32" rx="4" fill="#FFEBE9" stroke="#CF222E"/>
+<text x="807" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="11" font-weight="500" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">v5</text>
+<text x="528" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="13" font-weight="700" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">V</text>
+<path d="M546 292V286H828V292" fill="none" stroke="#CF222E" stroke-width="1.4"/>
+<text x="836" y="290" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="600" fill="#CF222E" text-anchor="start" xml:space="preserve" style="white-space:pre">q5 · kⱼ, j ≤ 5</text>
+<text x="520" y="402" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre" font-style="italic">q5 attends over k0…k5; k5, v5 are appended</text>
+<rect x="40" y="426" width="920" height="116" rx="10" fill="#EEF1F4" stroke="#D0D7DE"/>
+<text x="60" y="454" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Without a cache, step n re-runs the whole network on all n positions. With it, each step pushes ONE row through every</text>
+<text x="60" y="478" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">matmul and does O(n) attention work, reusing the cached keys and values.</text>
+<text x="60" y="502" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Memory: 2 · L · ctx · C floats per sequence = 2 · 12 · 1024 · 768 · 4 bytes ≈ 75 MB for GPT-2 small.</text>
+<text x="60" y="526" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">Correctness: tests/kv_cache.rs checks the cached logits against Gpt::forward at every position (1e-5 relative).</text>
+</svg>

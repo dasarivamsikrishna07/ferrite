@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700" role="img" aria-label="Transformer block: residual stream with an attention sub-layer (LayerNorm, Linear C to 3C, causal attention, Linear C to C) and an MLP sub-layer (LayerNorm, Linear C to 4C, GELU, Linear 4C to C), each added back to the stream.">
+<title>Transformer block: residual stream with an attention sub-layer (LayerNorm, Linear C to 3C, causal attention, Linear C to C) and an MLP sub-layer (LayerNorm, Linear C to 4C, GELU, Linear 4C to C), each added back to the stream.</title>
+<defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F2328"/></marker>
+  <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#CF222E"/></marker>
+  <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8250DF"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="999" height="699" rx="12" fill="#FFFFFF" stroke="#D0D7DE"/>
+<text x="32" y="44" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">One transformer block (pre-LayerNorm)</text>
+<text x="32" y="68" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre">The residual stream runs straight through; each sub-layer reads a normalised copy and adds its result back</text>
+<path d="M120 96V560" stroke="#8250DF" stroke-width="5" stroke-linecap="round" opacity=".85"/>
+<text x="120" y="588" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#8250DF" text-anchor="middle" xml:space="preserve" style="white-space:pre">residual stream  x : [B, T, C]</text>
+<text x="200" y="106" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">Attention sub-layer</text>
+<path d="M120 150 L196 150" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="200" y="116" width="168" height="68" rx="8" fill="#F3F4F6" stroke="#6E7781" stroke-width="1.5"/>
+<text x="284.0" y="138.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">LayerNorm 1</text>
+<text x="284.0" y="156.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">ln1.w, ln1.b [C]</text>
+<text x="284.0" y="172.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">eps = 1e-5</text>
+<path d="M368 150 L390 150" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="392" y="116" width="168" height="68" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="476.0" y="138.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Linear C → 3C</text>
+<text x="476.0" y="156.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">attn.qkv.w [C, 3C]</text>
+<text x="476.0" y="172.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">attn.qkv.b [3C]</text>
+<path d="M560 150 L582 150" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="584" y="116" width="168" height="68" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="668.0" y="138.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Causal attention</text>
+<text x="668.0" y="156.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">H heads, D = C/H</text>
+<text x="668.0" y="172.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">see attention.svg</text>
+<path d="M752 150 L774 150" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="776" y="116" width="168" height="68" rx="8" fill="#FFF1E5" stroke="#BC4C00" stroke-width="1.5"/>
+<text x="860.0" y="138.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Linear C → C</text>
+<text x="860.0" y="156.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">attn.proj.w [C, C]</text>
+<text x="860.0" y="172.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">init σ = .02/√(2L)</text>
+<path d="M944 150 L974 150 L974 250 L135 250" fill="none" stroke="#8250DF" stroke-width="1.5" marker-end="url(#ahp)"/>
+<circle cx="120" cy="250" r="13" fill="#FBEFFF" stroke="#8250DF" stroke-width="1.5"/><path d="M114 250H126M120 244V256" stroke="#8250DF" stroke-width="2"/>
+<text x="200" y="316" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">MLP sub-layer</text>
+<path d="M120 360 L196 360" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="200" y="326" width="168" height="68" rx="8" fill="#F3F4F6" stroke="#6E7781" stroke-width="1.5"/>
+<text x="284.0" y="348.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">LayerNorm 2</text>
+<text x="284.0" y="366.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">ln2.w, ln2.b [C]</text>
+<text x="284.0" y="382.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">eps = 1e-5</text>
+<path d="M368 360 L390 360" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="392" y="326" width="168" height="68" rx="8" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+<text x="476.0" y="348.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Linear C → 4C</text>
+<text x="476.0" y="366.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">mlp.fc.w [C, 4C]</text>
+<text x="476.0" y="382.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">mlp.fc.b [4C]</text>
+<path d="M560 360 L582 360" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="584" y="326" width="168" height="68" rx="8" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+<text x="668.0" y="348.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">GELU (tanh)</text>
+<text x="668.0" y="366.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">elementwise</text>
+<text x="668.0" y="382.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">[B, T, 4C]</text>
+<path d="M752 360 L774 360" fill="none" stroke="#1F2328" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="776" y="326" width="168" height="68" rx="8" fill="#DAFBE1" stroke="#1A7F37" stroke-width="1.5"/>
+<text x="860.0" y="348.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#1F2328" text-anchor="middle" xml:space="preserve" style="white-space:pre">Linear 4C → C</text>
+<text x="860.0" y="366.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">mlp.proj.w [4C, C]</text>
+<text x="860.0" y="382.0" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="12" font-weight="400" fill="#59636E" text-anchor="middle" xml:space="preserve" style="white-space:pre">init σ = .02/√(2L)</text>
+<path d="M944 360 L974 360 L974 460 L135 460" fill="none" stroke="#8250DF" stroke-width="1.5" marker-end="url(#ahp)"/>
+<circle cx="120" cy="460" r="13" fill="#FBEFFF" stroke="#8250DF" stroke-width="1.5"/><path d="M114 460H126M120 454V466" stroke="#8250DF" stroke-width="2"/>
+<rect x="200" y="500" width="770" height="176" rx="10" fill="#EEF1F4" stroke="#D0D7DE"/>
+<text x="220" y="532" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="14" font-weight="500" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">x ← x + Proj( Attention( LN₁(x) ) )</text>
+<text x="220" y="558" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="14" font-weight="500" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">x ← x + W_proj · GELU( W_fc · LN₂(x) + b_fc ) + b_proj</text>
+<text x="220" y="584" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="14" font-weight="500" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">LN(x) = γ ⊙ (x − μ) / √(σ² + ε) + β        (μ, σ² over the C features of each token)</text>
+<text x="220" y="610" font-family="ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace" font-size="14" font-weight="500" fill="#1F2328" text-anchor="start" xml:space="preserve" style="white-space:pre">GELU(u) ≈ ½·u·(1 + tanh( √(2/π)·(u + 0.044715·u³) ))</text>
+<text x="220" y="650" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre" font-style="italic">Why pre-LN: the path from input to output is a pure sum, so gradients reach early layers</text>
+<text x="220" y="666" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#59636E" text-anchor="start" xml:space="preserve" style="white-space:pre" font-style="italic">undamped; the two projections are initialised small so the stream's variance stays flat with depth.</text>
+</svg>
