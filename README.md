@@ -28,6 +28,7 @@ implemented in this repository. PyTorch appears only in `reference/`, as the ans
 | The model can learn | overfits one batch: loss 3.035 → 0.024 |
 | Training resumes **bit-identically** after a crash | `tests/checkpoint.rs`: stop, reload into a fresh process, continue → identical losses and weights |
 | The tokenizer is GPT-2's tokenizer | identical ids to `tiktoken` on 29 edge cases and on 22.5 MB of TinyStories (5,532,654 tokens) |
+| **Runs OpenAI's GPT-2 124M** | with the real weights, logits match Hugging Face `GPT2LMHeadModel` to 3.9e-4 (allowed: 10× PyTorch's own f32-vs-f64 error, 1.2e-3) on a 17-token prompt, through both the full forward and the KV cache; the 16-token greedy continuation is identical (`tests/gpt2_weights.rs`) |
 | KV-cache generation is exact | cached logits are bit-identical to the full forward at every position (prefill, one token at a time, and mixed), and `generate` returns the same tokens as the uncached loop, greedy and sampled, including past the context window (`tests/kv_cache.rs`) |
 
 Numbers come from the test suite on an i5-1235U laptop (12 threads, no GPU). Nothing in this table is
@@ -107,9 +108,7 @@ plan for the language model: architecture, the compute budget on free GPUs, and 
 - [x] Exact GPT-2 BPE tokenizer and trainer
 - [x] CPU training demo (char-level)
 - [x] KV cache for generation (exact, see above; `--example bench_generate` measures the speed-up)
-- [ ] Load OpenAI's GPT-2 124M weights and match Hugging Face logits: the loader, the test
-  (`ferrite-nn/tests/gpt2_weights.rs`), the golden-file script (`reference/make_gpt2_logits.py`) and
-  `--example generate_gpt2` are written; the check against the real 548 MB weights has not been run yet
+- [x] Load OpenAI's GPT-2 124M weights and match Hugging Face logits (see above)
 - [ ] CUDA backend (cudarc + cuBLAS + fused kernels), mixed precision (fp16 + fp32 master weights)
 - [ ] **Ember**: train on FineWeb-Edu on Kaggle T4s, evaluate on HellaSwag and val loss vs GPT-2
 
