@@ -1,0 +1,139 @@
+"""Sanity-check every golden file against GOLDEN_FORMAT.md and re-verify its numbers.
+
+For each reference/golden/*.safetensors:
+  * metadata has op, params (valid JSON), atol, rtol, torch_version, seed;
+  * out and grad_out exist and have the same shape; scalars are [1];
+  * every float input (inN / p.*) has a gradient (grad_inN / grad.p.*) of the same shape,
+    integer-like inputs (token ids) have none and hold integer values;
+  * forward + backward are recomputed in float32 from the stored inputs with ferrite_ref and must
+    match the stored tensors within the file's own atol/rtol.
+Prints a summary table and exits non-zero on any failure.
+"""
+
+import json
+import os
+import sys
+
+import torch
+from safetensors import safe_open
+
+import ferrite_ref as R
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GOLDEN = os.path.join(HERE, "golden")
+INT_INPUTS = {"embedding": {"in0"}, "cross_entropy": {"in1"}, "gpt_tiny": {"in0", "in1"}}
+REQUIRED_META = ("op", "params", "atol", "rtol", "torch_version", "seed")
+
+
+def forward(op, t, prm):
+    if op == "add":
+        return R.add(t["in0"], t["in1"])
+    if op == "mul":
+        return R.mul(t["in0"], t["in1"])
+    if op == "matmul":
+        return R.matmul(t["in0"], t["in1"])
+    if op == "transpose":
+        return R.transpose(t["in0"], prm["dim0"], prm["dim1"])
+    if op == "reshape":
+        return R.reshape(t["in0"], prm["shape"])
+    if op == "sum":
+        return R.sum_all(t["in0"])
+    if op == "mean":
+        return R.mean_all(t["in0"])
+    if op == "softmax":
+        return R.softmax(t["in0"])
+    if op == "gelu":
+        return R.gelu(t["in0"])
+    if op == "layernorm":
+        return R.layernorm(t["in0"], t["in1"], t["in2"], prm["eps"])
+    if op == "embedding":
+        return R.embedding(t["in0"], t["in1"])
+    if op == "cross_entropy":
+        return R.cross_entropy(t["in0"], t["in1"])
+    if op == "causal_attention":
+        return R.causal_attention(t["in0"], t["in1"], t["in2"])
+    if op == "gpt_block":
+        return R.gpt_block(t["in0"], t, prm["prefix"], prm["n_head"], prm["eps"])
+    if op == "gpt_tiny":
+        loss, _ = R.gpt_loss(t["in0"], t["in1"], t, prm["n_layer"], prm["n_head"], prm["eps"])
+        return loss
+    raise ValueError(op)
+
+
+def check(path):
+    problems = []
+    with safe_open(path, framework="pt") as f:
+        meta = f.metadata() or {}
+        data = {k: f.get_tensor(k) for k in f.keys()}
+    for k in REQUIRED_META:
+        if k not in meta:
+            problems.append(f"missing metadata {k}")
+    op = meta.get("op", "?")
+    prm = json.loads(meta.get("params", "{}"))
+    atol, rtol = float(meta.get("atol", "0")), float(meta.get("rtol", "0"))
+    for k, v in data.items():
+        if v.dtype != torch.float32:
+            problems.append(f"{k} dtype {v.dtype}")
+    if "out" not in data or "grad_out" not in data:
+        problems.append("missing out/grad_out")
+        return op, data, problems, 0.0
+    if data["out"].shape != data["grad_out"].shape:
+        problems.append("grad_out shape != out shape")
+    if data["out"].dim() == 0:
+        problems.append("scalar stored with shape [] (must be [1])")
+
+    inputs = [k for k in data if k.startswith("in") or k.startswith("p.")]
+    ints = INT_INPUTS.get(op, set())
+    for k in inputs:
+        g = "grad_" + k if k.startswith("in") else "grad." + k
+        if k in ints:
+            if g in data:
+                problems.append(f"{k} is integer-like but has {g}")
+            if not torch.equal(data[k], data[k].round()):
+                problems.append(f"{k} is not integer-valued")
+        elif g not in data:
+            problems.append(f"missing {g}")
+        elif data[g].shape != data[k].shape:
+            problems.append(f"{g} shape {list(data[g].shape)} != {k} {list(data[k].shape)}")
+
+    # recompute in float32 and compare with the file's own tolerance
+    t = {}
+    for k in inputs:
+        x = data[k].clone()
+        if k not in ints:
+            x.requires_grad_(True)
+        t[k] = x
+    out = forward(op, t, prm)
+    worst = 0.0
+    want = [k for k in inputs if k not in ints]
+    grads = torch.autograd.grad(out, [t[k] for k in want], grad_outputs=data["grad_out"])
+    pairs = [("out", out)] + [("grad_" + k if k.startswith("in") else "grad." + k, g) for k, g in zip(want, grads)]
+    for name, got in pairs:
+        ref = data[name]
+        excess = ((got.detach() - ref).abs() - (atol + rtol * ref.abs())).max().item()
+        worst = max(worst, (got.detach() - ref).abs().max().item())
+        if excess > 0:
+            problems.append(f"{name} recompute mismatch beyond tolerance")
+    return op, data, problems, worst
+
+
+def main():
+    files = sorted(f for f in os.listdir(GOLDEN) if f.endswith(".safetensors"))
+    total, bad = 0, 0
+    print(f"{'case':28} {'op':17} {'#tensors':>8} {'out shape':>14} {'atol':>10} {'rtol':>10} {'recompute':>10}  status")
+    for fn in files:
+        path = os.path.join(GOLDEN, fn)
+        total += os.path.getsize(path)
+        with safe_open(path, framework="pt") as f:
+            meta = f.metadata()
+        op, data, problems, worst = check(path)
+        shape = str(list(data["out"].shape)) if "out" in data else "-"
+        status = "ok" if not problems else "FAIL: " + "; ".join(problems)
+        bad += bool(problems)
+        print(f"{fn[:-12]:28} {op:17} {len(data):8d} {shape:>14} {meta['atol']:>10} {meta['rtol']:>10} {worst:10.2e}  {status}")
+    print(f"{len(files)} files, {total} bytes ({total / 1024:.1f} KiB), {bad} failing")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

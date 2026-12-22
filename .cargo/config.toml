@@ -1,0 +1,5 @@
+# Use this CPU's full instruction set (AVX2 + FMA on the i5-1235U) for local builds.
+# Binaries built this way may not run on older CPUs; CI and release builds for other machines
+# should override with RUSTFLAGS="" (the GPU path does not depend on CPU SIMD anyway).
+[build]
+rustflags = ["-C", "target-cpu=native"]

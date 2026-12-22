@@ -1,0 +1,13 @@
+[package]
+name = "ferrite-tok"
+description = "Byte-level BPE tokenizer (trainer + encoder/decoder + GPT-2 vocab loader), written from scratch"
+version.workspace = true
+license.workspace = true
+edition = "2024"
+
+[dependencies]
+serde_json.workspace = true
+rayon.workspace = true
+# Pre-tokenization regex engine. GPT-2's split pattern uses a lookahead (`\s+(?!\S)`), which
+# the plain `regex` crate does not support. See `src/pretok.rs` for how it is used.
+fancy-regex = "0.22"

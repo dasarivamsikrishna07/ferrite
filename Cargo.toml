@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["ferrite-core", "ferrite-nn", "ferrite-tok"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.88"  # ferrite-tok uses slice::as_chunks
+
+[workspace.dependencies]
+rayon = "1.10"
+serde_json = "1"
+
+[profile.release]
+debug = 1          # symbols for profiling
+codegen-units = 1
+lto = "thin"
+
+[profile.test]
+opt-level = 2      # numeric tests on real shapes are too slow at opt-level 0

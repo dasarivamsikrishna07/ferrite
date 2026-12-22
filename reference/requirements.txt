@@ -1,0 +1,7 @@
+# CPU-only torch: pip install --index-url https://download.pytorch.org/whl/cpu torch
+# Versions used to generate the committed golden files: torch 2.16.0+cpu, safetensors 0.8.0, numpy 2.5.5
+torch
+safetensors
+numpy
+# optional, only for verify_hf_gpt2.py (no weights are downloaded): transformers 5.27.1
+transformers

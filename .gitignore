@@ -1,0 +1,19 @@
+# build output
+/target/
+
+# training runs: checkpoints, logs and samples are reproducible from the commands in the README
+/runs/
+*.safetensors
+# ...except the PyTorch golden test vectors, which the test suite needs (~340 KB)
+!/reference/golden/*.safetensors
+
+# python reference environment
+.venv/
+__pycache__/
+
+# editors / OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store

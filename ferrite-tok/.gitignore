@@ -1,0 +1,7 @@
+/target
+# Downloaded data: the GPT-2 vocabulary (vocab.json, merges.txt) and benchmark corpora.
+# Fetch them with the commands in README.md. expected_gpt2.json IS committed.
+/testdata/gpt2/
+/testdata/corpus/
+# Tokenizers written by the train example
+/out/

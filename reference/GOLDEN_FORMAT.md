@@ -1,0 +1,96 @@
+# Golden test file format (contract between reference/ (PyTorch) and the Rust tests)
+
+One file per test case: `reference/golden/<case>.safetensors`, standard safetensors layout
+(8-byte little-endian header length, JSON header, raw little-endian data). All tensors are **F32**, C-contiguous.
+
+Tensor names inside a file:
+| name | meaning |
+|---|---|
+| `in0`, `in1`, ... | op inputs, in the op's argument order |
+| `out` | forward output |
+| `grad_out` | the upstream gradient fed to backward (random, fixed seed; same shape as `out`) |
+| `grad_in0`, `grad_in1`, ... | gradient w.r.t. each input that requires grad (omitted for integer-like inputs such as token ids, which are stored as F32 holding integer values) |
+
+`__metadata__` (string→string map, standard safetensors) carries:
+| key | example |
+|---|---|
+| `op` | `matmul`, `add`, `layernorm`, ... (see the list below) |
+| `params` | JSON string with op parameters, e.g. `{"eps": 1e-5}` |
+| `atol`, `rtol` | suggested tolerances as strings |
+| `torch_version`, `seed` | provenance |
+
+Scalar outputs (e.g. a mean loss) have shape `[]`... except safetensors needs a shape, so scalars are stored with shape `[1]`.
+
+## Ops and their exact semantics (must match ferrite-core)
+| op | inputs | semantics |
+|---|---|---|
+| `add` | a, b | a + b, b broadcast from the trailing dims (e.g. [B,T,C] + [C]) |
+| `mul` | a, b | elementwise, same broadcast rule |
+| `matmul` | a [..., M, K], b [K, N] or [..., K, N] | batched matmul; leading dims of b, if present, equal a's |
+| `transpose` | a, params {"dim0","dim1"} | swaps two dims (materialised copy) |
+| `reshape` | a, params {"shape"} | view with a new shape |
+| `sum` | a | sum of all elements → [1] |
+| `mean` | a | mean of all elements → [1] |
+| `softmax` | a | softmax over the last dim |
+| `gelu` | a | tanh approximation (GPT-2): 0.5x(1+tanh(√(2/π)(x+0.044715x³))) |
+| `layernorm` | x [...,C], weight [C], bias [C], params {"eps"} | over the last dim, biased variance |
+| `embedding` | ids [B,T] (F32 integers), table [V,C] | gather rows; grad only for table |
+| `cross_entropy` | logits [N,V], targets [N] (F32 integers) | mean NLL of log-softmax |
+| `causal_attention` | q,k,v [B,H,T,D] | softmax(q kᵀ/√D + causal mask) v |
+| `gpt_block` | x [B,T,C] + all block params (see file) | pre-LN GPT-2 block: x + attn(ln1(x)); x + mlp(ln2(x)) |
+| `gpt_tiny` | ids, targets + all params | full tiny GPT forward to mean cross-entropy loss; grads for every param |
+
+## Appendix A: model parameter naming (gpt_block, gpt_tiny)
+
+Written by `reference/make_golden.py` (implementations in `reference/ferrite_ref.py`). Model parameters are
+stored under `p.<name>` instead of `inN`, and their gradients under `grad.p.<name>`.
+
+**Orientation: every Linear weight is stored `[in, out]` and applied as `y = x @ W + b`.** This is Hugging Face
+GPT-2's `Conv1D` orientation, so HF GPT-2 weights load with no transpose. It is the transpose of PyTorch `nn.Linear`
+(`[out, in]`). Every file's `params.orientation` restates this.
+
+| name | shape | meaning | Hugging Face GPT-2 name |
+|---|---|---|---|
+| `p.wte` | [V, C] | token embedding; also the LM head (tied): `logits = x @ wteᵀ` | `transformer.wte.weight` (= `lm_head.weight`) |
+| `p.wpe` | [ctx, C] | learned positional embedding, rows `0..T` are added | `transformer.wpe.weight` |
+| `p.h{i}.ln1.w`, `p.h{i}.ln1.b` | [C] | LayerNorm before attention | `transformer.h.{i}.ln_1.weight/bias` |
+| `p.h{i}.attn.qkv.w` | [C, 3C] | fused q,k,v projection | `transformer.h.{i}.attn.c_attn.weight` |
+| `p.h{i}.attn.qkv.b` | [3C] | | `transformer.h.{i}.attn.c_attn.bias` |
+| `p.h{i}.attn.proj.w` | [C, C] | attention output projection | `transformer.h.{i}.attn.c_proj.weight` |
+| `p.h{i}.attn.proj.b` | [C] | | `transformer.h.{i}.attn.c_proj.bias` |
+| `p.h{i}.ln2.w`, `p.h{i}.ln2.b` | [C] | LayerNorm before the MLP | `transformer.h.{i}.ln_2.weight/bias` |
+| `p.h{i}.mlp.fc.w` | [C, 4C] | MLP up-projection, followed by GELU (tanh) | `transformer.h.{i}.mlp.c_fc.weight` |
+| `p.h{i}.mlp.fc.b` | [4C] | | `transformer.h.{i}.mlp.c_fc.bias` |
+| `p.h{i}.mlp.proj.w` | [4C, C] | MLP down-projection | `transformer.h.{i}.mlp.c_proj.weight` |
+| `p.h{i}.mlp.proj.b` | [C] | | `transformer.h.{i}.mlp.c_proj.bias` |
+| `p.lnf.w`, `p.lnf.b` | [C] | final LayerNorm | `transformer.ln_f.weight/bias` |
+
+**qkv split:** `qkv = ln1(x) @ W_qkv + b_qkv` is `[B,T,3C]`; columns `0:C` are q, `C:2C` k, `2C:3C` v. Each is reshaped
+`[B,T,H,D]` and transposed to `[B,H,T,D]`, so head `j` uses columns `j*D:(j+1)*D` of its third. The attention output
+`[B,H,T,D]` is transposed back and reshaped to `[B,T,C]` before `attn.proj`. All LayerNorms use eps 1e-5.
+
+**Block** (`gpt_block`, B=2 T=5 C=16 H=2): `x = x + proj(attn(ln1(x)))`, then `x = x + mlp.proj(gelu(mlp.fc(ln2(x))))`.
+`in0` = x, `grad_in0` = dL/dx, and the block's parameters are stored with the prefix `p.h0.` (`params.prefix`), so
+the loader for one block of `gpt_tiny` works unchanged.
+
+**gpt_tiny** (vocab 37, ctx 8, C 16, heads 2, layers 2, batch 2, T = 8): `in0` = ids [B,T], `in1` = targets [B,T]
+(both F32 integers, no gradient), the parameters are `p.wte, p.wpe, p.h0.*, p.h1.*, p.lnf.*`, and `out` = mean
+cross-entropy over all B·T positions against the given targets (no internal shift). `grad_out` is `[1.0]` here
+(not random), so `grad.p.*` are the true gradients of the loss; `p.wte`'s gradient includes both the embedding and
+the tied LM-head contributions. The extra tensor `aux.logits` [B,T,V] is stored for debugging. Rust tests may ignore it.
+
+## Appendix B: extra metadata and tolerances
+Each file's metadata also has:
+- `f32_vs_f64`: JSON `{tensor: {"max_abs", "max_rel"}}`, the observed difference between the PyTorch float32 run
+  (which is what is stored) and a float64 run on the same float32-rounded inputs.
+- `atol` / `rtol`: `max(10 × max_abs, 1e-6)` / `max(10 × max_rel, 1e-5)` over all of the file's tensors. The suggested check is
+  `|rust - golden| <= atol + rtol·|golden|`. max_rel ignores elements smaller than 1% of the tensor's max magnitude.
+- `tolerances`: the same rule applied per tensor, `{tensor: {"atol", "rtol"}}`. Use it when one file mixes scales,
+  e.g. a loss and small gradients.
+- `tolerance_rule`, `notes` (optional): plain-text explanations.
+
+Cross-checks done by the generator: each explicit implementation equals the torch built-in to < 1e-10 in float64
+(F.softmax, F.gelu(approximate="tanh"), F.layer_norm, F.embedding, F.cross_entropy,
+F.scaled_dot_product_attention(is_causal=True)). `verify_hf_gpt2.py` loads gpt_tiny's parameters into a randomly
+initialised Hugging Face `GPT2LMHeadModel`, with no download, and checks that logits, loss and every gradient
+match in float64. `check_golden.py` re-validates every file.
