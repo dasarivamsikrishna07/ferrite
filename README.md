@@ -66,6 +66,25 @@ reference/.venv/Scripts/python.exe reference/make_gpt2_logits.py      # golden l
 cargo test -p ferrite-nn --release --test gpt2_weights -- --nocapture  # ferrite vs those logits
 ```
 
+**Example run** (0.82M-parameter character model on 1.7 MB of Django documentation, CPU only,
+3,000 steps in 2.0 h, resumed once after the process was killed):
+
+| step | 1 | 500 | 1,000 | 2,000 | 3,000 |
+|---|---|---|---|---|---|
+| val loss | 4.592 | 2.139 | 1.640 | 1.317 | **1.217** |
+
+Sample at step 3,000 (it learned reStructuredText, `>>>` doctest blocks and Django class paths, not
+yet meaning):
+
+```
+So class-based fields to this instances data values a could context:
+
+.. code-block:: pycon
+
+    >>> from django.forms import version
+    >>> elset.create_exclude()
+```
+
 `train_char` writes `runs/<name>/log.csv` (loss curve), `samples.txt` (a generated sample every
 checkpoint), `best.safetensors` and `ckpt.safetensors`.
 
