@@ -21,8 +21,11 @@ by switching between many threads.
 | Memory bandwidth | ~50–100 GB/s | 320 GB/s (16 GB GDDR6) |
 | Power | — | 70 W |
 
-T4 numbers are from [NVIDIA's T4 page](https://www.nvidia.com/en-us/data-center/tesla-t4/). SM count
-and core counts are from NVIDIA's Turing specifications.
+T4 numbers are from [NVIDIA's T4 page](https://www.nvidia.com/en-us/data-center/tesla-t4/). The SM count
+(40) is from the [Turing architecture whitepaper](https://images.nvidia.com/aem-dam/Solutions/design-visualization/technologies/turing-architecture/NVIDIA-Turing-Architecture-Whitepaper.pdf)
+(Table 5, which also gives the peak figures at the 1,590 MHz boost clock). The cache sizes below are from
+the whitepaper, the CUDA Turing Tuning Guide and the T4 microbenchmark study by
+[Jia et al., 2019](https://arxiv.org/abs/1903.07486).
 
 ## 2. How a GPU executes a kernel
 
@@ -133,8 +136,9 @@ tensor in the model (412M values at B=8, T=1024).
 
 [llm.c](https://github.com/karpathy/llm.c) by Andrej Karpathy trains GPT-2 in plain C/CUDA, without
 PyTorch. Its README reports it as "about 7% faster than PyTorch Nightly". It reproduced GPT-2 124M on
-10B FineWeb tokens in about 90 minutes on 8×A100, reaching about **178k tokens/s at ~49% MFU** on one
-A100 ([discussion #481](https://github.com/karpathy/llm.c/discussions/481)).
+10B FineWeb tokens in about 90 minutes on one 8×A100 80GB node (up to ~60% MFU there). Its example log
+from a single A100 40GB shows about **178k tokens/s at 49% MFU**
+([discussion #481](https://github.com/karpathy/llm.c/discussions/481)).
 
 Its structure is the template for `ferrite-cuda`:
 
@@ -145,7 +149,8 @@ Its structure is the template for `ferrite-cuda`:
 - Mixed precision with f32 master weights.
 - Deterministic kernels where possible (for example, the embedding backward avoids atomics).
 
-The difference: llm.c's default build uses bf16, which fails to compile on the T4 (`sm_75`)
+The difference: llm.c's default build uses bf16 (`PRECISION=BF16`), which can fail to compile for
+pre-Ampere GPUs such as the T4 (`sm_75`), at least with older CUDA toolkits; `PRECISION=FP16` avoids it
 ([issue #359](https://github.com/karpathy/llm.c/issues/359)). Ferrite targets fp16 + dynamic loss scaling
 from the start.
 
@@ -161,7 +166,10 @@ design avoids needing either on Kaggle:
 - **[cudarc](https://github.com/coreylowman/cudarc)** is a Rust crate wrapping the CUDA driver API,
   NVRTC, cuBLAS, cuBLASLt, cuRAND and NCCL. With its default *dynamic loading*, it finds the CUDA shared
   libraries at **run time**. So the Ferrite binary can be built on any Linux machine (or in CI) without a
-  CUDA toolkit, uploaded as a Kaggle dataset, and run.
+  CUDA toolkit, uploaded as a Kaggle dataset, and run. (Select a fixed `cuda-<version>` feature, e.g.
+  `cuda-12040`, rather than `cuda-version-from-build-system`, which asks `nvcc` for the version at build
+  time. NCCL is an opt-in `nccl` feature.) The repository now lives at
+  [chelsea0x3b/cudarc](https://github.com/chelsea0x3b/cudarc); the old link redirects.
 - **NVRTC** (NVIDIA Runtime Compilation) compiles CUDA C++ *source text* into PTX (GPU assembly) while
   the program runs. The kernels live in the binary as strings. At start-up Ferrite compiles them for the
   GPU it finds (`sm_75` on a T4), and the driver turns the PTX into machine code. No `nvcc` needed.
@@ -220,7 +228,8 @@ Why a T4's MFU will look low even with good code:
    to be much lower (compute-research estimates 25–40 TF, unverified).
 2. Memory-bound kernels (§3) contribute almost no FLOPs but take real time.
 3. Attention at $T = 1024$ is done as two GEMMs around a masked softmax, materialising the `[T,T]` matrix.
-   FlashAttention would avoid that, but FA2 doesn't support Turing.
+   FlashAttention would avoid that, but official FA2 doesn't support Turing (only a separate, partial
+   community port, flash-attention-turing, does).
 
 The plan is to **measure first**: time each kernel with CUDA events, find where the time goes, then
 fuse or optimise the biggest items. Publish the honest tokens/s and MFU whatever they turn out to be.

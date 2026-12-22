@@ -56,7 +56,7 @@ flowchart TB
 
 - **Token embedding** `wte`: `[V, C]`. Row $v$ is a learned 768-number vector for token $v$. The lookup
   `wte[ids]` turns `[B,T]` integers into `[B,T,C]` vectors (the `embedding` op, chapter 3 §8).
-- **Position embedding** `wpe`: `[T, C]`. Attention by itself is **permutation-invariant**: shuffle the
+- **Position embedding** `wpe`: `[T, C]`. Attention by itself (without a mask) is **permutation-equivariant**: shuffle the
   input tokens and every token's output is the same, just shuffled. Without position information,
   "dog bites man" and "man bites dog" would look alike. GPT-2 *learns* one vector per position
   (0…1023) and adds it to the token vector. (The original transformer used fixed sinusoids instead.

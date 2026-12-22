@@ -145,7 +145,7 @@ grad-norm in f32, and accumulating matmuls in f32. (c) *Lost updates:* fp16's sp
 **22. Why not just use bf16?**
 bf16 has f32's exponent range, so it needs no loss scaling, and it is the modern default. But the T4 is
 Turing (`sm_75`), whose tensor cores support fp16 and not bf16. bf16 is emulated there, measured about 4.3×
-slower than fp16 on a Kaggle T4, and llm.c's bf16 build doesn't compile for `sm_75`. On an A100 or H100 I
+slower than fp16 on a Kaggle T4, and llm.c's default bf16 build can fail to compile for `sm_75`. On an A100 or H100 I
 would use bf16. (Ch. 1 §6)
 
 **23. How did you choose the number of training tokens?**
@@ -205,11 +205,11 @@ AdamW steps, so the replicas stay in sync. (Ch. 5 §8–9)
 
 **30. How would you scale this to 1B parameters?**
 For example, $L = 24$, $C = 2048$ gives $12LC^2\approx1.2$B. *Memory:* f32 weights + gradients + Adam = 16
-bytes/param ≈ 16 GB before activations, which no longer fits on a T4. So: shard the optimiser state and
+bytes/param ≈ 19 GB for 1.2B before activations, which no longer fits on a T4. So: shard the optimiser state and
 gradients (ZeRO / FSDP), use activation checkpointing (recompute in backward), and probably tensor
 parallelism on bigger hardware. *Precision:* bf16 on A100/H100, with no loss scaling. *Attention:*
-FlashAttention to avoid materialising `[T,T]`. *Compute:* Chinchilla suggests ~20B tokens, so
-$6ND\approx1.2\times10^{20}$ FLOPs, about 10 hours on 8×H100 at 40% MFU (989 TF dense bf16 each). That is out of
+FlashAttention to avoid materialising `[T,T]`. *Compute:* Chinchilla suggests ~24B tokens for 1.2B parameters, so
+$6ND\approx1.7\times10^{20}$ FLOPs, about 15 hours on 8×H100 SXM at 40% MFU (989 TF dense bf16 each). That is out of
 reach of free T4s, and I would say so. *Architecture:* adopt the measured modern upgrades (RoPE, GQA,
 SwiGLU, RMSNorm, possibly the Muon optimiser), each as a controlled ablation. The verification stack
 (golden tests, gradient checks, CPU oracle) carries over unchanged, and at that scale it matters even more.

@@ -149,7 +149,7 @@ The two 16-bit formats make opposite trade-offs:
 cores support FP16, INT8 and INT4. bf16 tensor-core support arrived with Ampere (`sm_80`, e.g. the A100).
 On a T4, bf16 is emulated. One measurement on a Kaggle T4 found it about **4.3× slower than fp16**
 ([source](https://earino.github.io/applied-deep-learning/site/blog/05_bf16_on_t4.html)). llm.c's default
-bf16 build doesn't even compile for `sm_75`
+bf16 build can fail to compile for pre-Ampere GPUs such as `sm_75`, at least with older CUDA toolkits
 ([llm.c issue #359](https://github.com/karpathy/llm.c/issues/359)).
 
 So Ember uses **fp16 mixed precision** ([Micikevicius et al., 2017](https://arxiv.org/abs/1710.03740)),

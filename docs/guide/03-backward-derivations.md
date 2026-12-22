@@ -248,8 +248,8 @@ $$P = \operatorname{softmax}_{\text{row}}(S),\qquad O = PV\ \ [T,D].$$
 
 Saved for backward: $Q, K, V$ and $P$ (the probabilities). $P$ is the $O(T^2)$ memory cost discussed
 in chapter 1. FlashAttention ([Dao et al., 2022](https://arxiv.org/abs/2205.14135)) avoids storing $P$ by
-recomputing it block by block in backward. Ferrite does not implement FlashAttention, and FA2 does not
-support the T4's Turing architecture anyway.
+recomputing it block by block in backward. Ferrite does not implement FlashAttention, and official FA2
+does not support the T4's Turing architecture anyway (only a separate, partial community port does).
 
 **Check.** Query position 0 can only attend to key 0, so $P_{00}=1$ and
 $\bar S_{0,0} = 1\cdot(\bar P_{00} - \bar P_{00}) = 0$. Therefore **$\bar Q_0 = 0$ exactly**. Likewise the last

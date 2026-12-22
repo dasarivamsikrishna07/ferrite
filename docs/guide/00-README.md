@@ -161,7 +161,7 @@ Honest targets, from `compute-research.md`:
   FineWeb-Edu validation loss of roughly **3.35–3.5** and HellaSwag of roughly **27–29%** *(estimate)*.
 - The reference points are random guessing at 25%, the original GPT-2 124M at **29.4%**, and llm.c's
   10B-token reproduction at **29.9%**.
-- Models such as SmolLM-135M (41.2% HellaSwag) were trained on **600B** tokens, about 200× more. Ember is
+- Models such as SmolLM-135M (41.2% HellaSwag) were trained on **600B** tokens, about 240× more. Ember is
   not trying to compete with them, and claiming otherwise would be dishonest.
 
 The headline we are aiming for is: *"matched or approached GPT-2 124M with an engine I wrote myself,

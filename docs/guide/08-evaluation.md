@@ -81,7 +81,7 @@ predict argmax over the 4 endings
 
 **Sum vs normalised.** Summing log-probabilities penalises long endings, because every extra token
 adds a negative number. Normalising by length removes that bias. lm-evaluation-harness reports `acc`
-(sum) and `acc_norm` (normalised by the ending's length in characters/bytes rather than tokens). Karpathy's build-nanogpt / llm.c
+(sum) and `acc_norm` (sum divided by the ending's length in characters, not tokens). Karpathy's build-nanogpt / llm.c
 evaluation averages the per-token loss over the ending tokens. **Numbers from different variants are not
 interchangeable.** Ember will use the same variant as the llm.c reference numbers it is compared with,
 and say so explicitly.
@@ -115,11 +115,13 @@ What this table says:
   therefore within noise. Report results to one decimal place, and do not claim wins smaller than about
   one point.
 - **Tokens matter as much as parameters.** Models of the same size go from ~29% (10B tokens) to ~41%
-  (600B tokens) only through more and better data. SmolLM and MobileLLM used 200–800× more tokens than
-  Ember can afford.
-- **FineWeb-Edu has a known HellaSwag penalty.** Its dataset card notes that stricter educational
-  filtering "significantly degrades performance on HellaSwag and PIQA", so Ember may land slightly below
-  a plain-FineWeb model at the same token count.
+  (600B tokens) only through more and better data. SmolLM and MobileLLM used about 240–800× more tokens
+  than Ember can afford.
+- **FineWeb-Edu may help HellaSwag less than it helps knowledge benchmarks.** Its dataset card reports
+  that raising the educational-score threshold *above 3* "significantly degrades performance on HellaSwag
+  and PIQA". The released dataset uses threshold 3, and its reported gains are on MMLU, ARC and
+  OpenBookQA, so Ember may gain less on HellaSwag than on those *(an expectation, not a measured
+  penalty)*.
 
 ## 4. What results at 1–3B tokens would mean
 
