@@ -37,7 +37,10 @@ pub(crate) struct Inner {
     pub(crate) shape: Vec<usize>,
     pub(crate) data: RefCell<Vec<f32>>,
     pub(crate) grad: RefCell<Option<Vec<f32>>>,
-    pub(crate) requires_grad: bool,
+    /// Whether this tensor takes part in autograd. Fixed for op outputs; for leaves it can be
+    /// switched with [`Tensor::set_requires_grad`] (parameter freezing). A `Cell` so the switch is
+    /// visible through every clone of the handle, like the data.
+    pub(crate) requires_grad: Cell<bool>,
     pub(crate) op: Option<Op>,
     /// Bumped by every in-place write to `data` (`update_data`). Shared by all clones of the
     /// handle, because they share the storage.
@@ -148,6 +151,29 @@ impl Tensor {
         Tensor::make(self.to_vec(), self.0.shape.clone(), true, None)
     }
 
+    /// Switch gradient tracking of this **leaf** on or off in place, for every clone of the handle
+    /// (unlike [`Tensor::requires_grad`], which builds a new tensor). This is parameter freezing:
+    ///
+    /// - ops recorded while a leaf is off do not track it (if no other input is tracked, the op
+    ///   records nothing), and backward never computes or accumulates a gradient into it;
+    /// - its existing `.grad()` is left as it is (call [`Tensor::zero_grad`] to drop it);
+    /// - turning it back on affects graphs built afterwards. Switch between training steps, not
+    ///   between a forward pass and its backward: a graph built while the leaf was frozen has no
+    ///   path to it.
+    ///
+    /// `set_requires_grad(true)` on a plain leaf makes it a parameter without copying its data.
+    ///
+    /// # Panics
+    /// If `self` is the output of an op (only leaves can be frozen; an intermediate's tracking is
+    /// decided by its inputs).
+    pub fn set_requires_grad(&self, on: bool) {
+        assert!(
+            self.0.op.is_none(),
+            "set_requires_grad() is only for leaf tensors"
+        );
+        self.0.requires_grad.set(on);
+    }
+
     pub(crate) fn make(
         data: Vec<f32>,
         shape: Vec<usize>,
@@ -173,7 +199,7 @@ impl Tensor {
             shape,
             data: RefCell::new(data),
             grad: RefCell::new(None),
-            requires_grad,
+            requires_grad: Cell::new(requires_grad),
             op,
             version: Cell::new(0),
             saved_versions,
@@ -182,7 +208,7 @@ impl Tensor {
 
     /// Output of an op: records `op` only when gradients are on and some input needs a gradient.
     pub(crate) fn from_op(data: Vec<f32>, shape: Vec<usize>, op: Op) -> Tensor {
-        let track = is_grad_enabled() && op.inputs().iter().any(|t| t.0.requires_grad);
+        let track = is_grad_enabled() && op.inputs().iter().any(|t| t.is_tracked());
         if track {
             Tensor::make(data, shape, true, Some(op))
         } else {
@@ -203,8 +229,10 @@ impl Tensor {
     pub fn id(&self) -> usize {
         self.0.id
     }
+    /// Whether this tensor takes part in autograd: a leaf made with [`Tensor::requires_grad`] (and
+    /// not frozen with [`Tensor::set_requires_grad`]), or the output of an op with a tracked input.
     pub fn is_tracked(&self) -> bool {
-        self.0.requires_grad
+        self.0.requires_grad.get()
     }
     /// How many times this tensor's storage has been modified in place (by
     /// [`Tensor::update_data`]). Ops record the versions of the tensors their backward needs, and
@@ -378,7 +406,7 @@ impl Tensor {
                 got: grad.len(),
             });
         }
-        if !self.0.requires_grad {
+        if !self.is_tracked() {
             return Ok(());
         }
         let order = self.topo_order();
@@ -416,7 +444,7 @@ impl Tensor {
             stack.push((t.clone(), true));
             if let Some(op) = t.0.op.as_ref() {
                 for inp in op.inputs() {
-                    if inp.0.requires_grad && !visited.contains(&inp.0.id) {
+                    if inp.is_tracked() && !visited.contains(&inp.0.id) {
                         stack.push((inp.clone(), false));
                     }
                 }
@@ -434,7 +462,7 @@ impl fmt::Debug for Tensor {
             f,
             "Tensor(shape={:?}, tracked={}, data={:?}{})",
             self.0.shape,
-            self.0.requires_grad,
+            self.is_tracked(),
             head,
             if d.len() > 6 { ", ..." } else { "" }
         )

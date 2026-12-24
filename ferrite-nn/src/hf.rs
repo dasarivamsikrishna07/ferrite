@@ -24,6 +24,9 @@ use ferrite_core::Tensor;
 use ferrite_core::safetensors::SafeTensors;
 
 use crate::gpt::{Arch, Block, Config, Gpt};
+use crate::layers::{
+    CausalSelfAttention, Embedding, FeedForward, GeluMlp, LayerNorm, Linear, NORM_EPS, NormLayer,
+};
 
 fn bad(msg: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.into())
@@ -139,21 +142,37 @@ impl Gpt {
         let mut blocks = Vec::with_capacity(n_layer);
         for i in 0..n_layer {
             let mut t = |leaf: &str, shape: &[usize]| w.take(&format!("h.{i}.{leaf}"), shape);
+            let ln = |w: Tensor, b: Tensor| {
+                NormLayer::LayerNorm(LayerNorm {
+                    w,
+                    b,
+                    eps: NORM_EPS,
+                })
+            };
+            let ln1 = ln(t("ln_1.weight", &[c])?, t("ln_1.bias", &[c])?);
+            let qkv = Linear::from_tensors(
+                t("attn.c_attn.weight", &[c, 3 * c])?,
+                Some(t("attn.c_attn.bias", &[3 * c])?),
+            );
+            let proj = Linear::from_tensors(
+                t("attn.c_proj.weight", &[c, c])?,
+                Some(t("attn.c_proj.bias", &[c])?),
+            );
+            let ln2 = ln(t("ln_2.weight", &[c])?, t("ln_2.bias", &[c])?);
+            let fc = Linear::from_tensors(
+                t("mlp.c_fc.weight", &[c, 4 * c])?,
+                Some(t("mlp.c_fc.bias", &[4 * c])?),
+            );
+            let fc_proj = Linear::from_tensors(
+                t("mlp.c_proj.weight", &[4 * c, c])?,
+                Some(t("mlp.c_proj.bias", &[c])?),
+            );
             blocks.push(Block {
-                ln1_w: t("ln_1.weight", &[c])?,
-                ln1_b: Some(t("ln_1.bias", &[c])?),
-                qkv_w: t("attn.c_attn.weight", &[c, 3 * c])?,
-                qkv_b: Some(t("attn.c_attn.bias", &[3 * c])?),
-                proj_w: t("attn.c_proj.weight", &[c, c])?,
-                proj_b: Some(t("attn.c_proj.bias", &[c])?),
-                ln2_w: t("ln_2.weight", &[c])?,
-                ln2_b: Some(t("ln_2.bias", &[c])?),
-                fc_w: t("mlp.c_fc.weight", &[c, 4 * c])?,
-                fc_b: Some(t("mlp.c_fc.bias", &[4 * c])?),
-                up_w: None,
-                up_b: None,
-                fcproj_w: t("mlp.c_proj.weight", &[4 * c, c])?,
-                fcproj_b: Some(t("mlp.c_proj.bias", &[c])?),
+                ln1,
+                // shapes validated by `take`; n_embd divides by n_head (checked above)
+                attn: CausalSelfAttention::new(qkv, proj, n_head, n_head, None),
+                ln2,
+                mlp: FeedForward::Gelu(GeluMlp { fc, proj: fc_proj }),
             });
         }
         let lnf_w = w.take("ln_f.weight", &[c])?;
@@ -166,11 +185,14 @@ impl Gpt {
         }
         Ok(Gpt {
             cfg,
-            wte,
-            wpe: Some(wpe),
+            wte: Embedding::from_tensor(wte),
+            wpe: Some(Embedding::from_tensor(wpe)),
             blocks,
-            lnf_w,
-            lnf_b: Some(lnf_b),
+            lnf: NormLayer::LayerNorm(LayerNorm {
+                w: lnf_w,
+                b: lnf_b,
+                eps: NORM_EPS,
+            }),
         })
     }
 }

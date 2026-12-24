@@ -10,7 +10,13 @@
 //! | `opt.v.<param>`    | AdamW second moment                        |
 //!
 //! Metadata: `step` (next step to run), `rng` (sampler state), `adam_step`, `model_config` (the
-//! model's [`Config::describe`](crate::gpt::Config::describe)), plus caller extras.
+//! model's [`Config::describe`](crate::gpt::Config::describe)), plus caller extras. Only when some
+//! parameter's AdamW update count differs from `adam_step` (it was frozen, or had no gradient, on
+//! some step) is `adam_param_steps` added: the counts in parameter order, comma-separated. Without
+//! freezing, files are exactly what they were before that key existed.
+//!
+//! Moments of a parameter the optimizer never allocated (frozen since the start) are saved as
+//! zeros, which is what they are.
 //!
 //! [`load`] refuses a checkpoint whose `model_config` differs from the model it is loaded into, so
 //! a run can never resume as a different architecture variant (a RoPE model would otherwise happily
@@ -26,6 +32,9 @@ use ferrite_core::{Tensor, safetensors};
 
 use crate::gpt::Arch;
 use crate::{AdamW, Gpt};
+
+/// Metadata key of the per-parameter AdamW update counts (see the module docs).
+pub const PARAM_STEPS: &str = "adam_param_steps";
 
 pub struct Resume {
     pub step: u64,
@@ -43,15 +52,17 @@ pub fn save(
 ) -> io::Result<()> {
     let params = model.parameters();
     let mut owned: Vec<(String, Tensor)> = params.clone();
+    // an unallocated (never-updated frozen) moment is all zeros
+    let moment = |x: &Vec<f32>, p: &Tensor| {
+        if x.len() == p.numel() {
+            Tensor::from_vec(x.clone(), p.shape())
+        } else {
+            Tensor::zeros(p.shape())
+        }
+    };
     for ((name, p), (m, v)) in params.iter().zip(opt.moments()) {
-        owned.push((
-            format!("opt.m.{name}"),
-            Tensor::from_vec(m.clone(), p.shape()),
-        ));
-        owned.push((
-            format!("opt.v.{name}"),
-            Tensor::from_vec(v.clone(), p.shape()),
-        ));
+        owned.push((format!("opt.m.{name}"), moment(m, p)));
+        owned.push((format!("opt.v.{name}"), moment(v, p)));
     }
     let refs: Vec<(&str, &Tensor)> = owned.iter().map(|(n, t)| (n.as_str(), t)).collect();
     let (step_s, rng_s, adam_s, cfg_s) = (
@@ -66,6 +77,15 @@ pub fn save(
         ("adam_step", &adam_s),
         ("model_config", &cfg_s),
     ];
+    let per_param = opt.param_steps();
+    let steps_s = per_param
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    if per_param.iter().any(|&t| t != opt.steps_taken()) {
+        meta.push((PARAM_STEPS, &steps_s));
+    }
     meta.extend_from_slice(extra);
 
     let tmp = format!("{path}.tmp");
@@ -126,9 +146,30 @@ pub fn load(path: &str, model: &Gpt, opt: &mut AdamW) -> io::Result<Resume> {
             .ok_or_else(|| bad(format!("missing metadata {k}")))
     };
     let (adam_step, step, rng) = (meta("adam_step")?, meta("step")?, meta("rng")?);
+    let param_steps = match st.metadata.get(PARAM_STEPS) {
+        None => None,
+        Some(list) => {
+            let steps: Vec<u64> = list
+                .split(',')
+                .map(|x| x.parse())
+                .collect::<Result<_, _>>()
+                .map_err(|e| bad(format!("{PARAM_STEPS} in {path}: {e}")))?;
+            if steps.len() != params.len() {
+                return Err(bad(format!(
+                    "{PARAM_STEPS} in {path} has {} entries, the model has {} parameters",
+                    steps.len(),
+                    params.len()
+                )));
+            }
+            Some(steps)
+        }
+    };
     // the file is parsed once and shared with the weight loader (it used to be read twice)
     model.load_weights_from(&st, path)?;
     opt.restore(adam_step, state);
+    if let Some(steps) = param_steps {
+        opt.restore_param_steps(steps);
+    }
     let metadata = st
         .metadata
         .iter()

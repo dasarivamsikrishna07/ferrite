@@ -55,7 +55,7 @@ fn write_hf(model: &Gpt, path: &PathBuf, prefix: &str) {
             masked_bias.clone(),
         ));
     }
-    owned.push(("lm_head.weight".into(), model.wte.clone()));
+    owned.push(("lm_head.weight".into(), model.wte.weight.clone()));
     let refs: Vec<(&str, &Tensor)> = owned.iter().map(|(n, t)| (n.as_str(), t)).collect();
     safetensors::save(path, &refs, &[("format", "pt")]).unwrap();
 }

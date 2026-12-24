@@ -194,3 +194,88 @@ fn resume_without_moments_is_detected_as_different() {
     first.extend(rest);
     assert_ne!(first, straight);
 }
+
+/// Gradual unfreezing across a checkpoint: `h0` and `wte` are frozen for the first steps, so their
+/// AdamW update counts lag the global step. The checkpoint must carry those counts
+/// (`adam_param_steps`) for the resumed run to stay bit-identical; frozen-from-the-start moments
+/// (never allocated) are saved as zeros.
+#[test]
+fn resume_with_frozen_parameters_is_bit_identical() {
+    use ferrite_nn::Module;
+    let run = |m: &Gpt, o: &mut AdamW, from: u64, to: u64, rng: u64| {
+        // steps 0..3 with h0 and wte frozen, the rest with everything trainable
+        let (mut losses, mut rng) = (Vec::new(), rng);
+        for s in from..to {
+            if s < 3 {
+                m.freeze("h0");
+                m.freeze("wte");
+            } else {
+                m.unfreeze("");
+            }
+            let (l, r) = train(m, o, s, s + 1, rng);
+            losses.extend(l);
+            rng = r;
+        }
+        (losses, rng)
+    };
+    let fresh_frozen = || {
+        let model = Gpt::new(CFG, 42);
+        model.freeze("h0");
+        model.freeze("wte");
+        let opt = AdamW::new(&model.parameter_tensors(), 0.1);
+        (model, opt)
+    };
+    let (m1, mut o1) = fresh_frozen();
+    let (straight, _) = run(&m1, &mut o1, 0, 8, 7);
+
+    let path = tmp("frozen");
+    let (m2, mut o2) = fresh_frozen();
+    let (mut first, rng) = run(&m2, &mut o2, 0, 5, 7);
+    assert_eq!(
+        o2.param_steps()[0],
+        2,
+        "wte was updated on steps 3 and 4 only"
+    );
+    checkpoint::save(&path, &m2, &o2, 5, rng, &[]).unwrap();
+    let st = safetensors::SafeTensors::load(&path).unwrap();
+    assert!(st.metadata.contains_key(checkpoint::PARAM_STEPS));
+
+    let (m3, mut o3) = fresh_frozen();
+    let r = checkpoint::load(&path, &m3, &mut o3).unwrap();
+    assert_eq!(o3.param_steps(), o2.param_steps());
+    let (rest, _) = run(&m3, &mut o3, r.step, 8, r.rng);
+    first.extend(rest);
+    std::fs::remove_file(&path).ok();
+    assert_eq!(first, straight);
+    for ((n, a), (_, b)) in m1.parameters().iter().zip(m3.parameters().iter()) {
+        assert_eq!(a.to_vec(), b.to_vec(), "final weights differ for {n}");
+    }
+}
+
+/// Without freezing, a checkpoint has no `adam_param_steps` key (files are what they always were),
+/// and a model frozen for the whole run saves zero moments for the frozen tensors.
+#[test]
+fn checkpoint_metadata_is_unchanged_without_freezing() {
+    use ferrite_nn::Module;
+    let (m, mut o) = fresh();
+    let _ = train(&m, &mut o, 0, 2, 7);
+    let path = tmp("nofreeze");
+    checkpoint::save(&path, &m, &o, 2, 1, &[]).unwrap();
+    let st = safetensors::SafeTensors::load(&path).unwrap();
+    assert!(!st.metadata.contains_key(checkpoint::PARAM_STEPS));
+
+    let m = Gpt::new(CFG, 3);
+    m.freeze("wte");
+    let mut o = AdamW::new(&m.parameter_tensors(), 0.1);
+    let _ = train(&m, &mut o, 0, 2, 7);
+    checkpoint::save(&path, &m, &o, 2, 1, &[]).unwrap();
+    let st = safetensors::SafeTensors::load(&path).unwrap();
+    let (shape, v) = &st.tensors["opt.m.wte"];
+    assert_eq!(shape.as_slice(), &[CFG.vocab_size, CFG.n_embd]);
+    assert!(v.iter().all(|&x| x == 0.0));
+    assert_eq!(
+        st.metadata[checkpoint::PARAM_STEPS].split(',').next(),
+        Some("0")
+    );
+    std::fs::remove_file(&path).ok();
+}

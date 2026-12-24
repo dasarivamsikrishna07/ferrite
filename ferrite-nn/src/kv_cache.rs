@@ -18,9 +18,12 @@
 use std::cell::Ref;
 
 use ferrite_core::{Tensor, kernels};
+
+use crate::layers::Linear;
 use rayon::prelude::*;
 
-use crate::gpt::{Block, Config, Gpt, LN_EPS, Mlp, Norm, Pos, ROPE_BASE};
+use crate::gpt::{Block, Config, Gpt};
+use crate::layers::{FeedForward, NormLayer};
 
 /// Work (multiply-adds) below which a decode-step loop runs on the calling thread. A decode step makes
 /// ~5 parallel calls per layer, and each hand-off to the thread pool costs microseconds when the CPU
@@ -130,6 +133,13 @@ fn bias(b: &Option<Tensor>) -> Option<Ref<'_, Vec<f32>>> {
     b.as_ref().map(Tensor::data)
 }
 
+/// out = `layer`(x) for x [m, in], with the same arithmetic as [`Linear::forward`].
+fn linear_layer(layer: &Linear, x: &[f32], m: usize) -> Vec<f32> {
+    let b = bias(&layer.b);
+    let (k, n) = (layer.in_features(), layer.out_features());
+    linear(x, m, &layer.w.data(), slice(&b), k, n)
+}
+
 fn slice<'a>(b: &'a Option<Ref<'_, Vec<f32>>>) -> &'a [f32] {
     b.as_deref().map_or(&[], Vec::as_slice)
 }
@@ -166,15 +176,14 @@ impl Gpt {
         self.run_cached(ids, cache, true)
     }
 
-    /// The configured normalisation of every C-long row of `x` into `out`.
-    fn norm_rows(&self, x: &[f32], w: &Tensor, b: &Option<Tensor>, out: &mut [f32]) {
-        match self.cfg.arch.norm {
-            Norm::LayerNorm => {
-                let b = b.as_ref().expect("LayerNorm bias");
-                kernels::layernorm_rows(x, &w.data(), &b.data(), LN_EPS, out);
+    /// `norm` applied to every C-long row of `x`, into `out`.
+    fn norm_rows(norm: &NormLayer, x: &[f32], out: &mut [f32]) {
+        match norm {
+            NormLayer::LayerNorm(n) => {
+                kernels::layernorm_rows(x, &n.w.data(), &n.b.data(), n.eps, out);
             }
-            Norm::RmsNorm => {
-                kernels::rmsnorm_rows(x, &w.data(), LN_EPS, out);
+            NormLayer::RmsNorm(n) => {
+                kernels::rmsnorm_rows(x, &n.w.data(), n.eps, out);
             }
         }
     }
@@ -197,8 +206,8 @@ impl Gpt {
         // token embedding (+ position embedding)
         let mut x = vec![0.0f32; m * c];
         {
-            let wte = self.wte.data();
-            let wpe = self.wpe.as_ref().map(Tensor::data);
+            let wte = self.wte.weight.data();
+            let wpe = self.wpe.as_ref().map(|e| e.weight.data());
             for (i, (&id, row)) in ids.iter().zip(x.chunks_mut(c)).enumerate() {
                 assert!(id < cfg.vocab_size, "token id {id} outside vocab");
                 let te = &wte[id * c..(id + 1) * c];
@@ -216,40 +225,39 @@ impl Gpt {
 
         let mut h = vec![0.0f32; m * c];
         for (l, blk) in self.blocks.iter().enumerate() {
-            self.norm_rows(&x, &blk.ln1_w, &blk.ln1_b, &mut h);
+            Self::norm_rows(&blk.ln1, &x, &mut h);
             let a = self.attention_cached(blk, &h, m, &mut cache.k[l], &mut cache.v[l]);
             x.iter_mut().zip(&a).for_each(|(xi, ai)| *xi += ai);
 
-            self.norm_rows(&x, &blk.ln2_w, &blk.ln2_b, &mut h);
-            let f = self.mlp_cached(blk, &h, m);
+            Self::norm_rows(&blk.ln2, &x, &mut h);
+            let f = Self::mlp_cached(blk, &h, m);
             x.iter_mut().zip(&f).for_each(|(xi, fi)| *xi += fi);
         }
         cache.len += m;
 
         let rows = if last_only { &x[(m - 1) * c..] } else { &x[..] };
         let mut hf = vec![0.0f32; rows.len()];
-        self.norm_rows(rows, &self.lnf_w, &self.lnf_b, &mut hf);
+        Self::norm_rows(&self.lnf, rows, &mut hf);
         self.lm_head(&hf)
     }
 
     /// The MLP on `m` normalised rows `h` [m, C].
-    fn mlp_cached(&self, blk: &Block, h: &[f32], m: usize) -> Vec<f32> {
-        let (c, hdn) = (self.cfg.n_embd, self.cfg.mlp_hidden());
-        let fc_b = bias(&blk.fc_b);
-        let mut f = linear(h, m, &blk.fc_w.data(), slice(&fc_b), c, hdn);
-        match self.cfg.arch.mlp {
-            Mlp::Gelu => f.iter_mut().for_each(|v| *v = kernels::gelu(*v)),
-            Mlp::SwiGlu => {
-                let up_w = blk.up_w.as_ref().expect("SwiGLU up");
-                let up_b = bias(&blk.up_b);
-                let u = linear(h, m, &up_w.data(), slice(&up_b), c, hdn);
+    fn mlp_cached(blk: &Block, h: &[f32], m: usize) -> Vec<f32> {
+        match &blk.mlp {
+            FeedForward::Gelu(mlp) => {
+                let mut f = linear_layer(&mlp.fc, h, m);
+                f.iter_mut().for_each(|v| *v = kernels::gelu(*v));
+                linear_layer(&mlp.proj, &f, m)
+            }
+            FeedForward::SwiGlu(mlp) => {
+                let mut f = linear_layer(&mlp.gate, h, m);
+                let u = linear_layer(&mlp.up, h, m);
                 f.iter_mut()
                     .zip(&u)
                     .for_each(|(g, &uv)| *g = kernels::silu(*g) * uv);
+                linear_layer(&mlp.proj, &f, m)
             }
         }
-        let proj_b = bias(&blk.fcproj_b);
-        linear(&f, m, &blk.fcproj_w.data(), slice(&proj_b), hdn, c)
     }
 
     /// Tied output head: logits[r, v] = Σ_c x[r, c] · wte[v, c], summed over c in order, which is
@@ -263,7 +271,7 @@ impl Gpt {
         const R: usize = 8;
         const PER_TASK: usize = 128 * R; // vocab rows per parallel task
         let (c, vocab) = (self.cfg.n_embd, self.cfg.vocab_size);
-        let wte = self.wte.data();
+        let wte = self.wte.weight.data();
         let wte: &[f32] = &wte;
         let rows = x.len() / c;
         let mut out = vec![0.0f32; rows * vocab];
@@ -318,8 +326,7 @@ impl Gpt {
         let (c, nh, kvh, d) = (cfg.n_embd, cfg.n_head, cfg.kv_heads(), cfg.head_dim());
         let (kw, qkv_w) = (kvh * d, cfg.qkv_width());
         let group = nh / kvh; // query heads per kv head
-        let qkv_b = bias(&blk.qkv_b);
-        let qkv = linear(h, m, &blk.qkv_w.data(), slice(&qkv_b), c, qkv_w);
+        let qkv = linear_layer(&blk.attn.qkv, h, m);
         let pos0 = k_cache.len() / kw;
         // columns 0:C are q, then kv·D of k, then kv·D of v (see reference/GOLDEN_FORMAT.md)
         let mut q = Vec::with_capacity(m * c);
@@ -329,8 +336,8 @@ impl Gpt {
             k_new.extend_from_slice(&row[c..c + kw]);
             v_cache.extend_from_slice(&row[c + kw..]);
         }
-        if cfg.arch.pos == Pos::Rope {
-            let (cos, sin) = kernels::rope_tables(pos0, m, d, ROPE_BASE);
+        if let Some(base) = blk.attn.rope_base {
+            let (cos, sin) = kernels::rope_tables(pos0, m, d, base);
             rope_rows(&mut q, c, d, &cos, &sin);
             rope_rows(&mut k_new, kw, d, &cos, &sin);
         }
@@ -368,7 +375,6 @@ impl Gpt {
         } else {
             y.chunks_mut(d).enumerate().for_each(head);
         }
-        let proj_b = bias(&blk.proj_b);
-        linear(&y, m, &blk.proj_w.data(), slice(&proj_b), c, c)
+        linear_layer(&blk.attn.proj, &y, m)
     }
 }

@@ -21,7 +21,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Autograd | version counters (stale saved tensors) | **Verified** (M1) | `tests/inplace.rs` |
 | NN | GPT-2 (pre-LN, tied head, learned positions) | Verified | `gpt_tiny` golden; GPT-2 124M vs Hugging Face max abs. error 3.929e-4 |
 | NN | RMSNorm, RoPE, SiLU/SwiGLU, GQA, no-bias (`Arch`) | Verified, **uncommitted** | `llama_tiny` golden (loss 5.617758 matches PyTorch, worst grad error 1.13e-6) |
-| NN | Module / Parameter abstraction, freezing API | Missing | audit §4 |
+| NN | Module trait (dotted names), Linear / Embedding / LayerNorm / RMSNorm / GELU and SwiGLU MLP / attention layers, freezing (`freeze`/`unfreeze` by prefix), per-parameter AdamW steps | **Verified** (M3, 2026-12-24) | `tests/modules.rs`, `ferrite-core/tests/freeze.rs` |
 | NN | shape-checked weight loading | **Verified** (M1) | `tests/robustness.rs` |
 | Training | AdamW, cosine LR with warmup, global-norm clipping | Verified (finite gradients) | AdamW equals `torch.optim.AdamW` after 3 steps (audit probe) |
 | Training | non-finite gradient protection | **Verified** (M1) | `ferrite-nn` optim tests |
@@ -116,6 +116,32 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
   - Shapes outside the old layout use a single-threaded general broadcast loop, whose speed was not measured.
   - Golden files can't encode NaN, so NaN behaviour is covered by Rust tests only.
 
+### M3, module system (2026-12-24)
+
+- **Module trait** (`ferrite-nn/src/module.rs`):
+  - One required method, `visit_parameters`; dotted names in a fixed order.
+  - Provided methods: `named_parameters`, `parameter_tensors`, `trainable_parameters`, the parameter counts, `freeze(prefix)` and `unfreeze(prefix)`.
+  - Prefixes match whole name parts: `h1` matches `h1.*`, not `h10.*`.
+- **Layers** (`layers.rs`): `Linear`, `Embedding`, `LayerNorm`, `RmsNorm`, `GeluMlp`, `SwiGluMlp` and `CausalSelfAttention`. `Gpt` and `Block` are now built from them.
+- **Freezing:**
+  - `Tensor::set_requires_grad`: the flag is shared by clones, and frozen parameters get no gradient and no weight-gradient matmul.
+  - AdamW skips frozen parameters and leaves weights, moments and step count untouched. It keeps a per-parameter step count (PyTorch's `state["step"]`), and moments are allocated lazily, so a parameter frozen from the start gets no moment memory.
+  - Checkpoints store per-parameter steps only when they differ, so files without freezing are byte-identical to before.
+  - Which parameters are frozen is not saved; the caller sets it again.
+- **Bit-identity** (agent evidence, `C:\Users\dasari\audit\m3`): six configurations, from tiny to mid, covering GELU and SwiGLU, MHA, GQA and MQA, with and without RoPE and bias. Per configuration, initial weights, logits, losses, all gradients, KV-cache decode, generation and 3+3 AdamW steps across a checkpoint are byte-identical to HEAD. Checkpoints load in both directions between old and new code.
+- **Compatibility:**
+  - `Gpt` and `Block` method signatures are unchanged.
+  - Their public fields now hold layer structs; for example, `model.wte` is an `Embedding`.
+  - A parameter that skips a step now uses its own step count for bias correction. This makes no difference when every parameter has a gradient every step.
+- **Lead verification (main checkout, `--locked --offline`):**
+  - fmt, clippy `-D warnings` and rustdoc `-D warnings`: clean.
+  - `cargo test --workspace --release`: **160 passed, 0 failed, 1 ignored**.
+  - The GPT-2 weights test with `--ignored` passes (3.929e-4; 16/16 tokens).
+- **LoRA groundwork:** a test wraps a `Linear` in a LoRA adapter, freezes the base, and trains only `lora_a` and `lora_b`.
+- **For M9:**
+  - `Block` holds concrete `Linear`s, so an adapter needs a slot there.
+  - `kv_cache.rs` reads layer tensors directly, so it needs adapter support or merged weights.
+- **Not done:** train/eval mode (there is no dropout), and storing freezing state in checkpoints.
 ### Kaggle T4 environment check (2026-12-24)
 
 This was a private Kaggle script run (`ferrite-smoke-test`, account `vamsikrishna00007`) with the T4 accelerator, at commit `f5f68b3`. It used only the CPU, because Ferrite has no GPU backend yet. The run's purpose was to record the GPU target for M7.

@@ -11,6 +11,19 @@ use ferrite_core::Tensor;
 ///
 /// Weight decay is applied only to matrices (ndim ≥ 2): decaying biases and LayerNorm gains
 /// towards zero hurts and is not what GPT-2 / nanoGPT do.
+///
+/// # Frozen and gradient-less parameters
+///
+/// A parameter is updated only if it is tracked (not frozen, see [`crate::module`]) **and** has a
+/// gradient. Otherwise its weights, both moments and its own update count `t` are left exactly as
+/// they were. The bias correction uses each parameter's own `t` (like PyTorch's per-parameter
+/// `state["step"]`), so a parameter unfrozen after N steps starts with the bias correction of its
+/// first update, not of step N + 1. When every parameter is updated every step (ordinary
+/// training) every `t` equals [`AdamW::steps_taken`] and the arithmetic is exactly what it always
+/// was.
+///
+/// Moments are allocated lazily: a parameter frozen when the optimizer is created gets no moment
+/// memory until its first update (its entry in [`AdamW::moments`] is empty until then).
 pub struct AdamW {
     pub beta1: f32,
     pub beta2: f32,
@@ -18,6 +31,10 @@ pub struct AdamW {
     pub weight_decay: f32,
     step: u64,
     state: Vec<(Vec<f32>, Vec<f32>)>,
+    /// Element count of each parameter (moments may be unallocated, so not their lengths).
+    numels: Vec<usize>,
+    /// Updates applied to each parameter: the `t` of its bias correction.
+    param_steps: Vec<u64>,
 }
 
 impl AdamW {
@@ -30,8 +47,13 @@ impl AdamW {
             step: 0,
             state: params
                 .iter()
-                .map(|p| (vec![0.0; p.numel()], vec![0.0; p.numel()]))
+                .map(|p| {
+                    let n = if p.is_tracked() { p.numel() } else { 0 };
+                    (vec![0.0; n], vec![0.0; n])
+                })
                 .collect(),
+            numels: params.iter().map(Tensor::numel).collect(),
+            param_steps: vec![0; params.len()],
         }
     }
 
@@ -42,10 +64,20 @@ impl AdamW {
             "AdamW was created for a different parameter list"
         );
         self.step += 1;
-        let bc1 = 1.0 - self.beta1.powi(self.step as i32);
-        let bc2 = 1.0 - self.beta2.powi(self.step as i32);
-        for (p, (m, v)) in params.iter().zip(self.state.iter_mut()) {
+        let state = self.state.iter_mut().zip(&mut self.param_steps);
+        for (p, ((m, v), t)) in params.iter().zip(state) {
+            if !p.is_tracked() {
+                continue; // frozen: weights, moments and t untouched
+            }
             let Some(g) = p.grad() else { continue };
+            if m.len() != g.len() {
+                // first update of a parameter that was frozen when the optimizer was created
+                *m = vec![0.0; g.len()];
+                *v = vec![0.0; g.len()];
+            }
+            *t += 1;
+            let bc1 = 1.0 - self.beta1.powi(*t as i32);
+            let bc2 = 1.0 - self.beta2.powi(*t as i32);
             let wd = if p.ndim() >= 2 {
                 self.weight_decay
             } else {
@@ -68,9 +100,32 @@ impl AdamW {
         self.step
     }
 
-    /// First and second moments for each parameter, in parameter order (for checkpoints).
+    /// First and second moments for each parameter, in parameter order (for checkpoints). The
+    /// entry of a parameter that has been frozen since the optimizer was created and never updated
+    /// is empty (no memory is allocated for it); treat it as zeros.
     pub fn moments(&self) -> &[(Vec<f32>, Vec<f32>)] {
         &self.state
+    }
+
+    /// How many updates each parameter has received (its bias-correction `t`), in parameter
+    /// order. All equal to [`AdamW::steps_taken`] unless some parameter was frozen or had no
+    /// gradient on some step.
+    pub fn param_steps(&self) -> &[u64] {
+        &self.param_steps
+    }
+
+    /// Restore per-parameter update counts saved with [`AdamW::param_steps`] (call after
+    /// [`AdamW::restore`], which sets every count to the global step).
+    ///
+    /// # Panics
+    /// If `steps` has a different length than the parameter list.
+    pub fn restore_param_steps(&mut self, steps: Vec<u64>) {
+        assert_eq!(
+            steps.len(),
+            self.param_steps.len(),
+            "checkpoint has a different parameter count"
+        );
+        self.param_steps = steps;
     }
 
     /// Restore the step counter and moments saved by a checkpoint. Without this, a resumed run
@@ -81,14 +136,15 @@ impl AdamW {
             self.state.len(),
             "checkpoint has a different parameter count"
         );
-        for ((m, v), (om, _)) in state.iter().zip(&self.state) {
+        for ((m, v), &n) in state.iter().zip(&self.numels) {
             assert!(
-                m.len() == om.len() && v.len() == om.len(),
+                m.len() == n && v.len() == n,
                 "checkpoint moment shape mismatch"
             );
         }
         self.step = step;
         self.state = state;
+        self.param_steps = vec![step; self.numels.len()];
     }
 }
 
@@ -116,11 +172,16 @@ impl std::fmt::Display for NonFiniteGrad {
 
 impl std::error::Error for NonFiniteGrad {}
 
-/// The L2 norm of all gradients together, accumulated in f64.
+/// The gradient of `p` if it will be used: frozen parameters' (stale) gradients are ignored.
+fn live_grad(p: &Tensor) -> Option<Vec<f32>> {
+    if p.is_tracked() { p.grad() } else { None }
+}
+
+/// The L2 norm of all gradients together, accumulated in f64 (frozen parameters excluded).
 fn global_norm(params: &[Tensor]) -> f32 {
     let total: f64 = params
         .iter()
-        .filter_map(|p| p.grad())
+        .filter_map(live_grad)
         .map(|g| g.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>())
         .sum();
     total.sqrt() as f32
@@ -131,7 +192,7 @@ fn non_finite_params(params: &[Tensor]) -> Vec<usize> {
     params
         .iter()
         .enumerate()
-        .filter(|(_, p)| p.grad().is_some_and(|g| g.iter().any(|x| !x.is_finite())))
+        .filter(|(_, p)| live_grad(p).is_some_and(|g| g.iter().any(|x| !x.is_finite())))
         .map(|(i, _)| i)
         .collect()
 }
@@ -174,7 +235,7 @@ pub fn clip_grad_norm(params: &[Tensor], max_norm: f32) -> Result<f32, NonFinite
         if bad.is_empty() {
             // every value is finite but the norm overflowed f32: report every parameter
             bad = (0..params.len())
-                .filter(|&i| params[i].grad().is_some())
+                .filter(|&i| live_grad(&params[i]).is_some())
                 .collect();
         }
         return Err(NonFiniteGrad { norm, params: bad });
@@ -182,7 +243,7 @@ pub fn clip_grad_norm(params: &[Tensor], max_norm: f32) -> Result<f32, NonFinite
     if norm > max_norm {
         let s = max_norm / (norm + 1e-6);
         for p in params {
-            if let Some(g) = p.grad() {
+            if let Some(g) = live_grad(p) {
                 p.set_grad(g.iter().map(|x| x * s).collect());
             }
         }

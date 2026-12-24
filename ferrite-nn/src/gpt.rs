@@ -22,6 +22,8 @@
 use ferrite_core::{Tensor, safetensors};
 
 use crate::kv_cache::KvCache;
+use crate::layers::{CausalSelfAttention, Embedding, FeedForward, Linear, NormLayer};
+use crate::module::{Module, visit_child};
 
 /// Normalisation used before attention, before the MLP and before the output head.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,37 +198,47 @@ impl Config {
     }
 }
 
+/// One transformer block: `x + attn(ln1(x))`, then `x + mlp(ln2(x))` (pre-norm residual).
+///
+/// Parameter names: `ln1.*`, `attn.qkv.*`, `attn.proj.*`, `ln2.*`, then `mlp.fc.*` / `mlp.proj.*`
+/// (GELU) or `mlp.gate.*` / `mlp.up.*` / `mlp.proj.*` (SwiGLU), each `w` then `b`.
 pub struct Block {
-    pub ln1_w: Tensor,
-    /// `None` with RMSNorm.
-    pub ln1_b: Option<Tensor>,
-    pub qkv_w: Tensor,
-    pub qkv_b: Option<Tensor>,
-    pub proj_w: Tensor,
-    pub proj_b: Option<Tensor>,
-    pub ln2_w: Tensor,
-    pub ln2_b: Option<Tensor>,
-    /// GELU: the first MLP matrix. SwiGLU: the gate matrix W1 (named `mlp.gate`).
-    pub fc_w: Tensor,
-    pub fc_b: Option<Tensor>,
-    /// SwiGLU only: the "up" matrix W3.
-    pub up_w: Option<Tensor>,
-    pub up_b: Option<Tensor>,
-    pub fcproj_w: Tensor,
-    pub fcproj_b: Option<Tensor>,
+    pub ln1: NormLayer,
+    pub attn: CausalSelfAttention,
+    pub ln2: NormLayer,
+    pub mlp: FeedForward,
 }
 
+impl Block {
+    /// `x` `[B, T, C]` -> `[B, T, C]`.
+    pub fn forward(&self, x: &Tensor, b: usize, t: usize) -> Tensor {
+        let x = x.add(&self.attn.forward(&self.ln1.forward(x), b, t));
+        let h = self.ln2.forward(&x);
+        x.add(&self.mlp.forward(&h))
+    }
+}
+
+impl Module for Block {
+    fn visit_parameters(&self, f: &mut dyn FnMut(&str, &Tensor)) {
+        visit_child("ln1", &self.ln1, f);
+        visit_child("attn", &self.attn, f);
+        visit_child("ln2", &self.ln2, f);
+        visit_child("mlp", &self.mlp, f);
+    }
+}
+
+/// The model. Built from the [`layers`](crate::layers); its [`Module`] names are the checkpoint
+/// names: `wte`, `wpe` (learned positions only), `h{i}.<block names>`, `lnf.w`, `lnf.b`
+/// (LayerNorm only).
 pub struct Gpt {
     pub cfg: Config,
-    pub wte: Tensor,
-    /// `None` with RoPE.
-    pub wpe: Option<Tensor>,
+    /// Token embedding, also the tied output head. Listed as `wte` (not `wte.weight`).
+    pub wte: Embedding,
+    /// Learned position embedding, `None` with RoPE. Listed as `wpe`.
+    pub wpe: Option<Embedding>,
     pub blocks: Vec<Block>,
-    pub lnf_w: Tensor,
-    pub lnf_b: Option<Tensor>,
+    pub lnf: NormLayer,
 }
-
-pub(crate) const LN_EPS: f32 = 1e-5;
 
 /// Sample an index from logits: keep the top-k, apply temperature, softmax, draw.
 ///
@@ -279,15 +291,6 @@ fn sample(logits: &[f32], temperature: f32, top_k: usize, rng: &mut u64) -> usiz
     idx[idx.len() - 1]
 }
 
-/// x @ w (+ b).
-fn linear(x: &Tensor, w: &Tensor, b: &Option<Tensor>) -> Tensor {
-    let y = x.matmul(w);
-    match b {
-        Some(b) => y.add(b),
-        None => y,
-    }
-}
-
 impl Gpt {
     /// GPT-2 initialisation: N(0, 0.02) weights, zero biases, norms at identity, and the two
     /// projections that write into the residual stream scaled by 1/√(2·n_layer) so the stream's
@@ -300,38 +303,25 @@ impl Gpt {
         let resid_std = 0.02 / ((2 * cfg.n_layer) as f32).sqrt();
         let mut s = seed;
         // draw order matters: Arch::GPT2 must consume the seed stream exactly as it always has
-        let mut rand = |shape: &[usize], std: f32| {
+        // (wte, wpe, then per block qkv, attn proj, fc|gate, up, mlp proj)
+        let mut next = || {
             s += 1;
-            Tensor::randn(shape, std, s).requires_grad()
+            s
         };
-        let zeros = |n: usize| Tensor::zeros(&[n]).requires_grad();
-        let ones = |n: usize| Tensor::ones(&[n]).requires_grad();
-        let bias = |n: usize| a.bias.then(|| zeros(n));
-        let norm_b = |n: usize| (a.norm == Norm::LayerNorm).then(|| zeros(n));
-        let wte = rand(&[cfg.vocab_size, c], 0.02);
-        let wpe = (a.pos == Pos::Learned).then(|| rand(&[cfg.ctx_len, c], 0.01));
+        let wte = Embedding::new(cfg.vocab_size, c, 0.02, next());
+        let wpe = (a.pos == Pos::Learned).then(|| Embedding::new(cfg.ctx_len, c, 0.01, next()));
+        let rope = (a.pos == Pos::Rope).then_some(ROPE_BASE);
         let mut blocks = Vec::with_capacity(cfg.n_layer);
         for _ in 0..cfg.n_layer {
-            let qkv_w = rand(&[c, cfg.qkv_width()], 0.02);
-            let proj_w = rand(&[c, c], resid_std);
-            let fc_w = rand(&[c, hdn], 0.02);
-            let up_w = (a.mlp == Mlp::SwiGlu).then(|| rand(&[c, hdn], 0.02));
-            let fcproj_w = rand(&[hdn, c], resid_std);
+            let qkv = Linear::new(c, cfg.qkv_width(), a.bias, 0.02, next());
+            let proj = Linear::new(c, c, a.bias, resid_std, next());
+            let attn = CausalSelfAttention::new(qkv, proj, cfg.n_head, cfg.kv_heads(), rope);
+            let mlp = FeedForward::new(a.mlp, c, hdn, a.bias, resid_std, &mut next);
             blocks.push(Block {
-                ln1_w: ones(c),
-                ln1_b: norm_b(c),
-                qkv_w,
-                qkv_b: bias(cfg.qkv_width()),
-                proj_w,
-                proj_b: bias(c),
-                ln2_w: ones(c),
-                ln2_b: norm_b(c),
-                fc_w,
-                fc_b: bias(hdn),
-                up_b: up_w.as_ref().and_then(|_| bias(hdn)),
-                up_w,
-                fcproj_w,
-                fcproj_b: bias(c),
+                ln1: NormLayer::new(a.norm, c),
+                attn,
+                ln2: NormLayer::new(a.norm, c),
+                mlp,
             });
         }
         Gpt {
@@ -339,61 +329,19 @@ impl Gpt {
             wte,
             wpe,
             blocks,
-            lnf_w: ones(c),
-            lnf_b: norm_b(c),
+            lnf: NormLayer::new(a.norm, c),
         }
     }
 
     /// Named parameters in a stable order (also the checkpoint names). Absent tensors (biases a
-    /// variant doesn't have, `wpe` under RoPE) are simply not listed.
+    /// variant doesn't have, `wpe` under RoPE) are simply not listed. The same list as
+    /// [`Module::named_parameters`], frozen parameters included.
     pub fn parameters(&self) -> Vec<(String, Tensor)> {
-        let mut p = vec![("wte".to_string(), self.wte.clone())];
-        if let Some(wpe) = &self.wpe {
-            p.push(("wpe".to_string(), wpe.clone()));
-        }
-        let swiglu = self.cfg.arch.mlp == Mlp::SwiGlu;
-        let fc = if swiglu { "mlp.gate" } else { "mlp.fc" };
-        let (fc_w, fc_b) = (format!("{fc}.w"), format!("{fc}.b"));
-        for (i, b) in self.blocks.iter().enumerate() {
-            let named: [(&str, Option<&Tensor>); 14] = [
-                ("ln1.w", Some(&b.ln1_w)),
-                ("ln1.b", b.ln1_b.as_ref()),
-                ("attn.qkv.w", Some(&b.qkv_w)),
-                ("attn.qkv.b", b.qkv_b.as_ref()),
-                ("attn.proj.w", Some(&b.proj_w)),
-                ("attn.proj.b", b.proj_b.as_ref()),
-                ("ln2.w", Some(&b.ln2_w)),
-                ("ln2.b", b.ln2_b.as_ref()),
-                (&fc_w, Some(&b.fc_w)),
-                (&fc_b, b.fc_b.as_ref()),
-                ("mlp.up.w", b.up_w.as_ref()),
-                ("mlp.up.b", b.up_b.as_ref()),
-                ("mlp.proj.w", Some(&b.fcproj_w)),
-                ("mlp.proj.b", b.fcproj_b.as_ref()),
-            ];
-            for (n, t) in named {
-                if let Some(t) = t {
-                    p.push((format!("h{i}.{n}"), t.clone()));
-                }
-            }
-        }
-        p.push(("lnf.w".to_string(), self.lnf_w.clone()));
-        if let Some(b) = &self.lnf_b {
-            p.push(("lnf.b".to_string(), b.clone()));
-        }
-        p
+        self.named_parameters()
     }
 
     pub fn num_params(&self) -> usize {
-        self.parameters().iter().map(|(_, t)| t.numel()).sum()
-    }
-
-    /// The configured normalisation of x [.., C].
-    fn norm(&self, x: &Tensor, w: &Tensor, b: &Option<Tensor>) -> Tensor {
-        match self.cfg.arch.norm {
-            Norm::LayerNorm => x.layernorm(w, b.as_ref().expect("LayerNorm bias"), LN_EPS),
-            Norm::RmsNorm => x.rmsnorm(w, LN_EPS),
-        }
+        self.parameter_count()
     }
 
     /// Logits [B·T, V] for token ids laid out as [B, T].
@@ -405,66 +353,17 @@ impl Gpt {
         );
         let c = self.cfg.n_embd;
         // token embedding [B,T,C] (+ position embedding [T,C], broadcast over B)
-        let mut x = self.wte.embedding(ids, &[b, t]);
+        let mut x = self.wte.forward(ids, &[b, t]);
         if let Some(wpe) = &self.wpe {
-            x = x.add(&wpe.narrow(0, 0, t));
+            x = x.add(&wpe.weight.narrow(0, 0, t));
         }
         for blk in &self.blocks {
-            x = x.add(&self.attention(blk, &self.norm(&x, &blk.ln1_w, &blk.ln1_b), b, t));
-            let h = self.norm(&x, &blk.ln2_w, &blk.ln2_b);
-            x = x.add(&self.mlp(blk, &h));
+            x = blk.forward(&x, b, t);
         }
-        let x = self.norm(&x, &self.lnf_w, &self.lnf_b).reshape(&[b * t, c]);
+        let x = self.lnf.forward(&x).reshape(&[b * t, c]);
         // tied output head: logits = x · wteᵀ, without a transposed copy of wte (bit-identical
         // to x.matmul(&wte.transpose(0, 1)), which copied the whole table forward and backward)
-        x.matmul_t(&self.wte)
-    }
-
-    fn mlp(&self, blk: &Block, h: &Tensor) -> Tensor {
-        let hidden = match self.cfg.arch.mlp {
-            Mlp::Gelu => linear(h, &blk.fc_w, &blk.fc_b).gelu(),
-            Mlp::SwiGlu => {
-                let up = linear(h, blk.up_w.as_ref().expect("SwiGLU up"), &blk.up_b);
-                linear(h, &blk.fc_w, &blk.fc_b).silu().mul(&up)
-            }
-        };
-        linear(&hidden, &blk.fcproj_w, &blk.fcproj_b)
-    }
-
-    /// Multi-head (or grouped-query) causal self-attention on an already-normalised x [B, T, C].
-    fn attention(&self, blk: &Block, x: &Tensor, b: usize, t: usize) -> Tensor {
-        let (c, h, kv) = (self.cfg.n_embd, self.cfg.n_head, self.cfg.kv_heads());
-        let d = c / h;
-        let qkv = linear(x, &blk.qkv_w, &blk.qkv_b);
-        let (mut q, mut k, mut v) = if kv == h {
-            // one matmul makes q, k and v: [B,T,3C] -> [B,T,3,H,D] -> [3,B,H,T,D]
-            let qkv = qkv.reshape(&[b, t, 3, h, d]).permute(&[2, 0, 3, 1, 4]);
-            let part = |i: usize| qkv.narrow(0, i, 1).reshape(&[b, h, t, d]);
-            (part(0), part(1), part(2))
-        } else {
-            // columns q (C) | k (kv·D) | v (kv·D); each -> [B, heads, T, D]
-            let part = |start: usize, heads: usize| {
-                qkv.narrow(2, start, heads * d)
-                    .reshape(&[b, t, heads, d])
-                    .permute(&[0, 2, 1, 3])
-            };
-            (part(0, h), part(c, kv), part(c + kv * d, kv))
-        };
-        if self.cfg.arch.pos == Pos::Rope {
-            q = q.rope(ROPE_BASE, 0);
-            k = k.rope(ROPE_BASE, 0);
-        }
-        if kv < h {
-            // grouped-query attention: query head i reads kv head i / (h / kv)
-            k = k.repeat_interleave(1, h / kv);
-            v = v.repeat_interleave(1, h / kv);
-        }
-        // scores [B,H,T,T]; scale 1/√D keeps their variance ~1 so softmax isn't saturated
-        let att = q
-            .matmul(&k.transpose(2, 3))
-            .causal_softmax(1.0 / (d as f32).sqrt());
-        let y = att.matmul(&v).permute(&[0, 2, 1, 3]).reshape(&[b, t, c]);
-        linear(&y, &blk.proj_w, &blk.proj_b)
+        x.matmul_t(&self.wte.weight)
     }
 
     /// Mean next-token cross-entropy for inputs/targets laid out as [B, T].
@@ -642,6 +541,19 @@ impl Gpt {
             }
         }
         Ok(())
+    }
+}
+
+impl Module for Gpt {
+    fn visit_parameters(&self, f: &mut dyn FnMut(&str, &Tensor)) {
+        f("wte", &self.wte.weight);
+        if let Some(wpe) = &self.wpe {
+            f("wpe", &wpe.weight);
+        }
+        for (i, blk) in self.blocks.iter().enumerate() {
+            visit_child(&format!("h{i}"), blk, f);
+        }
+        visit_child("lnf", &self.lnf, f);
     }
 }
 

@@ -8,7 +8,7 @@ status lives in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 | M0 | Preserve and verify existing work, including the uncommitted Llama switches | **Done** (2026-12-24); committing awaits the owner | none |
 | M1 | Correctness and safety: version counters, non-finite gradients, masked cross-entropy, shape-checked loading, empty tensors and checked `numel`, special-token validation, matmul NaN semantics, CI blind spots | **Done** (2026-12-24): 104 tests pass, fmt/clippy/doc clean; committing awaits the owner | M0 |
 | M2 | Tensor engine: general broadcasting, axis reductions, sub/div/exp/log/relu/sigmoid/tanh, concat, index_select/gather, memory fixes (embedding transpose, sparse embedding gradients) | **Done** (2026-12-24): lead-verified results in IMPLEMENTATION_STATUS.md | M1 |
-| M3 | Module system: Module, Linear, Embedding, norms, attention, MLP; parameter freezing; GPT rebuilt on it with identical names | Planned | M2 |
+| M3 | Module system: Module, Linear, Embedding, norms, attention, MLP; parameter freezing; GPT rebuilt on it with identical names | **Done** (2026-12-24) | M2 |
 | M4 | `ferrite-data` (token shards, manifests, deterministic resumable sampler) and `ferrite-train` (config, CLI, gradient accumulation) | Planned | M1, M3 |
 | M5 | First SLM: 5–10M parameters on TinyStories, full run, validation loss and perplexity, report | Planned | M4 |
 | M6 | Benchmark harness: JSON results; Ferrite vs PyTorch / Candle / Burn on CPU | Planned | M2 |
