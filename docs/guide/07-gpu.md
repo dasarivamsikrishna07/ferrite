@@ -5,9 +5,11 @@ needs a GPU. This chapter explains what makes GPUs fast, which parts of a transf
 compute and which by memory, and the plan for `ferrite-cuda` (milestone M7 in the
 [roadmap](../DEVELOPMENT_ROADMAP.md)).
 
-> **Status:** Ferrite has **no GPU backend**; `ferrite-cuda` is planned, not built, and everything Ferrite
-> computes today runs on the CPU. The hardware facts below are about the NVIDIA T4 (Kaggle's free GPU).
-> Performance numbers are estimates until measured.
+> **Status (2026-12-25, M7 step 1):** the `ferrite-cuda` crate exists: device memory, streams, events,
+> NVRTC-compiled kernels (add, mul, scale, GELU, SiLU, row softmax, LayerNorm forward, embedding gather)
+> and cuBLAS SGEMM, all checked against the CPU kernels on a real Kaggle T4 (§7.1). It is **not yet
+> connected to autograd**: training still runs on the CPU, and the integration design is in §7.2
+> (planned). Figures in §§1–6 and 8 that are not in §7.1 are estimates or vendor numbers.
 
 ### The measured target environment
 
@@ -178,42 +180,153 @@ Ferrite plans to put its kernels *behind the same autograd interface* as the CPU
 be tested against its CPU twin (chapter 6 §5). llm.c, by contrast, writes forward and backward as one
 hand-scheduled sequence with no autograd.
 
-## 7. cudarc + NVRTC: CUDA from Rust without nvcc on the target machine
+## 7. Raw FFI + NVRTC: CUDA from Rust with no CUDA crates
 
-The design was written when it was unconfirmed whether Kaggle's image has `nvcc` (the CUDA C compiler)
-or Rust, so it avoids needing either on the target. The smoke test above has since found `nvcc` 13.0
-and the NVRTC and cuBLAS libraries in the image, and the run built Ferrite with rustup's stable `rustc`, so
-building on Kaggle is also an option. The run-time-loading design below still keeps the build
-independent of the target:
+The original plan used [cudarc](https://github.com/chelsea0x3b/cudarc), a Rust crate wrapping the
+driver API, NVRTC and cuBLAS with run-time loading. Ferrite instead declares the few dozen C functions it
+needs itself (`extern "C"`, in `ferrite-cuda/src/ffi.rs`), for two reasons: the project takes no
+ML/GPU crates, and the Kaggle image turned out to have everything needed to build there (CUDA 13.0
+toolkit libraries, rustup's stable `rustc`), so build-anywhere-run-on-Kaggle was not needed.
 
-- **[cudarc](https://github.com/coreylowman/cudarc)** is a Rust crate wrapping the CUDA driver API,
-  NVRTC, cuBLAS, cuBLASLt, cuRAND and NCCL. With its default *dynamic loading*, it finds the CUDA shared
-  libraries at **run time**. So the Ferrite binary can be built on any Linux machine (or in CI) without a
-  CUDA toolkit, uploaded as a Kaggle dataset, and run. (Select a fixed `cuda-<version>` feature, e.g.
-  `cuda-12040`, rather than `cuda-version-from-build-system`, which asks `nvcc` for the version at build
-  time; the version should match the target's toolkit, measured as 13.0 on Kaggle, and whether the
-  chosen cudarc release supports it must be checked at M7. NCCL is an opt-in `nccl` feature.) The repository now lives at
-  [chelsea0x3b/cudarc](https://github.com/chelsea0x3b/cudarc); the old link redirects.
-- **NVRTC** (NVIDIA Runtime Compilation) compiles CUDA C++ *source text* into PTX (GPU assembly) while
-  the program runs. In this design the kernels live in the binary as strings, and at start-up Ferrite compiles them for the
-  GPU it finds (`sm_75` on a T4), and the driver turns the PTX into machine code. No `nvcc` needed.
-- The only thing the target machine must provide is the NVIDIA driver plus the CUDA runtime libraries,
-  which every GPU notebook has.
+- **Driver API (`libcuda`), not the runtime (`libcudart`).** The driver API is the lower layer: explicit
+  contexts, modules and launches. Ferrite retains the device's *primary* context, the same one the
+  runtime and cuBLAS use, so pointers from both are interchangeable.
+- **NVRTC** (NVIDIA Runtime Compilation) compiles the kernels' CUDA C++ *source text*, which is embedded in
+  the binary (`ferrite-cuda/src/kernels.cu`, `include_str!`), to PTX at start-up for the GPU it finds
+  (`compute_75` on a T4: 43,002 bytes of PTX). The driver JIT-compiles the PTX to machine code when the
+  module loads. No `nvcc` is involved.
+- **cuBLAS** does the matmuls (§4). Only SGEMM (f32) for now; fp16 tensor-core GEMM is M8.
+- **Linking is opt-in.** All of this sits behind the `cuda` cargo feature. Without it, the crate builds
+  only its device-independent parts (error type, kernel source, the row-major→column-major GEMM mapping),
+  so CI and machines without CUDA are unaffected. With it, `build.rs` links `libcublas`/`libnvrtc` from
+  `$CUDA_PATH` or `/usr/local/cuda/lib64` (and puts that directory on the rpath) and finds `libcuda`,
+  the driver's library, which is *not* in the toolkit. On Kaggle it is in `/usr/local/nvidia/lib64`,
+  reached through `LD_LIBRARY_PATH`; the image has no `lib64/stubs` and `ldconfig` does not know it.
 
 ```
- build machine (Linux, no GPU needed)          Kaggle session (T4 x2)
- ┌─────────────────────────────┐               ┌──────────────────────────────────┐
- │ cargo build --release        │  upload as    │ ./ferrite-train --config ember.toml │
- │  → static-ish Rust binary    │ ────────────► │  cudarc dlopen libcuda, libcublas │
- │    with kernel source strings│  Kaggle       │  NVRTC compiles kernels for sm_75 │
- └─────────────────────────────┘  dataset       │  NCCL all-reduce across 2 GPUs   │
-                                                └──────────────────────────────────┘
+ Kaggle session (T4 x2): source from a private dataset
+ ┌───────────────────────────────────────────────────────────────────────┐
+ │ cargo test -p ferrite-cuda --features cuda --release                   │
+ │   build.rs: link libcuda (driver), libcublas, libnvrtc                 │
+ │   at run time: cuInit → primary context → NVRTC compiles kernels.cu    │
+ │                for compute_75 → cuModuleLoadData → launches on a stream│
+ └───────────────────────────────────────────────────────────────────────┘
 ```
 
-(The command line above is illustrative. The actual binary name and flags will be documented when they
-exist.)
+### 7.1 What is built (M7 step 1) and what it measured
 
-> [code reference: filled in after implementation — ferrite-cuda device/stream setup, kernel sources, and the cuBLAS call wrappers]
+| Piece | Code |
+|---|---|
+| raw C declarations | `ferrite-cuda/src/ffi.rs` |
+| `Context` (primary context, device info), `Stream`, `DeviceBuffer<T>` (RAII alloc/free, H2D/D2H), `Event` (GPU timing) | `ferrite-cuda/src/device.rs` |
+| error type: every failing call becomes `CudaError` with the call and the library's error name | `ferrite-cuda/src/error.rs` |
+| NVRTC compile (compiler log in the error) and module loading | `ferrite-cuda/src/nvrtc.rs` |
+| kernel source; launch wrappers that check lengths and contexts | `ferrite-cuda/src/kernels.cu`, `ferrite-cuda/src/kernels.rs` |
+| row-major GEMM → column-major cuBLAS mapping (tested on the CPU in CI) | `ferrite-cuda/src/gemm.rs` |
+| `Blas::gemm`: `cublasSgemm_v2` / `cublasSgemmStridedBatched` | `ferrite-cuda/src/blas.rs` |
+| parity tests / benchmark | `ferrite-cuda/tests/parity.rs`, `ferrite-cuda/examples/bench_cuda.rs` |
+
+**Row-major GEMM on a column-major library.** A row-major `[r, c]` buffer read column-major is the
+`c × r` transpose. So for `C = A·B` (`A` `[M,K]`, `B` `[K,N]`), cuBLAS is asked for
+`Cᵀ = Bᵀ·Aᵀ`: `m = N, n = M, k = K`, first operand `B` (ld `N`), second `A` (ld `K`), `ldc = N`. The
+operands swap and nothing moves in memory. `A·Bᵀ` (the tied LM head; attention's `Q·Kᵀ`) passes
+`CUBLAS_OP_T` on `B` with ld `K`. Batches use strided-batched GEMM (`[B,M,K]·[B,K,N]`, strides `M·K`,
+`K·N`, `M·N`); a shared `B` (a Linear layer over `[B,T,C]`) is folded into one `[B·M, K]·[K, N]` GEMM.
+
+**Kernels.** Elementwise kernels are grid-stride loops with 64-bit indices. Softmax and LayerNorm use one
+block per row and block reductions built from warp shuffles (§2). LayerNorm uses two passes (mean, then
+the variance of `x − mean`), like the CPU kernel, and also writes the per-row mean and 1/std that its
+backward pass will need. The embedding gather cannot report a bad id from inside a kernel without a
+sync, so an id ≥ vocab gives a row of NaN. Ids uploaded through `token_ids` are range-checked on the host
+and return an error.
+
+**Parity on a Tesla T4** (Kaggle, 2026-12-25, run `ferrite-m7-cuda` version 2, commit `2114a6f`):
+`cargo test -p ferrite-cuda --features cuda --release --locked -- --nocapture --test-threads=1` gave
+15 passed, 0 failed (6 unit + 9 GPU tests). The largest errors per op over all tested shapes:
+
+| Op | Shapes tested | Max abs error | Max rel error | Tolerance |
+|---|---|---|---|---|
+| add, mul, scale | n = 1, 7, 1000, 65,537, 1,048,579 | 0 | 0 | bit-exact |
+| GELU (inputs σ = 3) | same | 4.8e-7 | 9.7e-5 (near-zero outputs) | 2e-6 + 1e-5·\|ref\| |
+| SiLU (σ = 3) | same | 9.5e-7 | 2.7e-7 | 1e-6 + 1e-5·\|ref\| |
+| softmax vs f64 | [1,1] … [4, 50304], scale 1 and 0.125 | 1.2e-7 | 2.9e-7 | 1e-8 + 1e-5·\|ref\| |
+| softmax vs CPU kernel | same | 2.1e-5 | 8.4e-5 ([4, 50304]) | 1e-7 + (1e-5 + cols·2⁻²³)·\|ref\| |
+| LayerNorm out / mean / 1/std | [1,1], [4,7], [17,768], [3,1025], [64,3072] | 7.4e-6 / 8.1e-6 / 6.6e-7 | — | 1e-5 + 1e-4·\|ref\| (mean: 1e-5 + 1e-5·\|ref\|) |
+| embedding gather | V×C up to 50,257×13 and 1000×768 | 0 | 0 | bit-exact |
+| SGEMM, 12 shapes (plain, Bᵀ, shared-B batched, batched, batched Bᵀ) | 1×1×1 … 255×511×129, 64×768×1000 | 1.4e-4 | — | \|d\| ≤ 1e-5·Σ\|a\|\|b\|; measured ≤ 2.9e-7 |
+
+Two results are worth knowing:
+
+- The first run failed softmax on `[4, 50304]` (the GPT-2 vocabulary width): GPU and CPU differed by
+  8e-5 relative. An f64 reference showed the **CPU** kernel was the inaccurate one (8.4e-5 from f64; the
+  GPU 2.1e-7). The CPU sums 50,304 exponentials in one serial f32 loop, and that rounding error grows
+  with the row length; the GPU's tree reduction keeps it small. The test now uses the f64 reference as
+  the strict check and bounds the GPU-vs-CPU difference by the serial-sum error bound.
+- Relative GEMM error is large where outputs are near zero (up to 4.9e-3), which is why GEMM is
+  judged against Σ|a||b|, the scale of a dot product's rounding error.
+
+**Micro-benchmark** (same session; `cargo run -p ferrite-cuda --features cuda --release --example
+bench_cuda`). GPU: CUDA events, 5 warm-up launches, then 5 rounds of 20, best per launch. CPU: Ferrite's
+own kernels on the session's 4 vCPUs, median of 3. Every GPU result was checked against the CPU result.
+
+| GEMM (f32) | GPU ms | GPU GFLOP/s | CPU ms | CPU GFLOP/s | Speed-up |
+|---|---|---|---|---|---|
+| 2048 × 2048 × 2048 | 4.05 | 4,241 | 773 | 22.2 | 191× |
+| GPT-2 MLP up, [2048,768]·[768,3072] | 2.24 | 4,323 | 390 | 24.8 | 175× |
+| GPT-2 MLP down, [2048,3072]·[3072,768] | 2.20 | 4,390 | 251 | 38.5 | 114× |
+| attention Q·Kᵀ, 12 × [1024,64]·[64,1024]ᵀ | 0.32 | 4,976 | 119 | 13.5 | 368× |
+
+| Kernel | GPU ms | GB/s (one read + one write) | CPU ms |
+|---|---|---|---|
+| GELU, [2048, 3072] | 0.355 | 142 | 74.7 |
+| add, [2048, 3072] | 0.328 | 230 | 5.5 |
+| softmax rows, [12288, 1024] | 1.196 | 84 | 77.9 |
+| LayerNorm, [8192, 768] | 0.771 | 65 | 22.9 |
+| embedding, 8192 ids from [50257, 768] | 0.447 | 113 | 5.3 |
+
+Host↔device copies of 64 MiB from pageable memory ran at 4.8 GB/s each way.
+
+What the numbers say:
+
+- f32 SGEMM reaches ~4.2–5.0 TFLOP/s, 52–61% of the T4's 8.1 TFLOP/s f32 peak. The 65 TFLOP/s
+  tensor-core figure needs fp16 (M8).
+- `add` reaches 230 GB/s, 72% of the 320 GB/s peak, so the elementwise launch path is sound. GELU's
+  `tanhf` makes it slower (142 GB/s). Softmax (three passes over the row) and LayerNorm (three reads) are
+  well below bandwidth: they are first-cut kernels, and caching the row in shared memory or registers is
+  the obvious next optimisation.
+- The first run of the same benchmark (kernel version 1, same code) measured GEMM 3,937–5,366 GFLOP/s and
+  softmax 1.712 ms best: expect roughly ±10% between sessions.
+
+Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-m7-cuda` (private), version 2; outputs
+`test_cuda.log`, `bench_cuda.log`, `env.log`.
+
+### 7.2 Planned: device tensors in autograd
+
+Not built yet. The design, so that the next step adds GPU training without rewriting the engine:
+
+- **Storage gets a device.** `Inner.data: RefCell<Vec<f32>>` becomes `RefCell<Storage>` with
+  `enum Storage { Cpu(Vec<f32>), Cuda(DeviceBuffer<f32>) }`; `grad` likewise, on the same device as the
+  data. `Tensor::device()` reports it. ferrite-core gets an optional `cuda` feature that depends on
+  ferrite-cuda, so the default build stays CPU-only.
+- **Explicit transfers.** `tensor.to(Device::Cuda(0))` copies, and it is a differentiable op whose
+  backward copies the gradient back. Ops on tensors from different devices are an error, never an
+  implicit copy, so stray PCIe traffic (§2) cannot hide.
+- **Op dispatch at the kernel boundary.** Each op's forward and backward already call slice kernels in
+  `kernels.rs`; they will match on the storage and call either the CPU kernel or the ferrite-cuda
+  wrapper. The `Op` enum, saved tensors, version counters and the topological backward walk stay as
+  they are: they are device-independent.
+- **Per-thread runtime.** `Tensor` is `Rc`-based and single-threaded already, so each thread holds one
+  lazily created `{ Context, Stream, Blas, Kernels }` per device in a thread-local. All work goes on that
+  stream; only `item()`, `to_vec()` and transfers to the CPU synchronise.
+- **Backward kernels needed:** GELU/SiLU derivatives, softmax backward, LayerNorm backward (using the
+  saved mean and 1/std the forward kernel already writes), deterministic embedding backward (no atomics:
+  rows owned per token id, as llm.c does), cross-entropy fused with softmax (§5), AdamW, and the gradient
+  norm. Matmul backward is two more GEMMs (`dA = dC·Bᵀ` uses the existing `trans_b`; `dB = Aᵀ·dC`
+  needs a `trans_a` flag in `RowMajorGemm`).
+- **Verification:** every existing gradcheck and PyTorch golden test runs a second time with the inputs
+  on the GPU, held to tolerances like those in §7.1.
+- **Memory:** a simple caching allocator (free lists by size), because `cuMemAlloc` per op per step is
+  slow and synchronises (§7 below).
 
 ### Other practical details
 
@@ -258,7 +371,8 @@ Why a T4's MFU will look low even with good code:
 The plan is to **measure first**: time each kernel with CUDA events, find where the time goes, then
 fuse or optimise the biggest items. Publish the honest tokens/s and MFU whatever they turn out to be.
 
-> [code reference: filled in after implementation — measured per-kernel time breakdown and tokens/s on Kaggle T4]
+> Measured so far: per-kernel and GEMM micro-benchmarks on a T4 (§7.1). Tokens/s and MFU for a full
+> training step need the autograd integration (§7.2) and will be added when measured.
 
 ## Fallbacks
 

@@ -32,7 +32,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Inference | top-p, repetition penalty, EOS stop, batching | Missing | audit §8 |
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
 | Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
-| Backend | CUDA / GPU | Missing; test target available on Kaggle (2 x T4, CUDA 13.0) | see Kaggle section below |
+| Backend | CUDA / GPU | **Partial** (M7 step 1): `ferrite-cuda` kernels and SGEMM verified against the CPU on a T4; not yet used by autograd or training | `ferrite-cuda/tests/parity.rs` on Kaggle; see M7 below |
 | Precision | FP16 / mixed precision | Missing | |
 | PEFT | LoRA and others | Missing | |
 | Quantization | any | Missing | |
@@ -48,6 +48,8 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-24 | Kaggle T4 machine, `f5f68b3` | same | 104 passed, 1 ignored |
 | 2026-12-24 | M2, committed as `9c30e47` | same | 138 passed, 1 ignored |
 | 2026-12-25 | M3, committed as `7e59cfd` | same | **160 passed, 1 ignored** |
+| 2026-12-25 | M7 step 1, branch `m7-cuda` at `2114a6f` (laptop, no GPU) | same | **166 passed, 1 ignored** (6 new CPU-side ferrite-cuda tests) |
+| 2026-12-25 | Kaggle T4, `2114a6f` | `cargo test -p ferrite-cuda --features cuda --release --locked` | **15 passed** (6 unit + 9 GPU parity) |
 
 ## Completed tasks
 
@@ -146,6 +148,14 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
   - `Block` holds concrete `Linear`s, so an adapter needs a slot there.
   - `kv_cache.rs` reads layer tensors directly, so it needs adapter support or merged weights.
 - **Not done:** train/eval mode (there is no dropout), and storing freezing state in checkpoints.
+### M7 step 1, ferrite-cuda (2026-12-25, branch `m7-cuda`)
+
+- **What:** a new crate, `ferrite-cuda`, using raw `extern "C"` FFI to the CUDA driver API, NVRTC and cuBLAS, with no new dependencies. It provides RAII device buffers, streams and events, eight NVRTC-compiled kernels (add, mul, scale, GELU, SiLU, row softmax, LayerNorm forward, embedding gather) and row-major SGEMM, plain and strided-batched. All GPU code is behind the `cuda` feature. The default build and CI are unchanged apart from the new crate's CPU-side tests.
+- **Verified on a Kaggle T4** (notebook `ferrite-m7-cuda` v2, commit `2114a6f`): 9 GPU parity tests pass, with max errors and tolerances in [guide/07-gpu.md §7.1](guide/07-gpu.md). One finding: on 50,304-wide rows the *CPU* softmax is the less accurate side (8.4e-5 relative from an f64 reference, against 2.1e-7 for the GPU), because of its serial f32 sum.
+- **Measured:** f32 SGEMM at 4.2–5.0 TFLOP/s (2048³: 4,241 GFLOP/s, against 22 GFLOP/s for Ferrite's CPU kernel on the same 4-vCPU machine) and `add` at 230 GB/s. Softmax and LayerNorm are well below bandwidth (84 and 65 GB/s). Full tables are in §7.1.
+- **GPU time used:** three short T4 sessions (a library probe, then two test-and-benchmark runs of about 130 s of script time each), well under 0.5 GPU-hours.
+- **Not done:** device tensors in autograd. The design is in [guide/07-gpu.md §7.2](guide/07-gpu.md), marked planned. fp16 is M8.
+
 ### Kaggle T4 environment check (2026-12-24)
 
 This was a private Kaggle script run (`ferrite-smoke-test`, account `vamsikrishna00007`) with the T4 accelerator, at commit `f5f68b3`. It used only the CPU, because Ferrite has no GPU backend yet. The run's purpose was to record the GPU target for M7.
