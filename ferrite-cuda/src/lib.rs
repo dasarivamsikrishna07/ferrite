@@ -1,0 +1,50 @@
+//! ferrite-cuda: Ferrite's CUDA backend, written against the raw C APIs (no CUDA crates).
+//!
+//! Layers, bottom up:
+//!
+//! - `ffi` — `extern "C"` declarations for the CUDA driver API, cuBLAS and NVRTC.
+//! - `device` — `Context` (a device's primary context), `Stream`, `DeviceBuffer` (RAII
+//!   device memory with host↔device copies) and `Event` (GPU-side timing).
+//! - `nvrtc` — run-time compilation of CUDA C++ source to PTX and loading it as a `Module`.
+//! - `kernels` — Ferrite's own kernels ([`source::SOURCE`]): add, mul, scale, GELU, SiLU, row
+//!   softmax, LayerNorm forward, embedding gather.
+//! - `blas` — `Blas`: cuBLAS SGEMM for row-major matrices, plain and strided-batched.
+//!
+//! Everything that touches the GPU is behind the **`cuda`** cargo feature, which is also what makes
+//! `build.rs` link `libcuda`, `libcublas` and `libnvrtc`. Without it (the default, and what CI
+//! builds) the crate contains only the device-independent parts, all unit-tested on the CPU:
+//! [`error`], [`gemm`] (how a row-major product maps onto column-major cuBLAS) and [`source`]
+//! (kernel source and launch geometry).
+//!
+//! Every fallible call returns [`Result`]; a failing CUDA call becomes a [`CudaError`] naming the
+//! call and the library's error name. Nothing in the library panics on a CUDA failure.
+//!
+//! GPU tensors are not yet wired into ferrite-core's autograd; the plan is in
+//! `docs/guide/07-gpu.md` ("Planned: device tensors in autograd").
+
+pub mod error;
+pub mod gemm;
+pub mod source;
+
+#[cfg(feature = "cuda")]
+mod blas;
+#[cfg(feature = "cuda")]
+mod device;
+#[cfg(feature = "cuda")]
+#[allow(dead_code, missing_docs)] // C declarations, used selectively by the wrappers
+mod ffi;
+#[cfg(feature = "cuda")]
+pub mod kernels;
+#[cfg(feature = "cuda")]
+mod nvrtc;
+
+#[cfg(feature = "cuda")]
+pub use blas::Blas;
+#[cfg(feature = "cuda")]
+pub use device::{Context, DeviceBuffer, DeviceCopy, Event, Stream, device_count, driver_version};
+#[cfg(feature = "cuda")]
+pub use kernels::{Kernels, token_ids};
+#[cfg(feature = "cuda")]
+pub use nvrtc::{Module, compile_ptx, nvrtc_version};
+
+pub use error::{CudaError, Result};

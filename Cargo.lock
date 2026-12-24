@@ -77,6 +77,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrite-cuda"
+version = "0.1.0"
+dependencies = [
+ "ferrite-core",
+]
+
+[[package]]
 name = "ferrite-nn"
 version = "0.1.0"
 dependencies = [
