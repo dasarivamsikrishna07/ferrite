@@ -181,6 +181,18 @@ fn elementwise_parity() {
     ));
 }
 
+/// Row softmax of `scale · x` in f64, rounded once to f32.
+fn softmax_f64(x: &[f32], cols: usize, scale: f32) -> Vec<f32> {
+    let mut out = Vec::with_capacity(x.len());
+    for row in x.chunks(cols) {
+        let v: Vec<f64> = row.iter().map(|&a| a as f64 * scale as f64).collect();
+        let m = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let z: f64 = v.iter().map(|a| (a - m).exp()).sum();
+        out.extend(v.iter().map(|a| ((a - m).exp() / z) as f32));
+    }
+    out
+}
+
 #[test]
 fn softmax_parity() {
     let ctx = context();
@@ -204,12 +216,26 @@ fn softmax_parity() {
                 cpu::softmax_scaled(row, scale);
             }
             let got = out.to_host(&s).unwrap();
-            let e = compare(&got, &want, 1e-7, 1e-5);
+            // An f64 softmax is the arbiter: the GPU sums each row with a tree of warp shuffles,
+            // the CPU kernel with one serial f32 loop, whose rounding error grows with the row
+            // length (worst case γₙ ≈ cols·u relative, u = 2⁻²⁴). So the GPU is held to a fixed 1e-5
+            // against f64, and to 1e-5 + 2·cols·u (twice that bound) against the CPU kernel.
+            let exact = softmax_f64(&x, cols, scale);
+            let shape = format!("[{rows}, {cols}] scale {scale}");
+            let e = compare(&got, &exact, 1e-8, 1e-5);
+            report("softmax vs f64", &shape, e, "1e-8 + 1e-5|ref|");
+            let e = compare(&want, &exact, f64::INFINITY, 0.0);
+            println!(
+                "PARITY softmax cpu-f64  {shape:<28} max_abs={:.3e} max_rel={:.3e}  (CPU kernel vs f64, reported only)",
+                e.max_abs, e.max_rel
+            );
+            let rtol = 1e-5 + cols as f64 * f64::from(f32::EPSILON); // EPSILON = 2u
+            let e = compare(&got, &want, 1e-7, rtol);
             report(
-                "softmax_rows",
-                &format!("[{rows}, {cols}] scale {scale}"),
+                "softmax vs cpu",
+                &shape,
                 e,
-                "1e-7 + 1e-5|ref|",
+                &format!("1e-7 + {rtol:.1e}|ref|"),
             );
             for row in got.chunks(cols) {
                 let z: f64 = row.iter().map(|&v| v as f64).sum();
