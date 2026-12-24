@@ -1,0 +1,91 @@
+# Implementation status
+
+What works today, and how it is known. Updated at the end of each milestone, with verified facts
+only. Status words: **Verified** (exercised by a test or a reference comparison), **Partial**,
+**Missing**, **Blocked by environment** (needs hardware this machine doesn't have).
+
+Hardware for every result here unless stated: Intel i5-1235U laptop (12 threads, firmware-throttled
+to about 50% of base clock under all-core load), 16 GB RAM, Intel Iris Xe only (**no NVIDIA GPU**).
+
+Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6cc92`).
+
+## Capability matrix
+
+| Area | Feature | Status | Evidence |
+|---|---|---|---|
+| Tensor | f32 CPU tensors, row-major, `Rc` + `RefCell` storage | Verified | audit §2 |
+| Tensor | add, mul (trailing-dim broadcasting) | Verified | golden + gradcheck |
+| Tensor | size-one-dim broadcasting, sub, div, exp, log, axis reductions | Missing | audit §2 |
+| Tensor | empty tensors, checked `numel` | Missing (panics / overflow) | audit D2, D3 |
+| Autograd | reverse mode, hand-written backward for 16 ops | Verified | 45 golden cases vs PyTorch; finite differences, worst rel. error 4.84e-5 |
+| Autograd | version counters (stale saved tensors) | Missing | audit D1 |
+| NN | GPT-2 (pre-LN, tied head, learned positions) | Verified | `gpt_tiny` golden; GPT-2 124M vs Hugging Face max abs. error 3.929e-4 |
+| NN | RMSNorm, RoPE, SiLU/SwiGLU, GQA, no-bias (`Arch`) | Verified, **uncommitted** | `llama_tiny` golden (loss 5.617758 matches PyTorch, worst grad error 1.13e-6) |
+| NN | Module / Parameter abstraction, freezing API | Missing | audit §4 |
+| NN | shape-checked weight loading | Partial (element count only) | audit D4 |
+| Training | AdamW, cosine LR with warmup, global-norm clipping | Verified (finite gradients) | AdamW equals `torch.optim.AdamW` after 3 steps (audit probe) |
+| Training | non-finite gradient protection | Missing | audit D7 |
+| Training | bit-identical checkpoint resume | Verified | `tests/checkpoint.rs` |
+| Training | masked / ignore-index cross-entropy | Missing | audit §7 |
+| Training | BPE token data pipeline, training CLI, gradient accumulation API | Missing | audit §7, §11 |
+| Inference | KV cache, temperature, top-k | Verified | `tests/kv_cache.rs` (bit-identical logits) |
+| Inference | top-p, repetition penalty, EOS stop, batching | Missing | audit §8 |
+| Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
+| Tokenizer | empty special token rejected | Missing (trainer hangs) | audit D8 |
+| Backend | CUDA / GPU | Missing; Blocked by environment for testing | no NVIDIA GPU here |
+| Precision | FP16 / mixed precision | Missing | |
+| PEFT | LoRA and others | Missing | |
+| Quantization | any | Missing | |
+| Benchmarks | Ferrite vs Candle / Burn / PyTorch | Missing | audit §12 (plan only) |
+
+## Test suite
+
+| Date | Checkout | Command | Result |
+|---|---|---|---|
+| 2026-12-24 | audited commit `5e6cc92` (clean worktree) | `cargo test --workspace --release --locked --offline` | 47 passed, 0 failed |
+| 2026-12-24 | main checkout (with uncommitted Llama work) | `cargo test --workspace --release --locked --offline` | **60 passed, 0 failed**; fmt and clippy `-D warnings` clean |
+
+## Completed tasks
+
+### M0: preserve the existing work (2026-12-24)
+- **Inspected:** branch `main` at `5e6cc92`. Uncommitted changes: 19 tracked files (+1,623 / −203 lines) and 15 new golden files, plus the experiment in `docs/experiments/` (24 data files, 8 runs in `runs/a01`).
+- **Backup outside the repo:** `C:\Users\dasari\audit\backup-m0-2026-12-24\` holds a binary patch (verified to reverse-apply cleanly), copies of all 63 changed or new files, and `runs/a01`. No git state was changed: no commit, stash, reset or clean.
+- **Checks:** fmt clean, clippy `-D warnings` clean, 60 tests passed (release).
+- **Not done (needs the owner):** committing this work. Nothing is committed or pushed without authorization.
+
+### M1, ferrite-core part (2026-12-24; agent report, lead verification pending)
+
+| Task | Result | Tests |
+|---|---|---|
+| P1-1 version counters | Ops whose backward reads input values record those inputs' versions. Backward checks the whole graph first, so an error writes no gradients. New `try_backward()` returns `AutogradError::ModifiedInPlace`; `backward()` keeps its signature and panics with the same text. The audit D1 probe now errors instead of giving `dx=[0,0]`. Graph drop is now iterative (a 200,000-node graph used to overflow the stack). | `tests/inplace.rs` (9) |
+| P1-5 empty tensors, checked numel | Added `checked_numel`, `try_zeros`, `try_ones`, `try_full`, `try_from_vec` (`ShapeError::Overflow`). Zero-size matmul, softmax, layernorm, rmsnorm, sum, mean and cross-entropy follow torch 2.16 behaviour (each checked against torch). | `tests/edge_cases.rs` (15) |
+| P1-9 matmul NaN | Removed the zero-skip in `matmul_grad_w`; a NaN upstream gradient now gives `dW = NaN`, as in torch. Speed: no measurable change on dense shapes (7 interleaved runs each; see table in the agent report), about 6% slower by median on a 50%-zeros shape, which is within the noise. | edge_cases |
+| P0-2 masked cross-entropy | `cross_entropy_masked(targets, ignore_index)` takes the mean over kept rows; ignored rows get exactly-zero gradient; all ignored gives NaN loss, as in torch. Bit-identical to `cross_entropy` when nothing is ignored. One documented difference: a NaN logit in an ignored row gives gradient 0 in Ferrite but NaN in torch. | 3 new goldens vs `F.cross_entropy(ignore_index)`; 2 gradchecks; `tests/cross_entropy_masked.rs` (6) |
+| P1-3 (core) golden blind spot | `make_golden.py` writes `reference/golden/MANIFEST.txt` (65 cases). `golden.rs` fails on a missing directory or manifest, a listed case that didn't run, an unlisted file, or an absent `grad_*` tensor. Both failure modes were demonstrated, then restored. | golden.rs |
+| D12 | Removed the stale "CUDA backend" mention in `ferrite-core/src/lib.rs`. | none |
+
+- **Unchanged numerics:**
+  - `gpt_tiny` loss 5.185013 and `llama_tiny` loss 5.617758, both equal to PyTorch.
+  - All 62 pre-existing golden files are byte-identical after regenerating.
+  - `check_golden.py`: 66 files, 0 failing.
+### M1, ferrite-nn / ferrite-tok / CI part (2026-12-24)
+
+| Task | Result | Tests |
+|---|---|---|
+| P0-4 non-finite gradients | `clip_grad_norm` returns `Result<f32, NonFiniteGrad>` (lists the offending parameters). New `AdamW::step_checked` leaves weights, moments and the step counter untouched on NaN/Inf. `train_char` skips the step, logs it, stores skipped steps in the checkpoint, and has `--max-skips N` (default 10). Finite clipping is bit-identical to before. | 3 in `ferrite-nn` |
+| P1-2 shape-checked loading | `load_weights` validates full shape, names, missing and extra tensors before writing anything; a transposed tensor gives `Err` and the model is unchanged. `checkpoint::load` parses once (D13) and validates optimizer moments. `hf.rs` guards `n_head`/`n_embd` = 0. | `tests/robustness.rs` (9) |
+| P1-4 special tokens | Empty and duplicate special tokens are rejected in `from_parts`, `from_json` and `train`. `train` returns `Result` (API change); a too-small vocab is now `Err`, not a panic. | 5 in `ferrite-tok` |
+| D5 sampler | `top_k = 0` now means no filter (the Hugging Face convention); `temperature <= 0` is greedy. Top-k uses `select_nth_unstable_by` and gives the same output as the old full sort for every k ≥ 1 (300 random cases). | 2 |
+| D11, D13 | `train_char` gives a clear error on text under 1,291 characters (the sampling modulo is kept, so E01 stays reproducible). `Gpt::save` is atomic (tmp + rename). | 1 |
+| P1-3 CI transparency | GPT-2 tokenizer files made committable, with provenance, SHA-256 and OpenAI's licence (`ferrite-tok/testdata/`). Tests fail when data is missing instead of passing. `gpt2_weights` is `#[ignore]` with a reason. CI adds `--locked`, `cargo doc -D warnings`, checksum verification and a scheduled/manual job that downloads the pinned GPT-2 weights (SHA-256 `248dfc39…a707`) and runs the ignored test. | none |
+| docs | The lead fixed 9 rustdoc broken-link warnings in `ferrite-core` (shape notation put in backticks). | `cargo doc -D warnings` |
+
+**M1 verification by the lead (2026-12-24, main checkout, `--locked --offline`):**
+- `cargo fmt --check`: clean.
+- `cargo clippy --workspace --all-targets --release -- -D warnings`: clean.
+- `RUSTDOCFLAGS=-D warnings cargo doc --workspace --no-deps`: clean.
+- `cargo test --workspace --release`: **104 passed, 0 failed, 1 ignored**. The ignored test is the 548 MB GPT-2 weights test.
+- That test run explicitly with `--ignored`: passes (max abs error 3.929e-4 on both the forward and KV-cache paths; 16/16 greedy tokens identical to Hugging Face).
+- `gpt_tiny` and `llama_tiny` both still match PyTorch.
+
+- **Not taken on yet:** D14 (a second backward call still accumulates silently; the gradcheck tolerance of 2e-2 is loose) and D9 (safetensors parsing can panic on malformed input).

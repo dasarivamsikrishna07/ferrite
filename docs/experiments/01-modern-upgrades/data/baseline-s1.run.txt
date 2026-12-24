@@ -1,0 +1,7 @@
+config: Config { vocab_size: 108, ctx_len: 128, n_embd: 128, n_head: 4, n_layer: 4 }
+params: 823552
+mlp_hidden: 512
+init_seed: 1
+steps: 2500
+batch: 16x128
+command: train_char data\django_docs.txt --steps 2500 --out runs\a01\baseline-s1 --match-params --seed 1

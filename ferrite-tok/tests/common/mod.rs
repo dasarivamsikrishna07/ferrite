@@ -124,16 +124,16 @@ pub fn testdata() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata")
 }
 
-/// The GPT-2 tokenizer if `testdata/gpt2/{vocab.json,merges.txt}` were downloaded.
-pub fn gpt2() -> Option<Tokenizer> {
+/// OpenAI's GPT-2 tokenizer from the committed `testdata/gpt2/{vocab.json,merges.txt}`
+/// (provenance and checksums: `testdata/README.md`). Panics if they are missing: these tests are
+/// the evidence that ferrite-tok reproduces GPT-2, so they must never pass by skipping.
+pub fn gpt2() -> Tokenizer {
     let dir = testdata().join("gpt2");
     let (v, m) = (dir.join("vocab.json"), dir.join("merges.txt"));
-    if !v.exists() || !m.exists() {
-        eprintln!(
-            "skipping: GPT-2 files not found in {} (see README)",
-            dir.display()
-        );
-        return None;
-    }
-    Some(Tokenizer::from_gpt2_files(v, m).expect("GPT-2 files load"))
+    assert!(
+        v.exists() && m.exists(),
+        "GPT-2 vocabulary files missing from {} (they are committed; see testdata/README.md)",
+        dir.display()
+    );
+    Tokenizer::from_gpt2_files(v, m).expect("GPT-2 files load")
 }

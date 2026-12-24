@@ -1,0 +1,7 @@
+config: Config { vocab_size: 108, ctx_len: 128, n_embd: 128, n_head: 4, n_layer: 4, arch: Arch { norm: LayerNorm, pos: Learned, mlp: SwiGlu, n_kv_head: None, mlp_hidden: None, bias: true } }
+params: 828352
+mlp_hidden: 344
+init_seed: 1337
+steps: 2500
+batch: 16x128
+command: train_char data\django_docs.txt --steps 2500 --out runs\a01\swiglu --match-params --mlp swiglu

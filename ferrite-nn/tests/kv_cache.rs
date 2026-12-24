@@ -1,6 +1,6 @@
 //! The KV-cache inference path against the full (autograd) forward.
 
-use ferrite_nn::{Config, Gpt, KvCache};
+use ferrite_nn::{Arch, Config, Gpt, KvCache, Mlp, Norm, Pos};
 
 /// Small: every loop of the cached path runs on the calling thread.
 fn model() -> Gpt {
@@ -10,6 +10,7 @@ fn model() -> Gpt {
         n_embd: 128,
         n_head: 4,
         n_layer: 3,
+        arch: Arch::GPT2,
     };
     Gpt::new(cfg, 7)
 }
@@ -23,6 +24,7 @@ fn wide_model() -> Gpt {
         n_embd: 512,
         n_head: 8,
         n_layer: 1,
+        arch: Arch::GPT2,
     };
     Gpt::new(cfg, 8)
 }
@@ -44,6 +46,90 @@ fn compare(cached: &[f32], full: &[f32]) -> (f32, usize) {
         worst = worst.max((a - b).abs() / b.abs().max(1e-3));
     }
     (worst, differ)
+}
+
+/// Every architecture switch on its own, and all of them together (with GQA and with MQA).
+fn variants() -> Vec<Arch> {
+    vec![
+        Arch {
+            norm: Norm::RmsNorm,
+            ..Arch::GPT2
+        },
+        Arch {
+            pos: Pos::Rope,
+            ..Arch::GPT2
+        },
+        Arch {
+            mlp: Mlp::SwiGlu,
+            ..Arch::GPT2
+        },
+        Arch {
+            n_kv_head: Some(2),
+            ..Arch::GPT2
+        },
+        Arch {
+            bias: false,
+            ..Arch::GPT2
+        },
+        Arch {
+            n_kv_head: Some(2),
+            ..Arch::LLAMA
+        },
+        Arch {
+            n_kv_head: Some(1),
+            ..Arch::LLAMA
+        },
+    ]
+}
+
+fn with_arch(m: &Gpt, arch: Arch, seed: u64) -> Gpt {
+    Gpt::new(Config { arch, ..m.cfg }, seed)
+}
+
+#[test]
+fn cached_logits_match_full_forward_for_every_arch() {
+    for arch in variants() {
+        eprintln!("--- {arch:?}");
+        check_logits(&with_arch(&model(), arch, 7));
+    }
+    // the parallel branches with the full Llama-style stack
+    let llama = Arch {
+        n_kv_head: Some(2),
+        ..Arch::LLAMA
+    };
+    check_logits(&with_arch(&wide_model(), llama, 8));
+}
+
+#[test]
+fn cached_generate_gives_identical_tokens_for_every_arch() {
+    for arch in variants() {
+        let m = with_arch(&model(), arch, 7);
+        let prompt = ids(5, m.cfg.vocab_size);
+        // 80 tokens > 64 context: the sliding-window re-prefill restarts RoPE positions at 0,
+        // exactly as the uncached forward over the window does
+        for (temperature, top_k) in [(0.0, 1), (0.8, 20)] {
+            assert_eq!(
+                m.generate(&prompt, 80, temperature, top_k, 3),
+                m.generate_uncached(&prompt, 80, temperature, top_k, 3),
+                "{arch:?}, temperature {temperature}"
+            );
+        }
+    }
+}
+
+#[test]
+fn gqa_cache_stores_only_the_kv_heads() {
+    let m = with_arch(
+        &model(),
+        Arch {
+            n_kv_head: Some(1),
+            ..Arch::LLAMA
+        },
+        7,
+    );
+    let c = KvCache::new(&m.cfg);
+    assert_eq!(c.width(), m.cfg.head_dim()); // 1 kv head of 32, not 4 heads (128)
+    assert_eq!(KvCache::new(&model().cfg).width(), 128);
 }
 
 #[test]
@@ -88,6 +174,7 @@ fn check_logits(m: &Gpt) {
             full.len()
         );
         assert!(worst <= 1e-5, "{name}: relative error {worst}");
+        assert_eq!(differ, 0, "{name}: cached logits are not bit-identical");
     }
 
     // last-position-only variant

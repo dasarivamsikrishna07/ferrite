@@ -1,7 +1,7 @@
 /target
-# Downloaded data: the GPT-2 vocabulary (vocab.json, merges.txt) and benchmark corpora.
-# Fetch them with the commands in README.md. expected_gpt2.json IS committed.
-/testdata/gpt2/
+# Downloaded benchmark corpora (fetch them with the commands in README.md).
 /testdata/corpus/
+# The GPT-2 vocabulary (vocab.json, merges.txt; ~1.5 MB, MIT) IS committed so the exact-match tests
+# run on CI; see testdata/README.md for provenance and checksums. expected_gpt2.json is committed too.
 # Tokenizers written by the train example
 /out/

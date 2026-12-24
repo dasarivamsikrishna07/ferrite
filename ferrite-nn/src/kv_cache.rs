@@ -5,15 +5,22 @@
 //! [`Gpt::forward_cached`] runs only the new positions through the network: a decode step costs
 //! O(T) attention work and one row through every matmul, instead of re-running all T positions.
 //!
+//! Every [`Arch`](crate::gpt::Arch) option is supported. With RoPE the cache stores keys already
+//! rotated to their absolute position (a key's rotation never changes either), and new queries are
+//! rotated to theirs. With grouped-query attention it stores only the `n_kv_head` shared heads, so
+//! the cache shrinks by n_head / n_kv_head: that memory saving is the reason GQA exists.
+//!
 //! The arithmetic is deliberately the same as the training path in `gpt.rs`, operation for
 //! operation and in the same summation order (shared kernels from `ferrite_core::kernels`, dot
 //! products accumulated from 0 over the inner dimension in order). In practice the cached logits are
 //! bitwise identical to `Gpt::forward`; `tests/kv_cache.rs` checks them to 1e-5 relative.
 
-use ferrite_core::kernels;
+use std::cell::Ref;
+
+use ferrite_core::{Tensor, kernels};
 use rayon::prelude::*;
 
-use crate::gpt::{Block, Config, Gpt, LN_EPS};
+use crate::gpt::{Block, Config, Gpt, LN_EPS, Mlp, Norm, Pos, ROPE_BASE};
 
 /// Work (multiply-adds) below which a decode-step loop runs on the calling thread. A decode step makes
 /// ~5 parallel calls per layer, and each hand-off to the thread pool costs microseconds when the CPU
@@ -24,25 +31,27 @@ const PAR_MACS: usize = 1 << 20;
 
 /// Cached keys and values for every layer of one sequence.
 ///
-/// Layer l's keys are `k[l]`, laid out `[len, C]` (position-major; head h of position j is
-/// `k[l][j*C + h*D .. j*C + (h+1)*D]`), and likewise for values. Capacity is the model's context
-/// length, allocated up front: `2 · L · ctx · C` floats (75 MB for GPT-2 small).
+/// Layer l's keys are `k[l]`, laid out `[len, KV·D]` (position-major; kv head g of position j is
+/// `k[l][j*W + g*D .. j*W + (g+1)*D]` with W = KV·D), and likewise for values. KV = n_head unless
+/// grouped-query attention is on. Capacity is the model's context length, allocated up front:
+/// `2 · L · ctx · KV · D` floats (75 MB for GPT-2 small).
 pub struct KvCache {
     k: Vec<Vec<f32>>,
     v: Vec<Vec<f32>>,
     len: usize,
-    n_embd: usize,
+    width: usize,
     ctx_len: usize,
 }
 
 impl KvCache {
     pub fn new(cfg: &Config) -> KvCache {
-        let cap = cfg.ctx_len * cfg.n_embd;
+        let width = cfg.kv_heads() * cfg.head_dim();
+        let cap = cfg.ctx_len * width;
         KvCache {
             k: (0..cfg.n_layer).map(|_| Vec::with_capacity(cap)).collect(),
             v: (0..cfg.n_layer).map(|_| Vec::with_capacity(cap)).collect(),
             len: 0,
-            n_embd: cfg.n_embd,
+            width,
             ctx_len: cfg.ctx_len,
         }
     }
@@ -61,6 +70,11 @@ impl KvCache {
         self.ctx_len - self.len
     }
 
+    /// Floats per position per layer for keys (and again for values): n_kv_head · head_dim.
+    pub fn width(&self) -> usize {
+        self.width
+    }
+
     /// Forget everything (keeps the allocation).
     pub fn clear(&mut self) {
         self.k.iter_mut().for_each(Vec::clear);
@@ -69,7 +83,7 @@ impl KvCache {
     }
 }
 
-/// out = x @ w + b for x [m, k], w [k, n], b [n].
+/// out = x @ w (+ b) for x [m, k], w [k, n], b [n] or empty (no bias).
 ///
 /// Same arithmetic as `Tensor::matmul` followed by `.add(b)`: each output starts at 0 and adds
 /// x[i, kk] · w[kk, j] for kk = 0, 1, … in order. With 4 or more rows this is the shared kernel. A
@@ -101,12 +115,38 @@ fn linear(x: &[f32], m: usize, w: &[f32], b: &[f32], k: usize, n: usize) -> Vec<
         }
         out
     };
-    for row in out.chunks_mut(n) {
-        for (o, &bv) in row.iter_mut().zip(b) {
-            *o += bv;
+    if !b.is_empty() {
+        for row in out.chunks_mut(n) {
+            for (o, &bv) in row.iter_mut().zip(b) {
+                *o += bv;
+            }
         }
     }
     out
+}
+
+/// A bias's values, or an empty slice holder when the layer has none.
+fn bias(b: &Option<Tensor>) -> Option<Ref<'_, Vec<f32>>> {
+    b.as_ref().map(Tensor::data)
+}
+
+fn slice<'a>(b: &'a Option<Ref<'_, Vec<f32>>>) -> &'a [f32] {
+    b.as_deref().map_or(&[], Vec::as_slice)
+}
+
+/// Rotate every `d`-long head of each row of `buf` (rows of `width` floats, row i at position
+/// pos0 + i) with the RoPE tables for those positions.
+fn rope_rows(buf: &mut [f32], width: usize, d: usize, cos: &[f32], sin: &[f32]) {
+    let half = d / 2;
+    for (i, row) in buf.chunks_mut(width).enumerate() {
+        let (c, s) = (
+            &cos[i * half..(i + 1) * half],
+            &sin[i * half..(i + 1) * half],
+        );
+        for head in row.chunks_mut(d) {
+            kernels::rope_rotate(head, c, s, false);
+        }
+    }
 }
 
 impl Gpt {
@@ -115,7 +155,7 @@ impl Gpt {
     ///
     /// The first call with a whole prompt is the *prefill*; later calls with one token each are
     /// *decode* steps. Panics if the sequence would exceed the context length: GPT-2 has no
-    /// position embedding past `ctx_len - 1`.
+    /// position embedding past `ctx_len - 1` (and RoPE models are trained only up to it).
     pub fn forward_cached(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32> {
         self.run_cached(ids, cache, false)
     }
@@ -126,14 +166,25 @@ impl Gpt {
         self.run_cached(ids, cache, true)
     }
 
+    /// The configured normalisation of every C-long row of `x` into `out`.
+    fn norm_rows(&self, x: &[f32], w: &Tensor, b: &Option<Tensor>, out: &mut [f32]) {
+        match self.cfg.arch.norm {
+            Norm::LayerNorm => {
+                let b = b.as_ref().expect("LayerNorm bias");
+                kernels::layernorm_rows(x, &w.data(), &b.data(), LN_EPS, out);
+            }
+            Norm::RmsNorm => {
+                kernels::rmsnorm_rows(x, &w.data(), LN_EPS, out);
+            }
+        }
+    }
+
     fn run_cached(&self, ids: &[usize], cache: &mut KvCache, last_only: bool) -> Vec<f32> {
         let cfg = self.cfg;
         let (c, m, pos0) = (cfg.n_embd, ids.len(), cache.len);
         assert!(m > 0, "forward_cached needs at least one token");
-        assert_eq!(cache.n_embd, c, "cache was made for a different model");
-        assert_eq!(
-            cache.k.len(),
-            cfg.n_layer,
+        assert!(
+            cache.width == cfg.kv_heads() * cfg.head_dim() && cache.k.len() == cfg.n_layer,
             "cache was made for a different model"
         );
         assert!(
@@ -143,46 +194,62 @@ impl Gpt {
             cfg.ctx_len
         );
 
-        // token embedding + position embedding
+        // token embedding (+ position embedding)
         let mut x = vec![0.0f32; m * c];
         {
-            let (wte, wpe) = (self.wte.data(), self.wpe.data());
+            let wte = self.wte.data();
+            let wpe = self.wpe.as_ref().map(Tensor::data);
             for (i, (&id, row)) in ids.iter().zip(x.chunks_mut(c)).enumerate() {
                 assert!(id < cfg.vocab_size, "token id {id} outside vocab");
-                let (te, pe) = (
-                    &wte[id * c..(id + 1) * c],
-                    &wpe[(pos0 + i) * c..(pos0 + i + 1) * c],
-                );
-                for j in 0..c {
-                    row[j] = te[j] + pe[j];
+                let te = &wte[id * c..(id + 1) * c];
+                match &wpe {
+                    Some(wpe) => {
+                        let pe = &wpe[(pos0 + i) * c..(pos0 + i + 1) * c];
+                        for j in 0..c {
+                            row[j] = te[j] + pe[j];
+                        }
+                    }
+                    None => row.copy_from_slice(te),
                 }
             }
         }
 
         let mut h = vec![0.0f32; m * c];
         for (l, blk) in self.blocks.iter().enumerate() {
-            kernels::layernorm_rows(&x, &blk.ln1_w.data(), &blk.ln1_b.data(), LN_EPS, &mut h);
+            self.norm_rows(&x, &blk.ln1_w, &blk.ln1_b, &mut h);
             let a = self.attention_cached(blk, &h, m, &mut cache.k[l], &mut cache.v[l]);
             x.iter_mut().zip(&a).for_each(|(xi, ai)| *xi += ai);
 
-            kernels::layernorm_rows(&x, &blk.ln2_w.data(), &blk.ln2_b.data(), LN_EPS, &mut h);
-            let mut f = linear(&h, m, &blk.fc_w.data(), &blk.fc_b.data(), c, 4 * c);
-            f.iter_mut().for_each(|v| *v = kernels::gelu(*v));
-            let f = linear(&f, m, &blk.fcproj_w.data(), &blk.fcproj_b.data(), 4 * c, c);
+            self.norm_rows(&x, &blk.ln2_w, &blk.ln2_b, &mut h);
+            let f = self.mlp_cached(blk, &h, m);
             x.iter_mut().zip(&f).for_each(|(xi, fi)| *xi += fi);
         }
         cache.len += m;
 
         let rows = if last_only { &x[(m - 1) * c..] } else { &x[..] };
         let mut hf = vec![0.0f32; rows.len()];
-        kernels::layernorm_rows(
-            rows,
-            &self.lnf_w.data(),
-            &self.lnf_b.data(),
-            LN_EPS,
-            &mut hf,
-        );
+        self.norm_rows(rows, &self.lnf_w, &self.lnf_b, &mut hf);
         self.lm_head(&hf)
+    }
+
+    /// The MLP on `m` normalised rows `h` [m, C].
+    fn mlp_cached(&self, blk: &Block, h: &[f32], m: usize) -> Vec<f32> {
+        let (c, hdn) = (self.cfg.n_embd, self.cfg.mlp_hidden());
+        let fc_b = bias(&blk.fc_b);
+        let mut f = linear(h, m, &blk.fc_w.data(), slice(&fc_b), c, hdn);
+        match self.cfg.arch.mlp {
+            Mlp::Gelu => f.iter_mut().for_each(|v| *v = kernels::gelu(*v)),
+            Mlp::SwiGlu => {
+                let up_w = blk.up_w.as_ref().expect("SwiGLU up");
+                let up_b = bias(&blk.up_b);
+                let u = linear(h, m, &up_w.data(), slice(&up_b), c, hdn);
+                f.iter_mut()
+                    .zip(&u)
+                    .for_each(|(g, &uv)| *g = kernels::silu(*g) * uv);
+            }
+        }
+        let proj_b = bias(&blk.fcproj_b);
+        linear(&f, m, &blk.fcproj_w.data(), slice(&proj_b), hdn, c)
     }
 
     /// Tied output head: logits[r, v] = Σ_c x[r, c] · wte[v, c], summed over c in order, which is
@@ -237,8 +304,8 @@ impl Gpt {
     }
 
     /// Causal self-attention for `m` new positions on normalised input `h` [m, C]: appends their
-    /// keys and values to the layer's cache, attends each new query to every cached position up
-    /// to and including its own, and applies the output projection.
+    /// keys and values to the layer's cache (rotated, under RoPE), attends each new query to every
+    /// cached position up to and including its own, and applies the output projection.
     fn attention_cached(
         &self,
         blk: &Block,
@@ -247,15 +314,27 @@ impl Gpt {
         k_cache: &mut Vec<f32>,
         v_cache: &mut Vec<f32>,
     ) -> Vec<f32> {
-        let (c, nh) = (self.cfg.n_embd, self.cfg.n_head);
-        let d = c / nh;
-        let qkv = linear(h, m, &blk.qkv_w.data(), &blk.qkv_b.data(), c, 3 * c);
-        let pos0 = k_cache.len() / c;
-        // columns 0:C are q, C:2C k, 2C:3C v (see reference/GOLDEN_FORMAT.md)
-        for row in qkv.chunks(3 * c) {
-            k_cache.extend_from_slice(&row[c..2 * c]);
-            v_cache.extend_from_slice(&row[2 * c..]);
+        let cfg = self.cfg;
+        let (c, nh, kvh, d) = (cfg.n_embd, cfg.n_head, cfg.kv_heads(), cfg.head_dim());
+        let (kw, qkv_w) = (kvh * d, cfg.qkv_width());
+        let group = nh / kvh; // query heads per kv head
+        let qkv_b = bias(&blk.qkv_b);
+        let qkv = linear(h, m, &blk.qkv_w.data(), slice(&qkv_b), c, qkv_w);
+        let pos0 = k_cache.len() / kw;
+        // columns 0:C are q, then kv·D of k, then kv·D of v (see reference/GOLDEN_FORMAT.md)
+        let mut q = Vec::with_capacity(m * c);
+        let mut k_new = Vec::with_capacity(m * kw);
+        for row in qkv.chunks(qkv_w) {
+            q.extend_from_slice(&row[..c]);
+            k_new.extend_from_slice(&row[c..c + kw]);
+            v_cache.extend_from_slice(&row[c + kw..]);
         }
+        if cfg.arch.pos == Pos::Rope {
+            let (cos, sin) = kernels::rope_tables(pos0, m, d, ROPE_BASE);
+            rope_rows(&mut q, c, d, &cos, &sin);
+            rope_rows(&mut k_new, kw, d, &cos, &sin);
+        }
+        k_cache.extend_from_slice(&k_new);
         let (kc, vc): (&[f32], &[f32]) = (k_cache, v_cache);
         let scale = 1.0 / (d as f32).sqrt();
 
@@ -263,11 +342,12 @@ impl Gpt {
         let mut y = vec![0.0f32; m * c];
         let head = |(idx, yo): (usize, &mut [f32])| {
             let (i, hh) = (idx / nh, idx % nh);
-            let q = &qkv[i * 3 * c + hh * d..i * 3 * c + (hh + 1) * d];
+            let g = hh / group; // the kv head this query head reads
+            let q = &q[i * c + hh * d..i * c + (hh + 1) * d];
             let n_keys = pos0 + i + 1; // causal: keys 0..=own position
             let mut p: Vec<f32> = (0..n_keys)
                 .map(|j| {
-                    let kj = &kc[j * c + hh * d..j * c + (hh + 1) * d];
+                    let kj = &kc[j * kw + g * d..j * kw + (g + 1) * d];
                     let mut s = 0.0f32;
                     for (a, b) in q.iter().zip(kj) {
                         s += a * b;
@@ -277,7 +357,7 @@ impl Gpt {
                 .collect();
             kernels::softmax_scaled(&mut p, scale);
             for (j, &pj) in p.iter().enumerate() {
-                let vj = &vc[j * c + hh * d..j * c + (hh + 1) * d];
+                let vj = &vc[j * kw + g * d..j * kw + (g + 1) * d];
                 for (o, &vv) in yo.iter_mut().zip(vj) {
                     *o += pj * vv;
                 }
@@ -288,6 +368,7 @@ impl Gpt {
         } else {
             y.chunks_mut(d).enumerate().for_each(head);
         }
-        linear(&y, m, &blk.proj_w.data(), &blk.proj_b.data(), c, c)
+        let proj_b = bias(&blk.proj_b);
+        linear(&y, m, &blk.proj_w.data(), slice(&proj_b), c, c)
     }
 }

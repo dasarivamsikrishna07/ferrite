@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="450" viewBox="0 0 1000 450" role="img" aria-label="Validation loss curves of experiment 01">
+<title>Validation loss curves of experiment 01</title>
+<rect width="1000" height="450" rx="10" fill="#ffffff"/>
+<text x="24.0" y="30.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#191919" text-anchor="start">Validation loss (character-level, django docs), every variant vs the GPT-2 baseline</text>
+<text x="24.0" y="50.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#666666" text-anchor="start">Shaded: min-max of the baseline over 3 init seeds; dashed: their mean. Same data order, steps and LR schedule for every run.</text>
+<text x="70.0" y="83.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#191919" text-anchor="start">whole run</text>
+<line x1="70" x2="400" y1="365.0" y2="365.0" stroke="#eaeef2"/>
+<text x="62.0" y="369.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">1</text>
+<line x1="70" x2="400" y1="291.5" y2="291.5" stroke="#eaeef2"/>
+<text x="62.0" y="295.5" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">2</text>
+<line x1="70" x2="400" y1="217.9" y2="217.9" stroke="#eaeef2"/>
+<text x="62.0" y="221.9" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">3</text>
+<line x1="70" x2="400" y1="144.4" y2="144.4" stroke="#eaeef2"/>
+<text x="62.0" y="148.4" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">4</text>
+<text x="70.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">0</text>
+<text x="136.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">500</text>
+<text x="202.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">1,000</text>
+<text x="268.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">1,500</text>
+<text x="334.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">2,000</text>
+<text x="400.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">2,500</text>
+<line x1="70" x2="400" y1="365" y2="365" stroke="#666666"/>
+<text x="235.0" y="401.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">training step</text>
+<polygon points="70.1,98.7 83.2,242.3 96.4,253.1 109.6,259.9 122.8,270.5 136.0,281.0 149.2,290.7 162.4,297.5 175.6,305.3 188.8,311.6 202.0,317.1 215.2,321.1 228.4,324.7 241.6,328.3 254.8,330.6 268.0,332.9 281.2,335.9 294.4,337.2 307.6,339.0 320.8,339.8 334.0,341.4 347.2,342.3 360.4,343.6 373.6,345.1 386.8,345.0 400.0,345.0 400.0,346.3 386.8,346.4 373.6,346.3 360.4,345.0 347.2,343.8 334.0,342.4 320.8,340.7 307.6,340.1 294.4,338.1 281.2,336.7 268.0,333.1 254.8,332.1 241.6,329.6 228.4,325.3 215.2,322.5 202.0,318.2 188.8,311.9 175.6,307.4 162.4,298.9 149.2,293.4 136.0,281.9 122.8,272.1 109.6,260.1 96.4,253.7 83.2,243.8 70.1,102.8" fill="#d0d7de" fill-opacity="0.7"/>
+<polyline points="70.1,100.8 83.2,243.2 96.4,253.4 109.6,260.1 122.8,271.5 136.0,281.4 149.2,291.7 162.4,298.4 175.6,306.4 188.8,311.8 202.0,317.8 215.2,321.8 228.4,324.9 241.6,329.0 254.8,331.2 268.0,333.0 281.2,336.3 294.4,337.5 307.6,339.5 320.8,340.4 334.0,341.9 347.2,343.0 360.4,344.1 373.6,345.6 386.8,345.6 400.0,345.6" fill="none" stroke="#6e7781" stroke-width="2" stroke-dasharray="5 3"/>
+<polyline points="70.1,100.9 83.2,242.9 96.4,253.4 109.6,260.7 122.8,270.7 136.0,280.7 149.2,290.4 162.4,297.7 175.6,304.7 188.8,311.3 202.0,317.0 215.2,321.5 228.4,324.7 241.6,329.3 254.8,330.6 268.0,333.3 281.2,335.4 294.4,337.1 307.6,339.0 320.8,339.5 334.0,340.7 347.2,341.7 360.4,343.0 373.6,344.7 386.8,344.7 400.0,344.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="70.1,102.1 83.2,250.0 96.4,280.5 109.6,297.2 122.8,308.9 136.0,318.1 149.2,324.9 162.4,329.5 175.6,333.6 188.8,335.1 202.0,337.4 215.2,341.5 228.4,342.4 241.6,343.7 254.8,345.0 268.0,346.6 281.2,348.4 294.4,348.9 307.6,349.9 320.8,350.7 334.0,351.0 347.2,352.3 360.4,352.8 373.6,354.0 386.8,353.8 400.0,353.7" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="70.1,102.1 83.2,246.3 96.4,256.1 109.6,270.0 122.8,286.2 136.0,301.1 149.2,313.4 162.4,320.1 175.6,326.5 188.8,330.3 202.0,333.9 215.2,337.7 228.4,339.5 241.6,341.3 254.8,342.4 268.0,344.7 281.2,347.1 294.4,347.7 307.6,348.5 320.8,349.4 334.0,350.2 347.2,351.4 360.4,351.8 373.6,353.1 386.8,352.9 400.0,352.7" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="70.1,102.5 83.2,243.1 96.4,253.5 109.6,259.4 122.8,268.4 136.0,279.5 149.2,290.2 162.4,298.7 175.6,305.8 188.8,312.6 202.0,316.7 215.2,321.8 228.4,324.7 241.6,328.8 254.8,330.5 268.0,332.9 281.2,335.7 294.4,337.9 307.6,339.0 320.8,340.7 334.0,341.2 347.2,343.0 360.4,343.6 373.6,344.9 386.8,345.0 400.0,345.3" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="70.1,102.7 83.2,252.6 96.4,297.0 109.6,319.5 122.8,329.6 136.0,335.2 149.2,340.2 162.4,342.6 175.6,342.6 188.8,345.7 202.0,347.3 215.2,349.5 228.4,349.8 241.6,350.9 254.8,352.2 268.0,353.4 281.2,354.9 294.4,355.5 307.6,356.1 320.8,356.8 334.0,357.1 347.2,358.0 360.4,358.3 373.6,359.3 386.8,359.1 400.0,358.9" fill="none" stroke="#6a4ce2" stroke-width="2" stroke-linejoin="round"/>
+<text x="480.0" y="83.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#191919" text-anchor="start">last 1,000 steps (zoomed)</text>
+<line x1="480" x2="810" y1="342.0" y2="342.0" stroke="#eaeef2"/>
+<text x="472.0" y="346.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">1.1</text>
+<line x1="480" x2="810" y1="270.7" y2="270.7" stroke="#eaeef2"/>
+<text x="472.0" y="274.7" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">1.2</text>
+<line x1="480" x2="810" y1="199.4" y2="199.4" stroke="#eaeef2"/>
+<text x="472.0" y="203.4" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">1.3</text>
+<line x1="480" x2="810" y1="128.2" y2="128.2" stroke="#eaeef2"/>
+<text x="472.0" y="132.2" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="end">1.4</text>
+<text x="480.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">1,500</text>
+<text x="562.5" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">1,750</text>
+<text x="645.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">2,000</text>
+<text x="727.5" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">2,250</text>
+<text x="810.0" y="383.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="middle">2,500</text>
+<line x1="480" x2="810" y1="365" y2="365" stroke="#666666"/>
+<text x="645.0" y="401.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">training step</text>
+<polygon points="480.0,102.1 513.0,130.8 546.0,143.4 579.0,161.6 612.0,169.0 645.0,184.6 678.0,193.3 711.0,205.6 744.0,220.7 777.0,219.1 810.0,219.4 810.0,232.4 777.0,232.8 744.0,231.5 711.0,219.3 678.0,207.7 645.0,193.8 612.0,177.7 579.0,171.5 546.0,152.1 513.0,139.3 480.0,104.1" fill="#d0d7de" fill-opacity="0.7"/>
+<polyline points="480.0,102.9 513.0,134.8 546.0,146.7 579.0,166.0 612.0,174.5 645.0,189.3 678.0,200.2 711.0,211.1 744.0,224.8 777.0,225.6 810.0,224.9" fill="none" stroke="#6e7781" stroke-width="2" stroke-dasharray="5 3"/>
+<polyline points="480.0,105.6 513.0,126.0 546.0,142.6 579.0,160.8 612.0,165.9 645.0,177.9 678.0,186.9 711.0,199.9 744.0,216.2 777.0,216.7 810.0,216.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="480.0,234.4 513.0,252.3 546.0,257.5 579.0,266.7 612.0,275.1 645.0,278.0 678.0,290.4 711.0,294.8 744.0,306.9 777.0,304.6 810.0,304.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="480.0,216.2 513.0,239.3 546.0,245.5 579.0,253.5 612.0,261.6 645.0,269.4 678.0,281.9 711.0,285.3 744.0,297.5 777.0,296.4 810.0,294.3" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="480.0,102.5 513.0,129.7 546.0,150.7 579.0,161.0 612.0,177.7 645.0,182.5 678.0,199.9 711.0,205.9 744.0,218.9 777.0,219.6 810.0,222.3" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="480.0,300.5 513.0,315.3 546.0,320.8 579.0,327.3 612.0,333.3 645.0,337.0 678.0,345.7 711.0,348.2 744.0,357.9 777.0,356.1 810.0,353.8" fill="none" stroke="#6a4ce2" stroke-width="2" stroke-linejoin="round"/>
+<line x1="812" x2="820" y1="216.4" y2="216.4" stroke="#257de0"/>
+<rect x="822" y="211.4" width="10" height="3" fill="#257de0"/>
+<text x="836.0" y="220.4" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#191919" text-anchor="start">+RMSNorm  1.2762</text>
+<line x1="812" x2="820" y1="222.3" y2="231.4" stroke="#f2a600"/>
+<rect x="822" y="226.4" width="10" height="3" fill="#f2a600"/>
+<text x="836.0" y="235.4" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#191919" text-anchor="start">+GQA (2 kv heads)  1.2680</text>
+<line x1="812" x2="820" y1="224.9" y2="246.4" stroke="#6e7781"/>
+<rect x="822" y="241.4" width="10" height="3" fill="#6e7781"/>
+<text x="836.0" y="250.4" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#191919" text-anchor="start">GPT-2 baseline (3 seeds)  1.2643</text>
+<line x1="812" x2="820" y1="294.3" y2="294.3" stroke="#00b894"/>
+<rect x="822" y="289.3" width="10" height="3" fill="#00b894"/>
+<text x="836.0" y="298.3" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#191919" text-anchor="start">+SwiGLU  1.1669</text>
+<line x1="812" x2="820" y1="304.0" y2="309.3" stroke="#f47230"/>
+<rect x="822" y="304.3" width="10" height="3" fill="#f47230"/>
+<text x="836.0" y="313.3" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#191919" text-anchor="start">+RoPE  1.1533</text>
+<line x1="812" x2="820" y1="353.8" y2="353.8" stroke="#6a4ce2"/>
+<rect x="822" y="348.8" width="10" height="3" fill="#6a4ce2"/>
+<text x="836.0" y="357.8" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#191919" text-anchor="start">all (Llama-style)  1.0834</text>
+<text x="24.0" y="438.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#666666" text-anchor="start">Left panel uses the same colours as the labelled right panel. loss = mean cross-entropy in nats per character on a fixed 16,384-character validation set</text>
+</svg>

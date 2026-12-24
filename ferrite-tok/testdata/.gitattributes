@@ -1,0 +1,2 @@
+# Checked-in third-party test data must stay byte-identical (SHA256SUMS): no line-ending conversion.
+gpt2/** -text

@@ -3,10 +3,13 @@
 //! Needs the 548 MB Hugging Face weights file, which is not in the repository:
 //!   https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors
 //! saved as ferrite-nn/testdata/gpt2/model.safetensors, or anywhere with FERRITE_GPT2_WEIGHTS set.
-//! Without it this test prints a skip note and passes. The golden logits come from
-//! reference/make_gpt2_logits.py run on the same file (FERRITE_GPT2_GOLDEN overrides its path).
+//! The golden logits come from reference/make_gpt2_logits.py run on the same file
+//! (FERRITE_GPT2_GOLDEN overrides its path).
 //!
-//!   cargo test -p ferrite-nn --release --test gpt2_weights -- --nocapture
+//! Because of the download the test is `#[ignore]`d, so a plain `cargo test` lists it as
+//! "ignored" (never as a silent "ok"). Run it explicitly; it then FAILS if the weights are absent:
+//!
+//!   cargo test -p ferrite-nn --release --test gpt2_weights -- --ignored --nocapture
 
 use std::path::PathBuf;
 
@@ -30,20 +33,19 @@ fn ints(st: &SafeTensors, name: &str) -> Vec<usize> {
 }
 
 #[test]
+#[ignore = "needs the 548 MB GPT-2 weights: run with --ignored (and FERRITE_GPT2_WEIGHTS if not at testdata/gpt2/model.safetensors)"]
 fn gpt2_124m_matches_hugging_face() {
     let weights = path_from(
         "FERRITE_GPT2_WEIGHTS",
         manifest().join("testdata/gpt2/model.safetensors"),
     );
-    if !weights.exists() {
-        eprintln!(
-            "SKIP: GPT-2 weights not found at {} (download \
-             https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors there, \
-             or set FERRITE_GPT2_WEIGHTS)",
-            weights.display()
-        );
-        return;
-    }
+    assert!(
+        weights.exists(),
+        "GPT-2 weights not found at {} (download \
+         https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors there, \
+         or set FERRITE_GPT2_WEIGHTS)",
+        weights.display()
+    );
     let golden = path_from(
         "FERRITE_GPT2_GOLDEN",
         manifest().join("../reference/golden/gpt2_124m_logits.safetensors"),

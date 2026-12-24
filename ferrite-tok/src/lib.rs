@@ -8,7 +8,7 @@
 //! ```
 //! use ferrite_tok::train;
 //! let corpus = ["the cat sat on the mat", "the cat ate the rat"];
-//! let tok = train(&corpus, 256 + 10, &["<|endoftext|>"]);
+//! let tok = train(&corpus, 256 + 10, &["<|endoftext|>"]).unwrap();
 //! let ids = tok.encode("the cat<|endoftext|>");
 //! assert_eq!(tok.decode(&ids).unwrap(), "the cat<|endoftext|>");
 //! assert_eq!(*ids.last().unwrap(), tok.special_token_id("<|endoftext|>").unwrap());
@@ -84,6 +84,23 @@ pub struct Tokenizer {
     pretok: PreTokenizer,
 }
 
+/// Rejects special-token lists that would break encoding: an empty string matches everywhere
+/// without consuming input (the special-token splitter would emit its id forever, growing memory
+/// without bound), and a repeated string makes `special_token_id` ambiguous and cannot be stored
+/// in the JSON format (one key per string).
+pub(crate) fn validate_special_texts<'a>(texts: impl IntoIterator<Item = &'a str>) -> Result<()> {
+    let mut seen = std::collections::HashSet::new();
+    for s in texts {
+        if s.is_empty() {
+            return Err(Error("special tokens must not be empty strings".into()));
+        }
+        if !seen.insert(s) {
+            return Err(Error(format!("special token {s:?} is listed twice")));
+        }
+    }
+    Ok(())
+}
+
 /// Per-word cache size limit; when exceeded the cache is cleared (simple and bounded).
 const CACHE_LIMIT: usize = 1 << 20;
 
@@ -93,7 +110,8 @@ impl Tokenizer {
     ///
     /// * `tokens[id]` — the bytes of each token id (must be dense: ids `0..tokens.len()`).
     /// * `merges` — merge rules in rank order.
-    /// * `specials` — `(text, id)`; `tokens[id]` must equal `text`'s bytes.
+    /// * `specials` — `(text, id)`; `tokens[id]` must equal `text`'s bytes. Texts must be
+    ///   non-empty and distinct.
     pub fn from_parts(
         tokens: Vec<Vec<u8>>,
         merges: Vec<Merge>,
@@ -137,6 +155,7 @@ impl Tokenizer {
             }
         }
         let mut specials = specials;
+        validate_special_texts(specials.iter().map(|(s, _)| s.as_str()))?;
         for (s, id) in &specials {
             if *id >= n || tokens[*id as usize] != s.as_bytes() {
                 return Err(Error(format!("special token {s:?} does not match id {id}")));

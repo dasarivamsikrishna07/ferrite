@@ -7,7 +7,9 @@ For every case:
   3. the max |f32 - f64| error of every stored output/gradient is recorded in the metadata, and the
      suggested atol/rtol are 10x the observed f32 error, with floors (atol 1e-6, rtol 1e-5).
   4. each explicit implementation is cross-checked in float64 against the torch built-in
-     (F.softmax, F.layer_norm, F.gelu(tanh), F.cross_entropy, F.embedding, F.scaled_dot_product_attention).
+     (F.softmax, F.layer_norm, F.gelu(tanh), F.cross_entropy (also with ignore_index), F.embedding,
+     F.scaled_dot_product_attention,
+     F.rms_norm, F.silu, torch.repeat_interleave, SDPA with enable_gqa); RoPE against its complex-number form.
 
 Run:  .venv\\Scripts\\python.exe make_golden.py
 """
@@ -287,6 +289,26 @@ def cross_entropy_cases():
                   notes="in1 holds integer class ids stored as F32; no gradient for in1; reduction=mean")
 
 
+IGNORE_INDEX = -100  # PyTorch's default; ferrite-core's tests map it to usize::MAX
+
+
+def cross_entropy_masked_cases():
+    for tag, N, V, scale, ignored in (("mixed", 8, 11, 1.0, (1, 4, 5)),
+                                      ("all_but_one", 6, 7, 2.0, (0, 1, 2, 4, 5)),
+                                      ("large_logits", 8, 13, 50.0, (0, 2, 7))):
+        name = f"cross_entropy_masked_{tag}"
+        g = Gen(case_seed(name))
+        logits = g.randn(N, V, scale=scale)
+        targets = g.ids(V, N)
+        targets[list(ignored)] = float(IGNORE_INDEX)
+        make_case(name, "cross_entropy_masked", [("in0", logits, True), ("in1", targets, False)],
+                  lambda t: R.cross_entropy_masked(t["in0"], t["in1"], IGNORE_INDEX),
+                  params={"ignore_index": IGNORE_INDEX, "reduction": "mean over non-ignored rows"},
+                  builtin=lambda t: F.cross_entropy(t["in0"], t["in1"].long(), ignore_index=IGNORE_INDEX).reshape(1),
+                  notes=f"in1 holds integer class ids stored as F32, {IGNORE_INDEX} = ignored; no gradient for in1; "
+                        "ignored rows have an exactly-zero gradient")
+
+
 def attention_cases():
     for tag, shape in (("tiny", [1, 1, 4, 3]), ("small", [2, 2, 5, 4]), ("odd", [2, 3, 7, 8])):
         name = f"causal_attention_{tag}"
@@ -295,6 +317,63 @@ def attention_cases():
         make_case(name, "causal_attention", inputs, lambda t: R.causal_attention(t["in0"], t["in1"], t["in2"]),
                   params={"scale": "1/sqrt(D)", "mask": "causal, -inf above diagonal"},
                   builtin=lambda t: F.scaled_dot_product_attention(t["in0"], t["in1"], t["in2"], is_causal=True))
+
+
+def rmsnorm_cases():
+    eps = 1e-5
+    for tag, shape, scale, offset in (("small", [2, 3, 8], 1.0, 0.0),
+                                      ("odd", [3, 5, 7], 2.0, 0.5),
+                                      ("tiny_values", [4, 16], 1e-3, 0.0)):  # rms ~ sqrt(eps): eps matters
+        name = f"rmsnorm_{tag}"
+        g = Gen(case_seed(name))
+        C = shape[-1]
+        inputs = [("in0", g.randn(*shape, scale=scale, offset=offset), True),
+                  ("in1", g.randn(C, scale=0.2, offset=1.0), True)]
+        make_case(name, "rmsnorm", inputs, lambda t: R.rmsnorm(t["in0"], t["in1"], eps),
+                  params={"eps": eps},
+                  builtin=lambda t: F.rms_norm(t["in0"], (t["in0"].shape[-1],), t["in1"], eps))
+
+
+def silu_cases():
+    for tag, shape, scale in (("odd", [3, 5, 7], 1.0), ("wide_range", [4, 64], 6.0)):
+        name = f"silu_{tag}"
+        g = Gen(case_seed(name))
+        make_case(name, "silu", [("in0", g.randn(*shape, scale=scale), True)],
+                  lambda t: R.silu(t["in0"]), builtin=lambda t: F.silu(t["in0"]))
+
+
+def rope_cases():
+    for tag, shape, base, pos0 in (("heads", [1, 2, 5, 8], 10000.0, 0),
+                                   ("odd_pos0", [2, 3, 7, 6], 10000.0, 13),  # a KV-cache decode offset
+                                   ("base100_3d", [2, 4, 16], 100.0, 3)):
+        name = f"rope_{tag}"
+        g = Gen(case_seed(name))
+        make_case(name, "rope", [("in0", g.randn(*shape), True)],
+                  lambda t, b=base, p=pos0: R.rope(t["in0"], b, p),
+                  params={"base": base, "pos0": pos0, "convention": "rotate-half (GPT-NeoX/Llama), angle (pos0+t)*base^(-2i/D), tables in float64"},
+                  builtin=lambda t, b=base, p=pos0: R.rope_complex(t["in0"], b, p))
+
+
+def repeat_cases():
+    for tag, shape, dim, reps in (("kv_heads", [2, 2, 3, 4], 1, 2),
+                                  ("mqa", [1, 1, 5, 6], 1, 4),
+                                  ("last_dim", [3, 2], 1, 3)):
+        name = f"repeat_interleave_{tag}"
+        g = Gen(case_seed(name))
+        make_case(name, "repeat_interleave", [("in0", g.randn(*shape), True)],
+                  lambda t, d=dim, r=reps: R.repeat_interleave(t["in0"], d, r), params={"dim": dim, "reps": reps},
+                  builtin=lambda t, d=dim, r=reps: torch.repeat_interleave(t["in0"], r, dim=d))
+
+
+def gqa_attention_cases():
+    for tag, B, H, KV, T, D in (("group2", 2, 4, 2, 5, 8), ("mqa", 1, 4, 1, 6, 4), ("group3_odd", 1, 6, 2, 7, 6)):
+        name = f"gqa_attention_{tag}"
+        g = Gen(case_seed(name))
+        inputs = [("in0", g.randn(B, H, T, D), True), ("in1", g.randn(B, KV, T, D), True), ("in2", g.randn(B, KV, T, D), True)]
+        make_case(name, "gqa_attention", inputs, lambda t: R.gqa_attention(t["in0"], t["in1"], t["in2"]),
+                  params={"base": 10000.0, "scale": "1/sqrt(D)", "rope": "on q and k (before repeat)", "group": "query head i uses kv head i // (H/KV)"},
+                  builtin=lambda t: F.scaled_dot_product_attention(R.rope_complex(t["in0"]), R.rope_complex(t["in1"]), t["in2"],
+                                                                   is_causal=True, enable_gqa=True))
 
 
 def init_params(g, shapes):
@@ -348,10 +427,43 @@ def gpt_tiny_case():
               notes="grad_out = [1.0] so grad.* are the true gradients of the mean loss; aux.logits [B,T,V] for debugging")
 
 
+def llama_tiny_case():
+    """Arch::LLAMA with grouped-query attention, the whole model: RMSNorm, RoPE, SwiGLU, GQA, no biases."""
+    name = "llama_tiny"
+    V, ctx, C, H, KV, L, B, eps = 37, 8, 16, 4, 2, 2, 2, 1e-5
+    hidden = 8 * ((C + 1) // 3)  # Ferrite's SwiGLU default 8*round(C/3) = 40
+    T = ctx
+    g = Gen(case_seed(name))
+    p = init_params(g, R.llama_param_shapes(V, C, L, H, KV, hidden))
+    ids, targets = g.ids(V, B, T), g.ids(V, B, T)
+    inputs = [("in0", ids, False), ("in1", targets, False)] + [(n, x, True) for n, x in p.items()]
+
+    def fn(t):
+        loss, logits = R.llama_loss(t["in0"], t["in1"], t, L, H, KV, eps)
+        return loss, {"aux.logits": logits}
+
+    make_case(name, "llama_tiny", inputs, fn, grad_out=torch.ones(1),
+              params={"vocab": V, "ctx": ctx, "C": C, "n_head": H, "n_kv_head": KV, "n_layer": L, "mlp_hidden": hidden,
+                      "B": B, "T": T, "eps": eps, "rope_base": 10000.0, "tied_embeddings": True,
+                      "norm": "rmsnorm", "positional": "rope on q,k; no wpe", "mlp": "swiglu: proj(silu(x@gate) * (x@up))",
+                      "bias": False, "orientation": ORIENTATION, "qkv_split": "q (C) | k (KV*D) | v (KV*D)",
+                      "loss": "mean cross-entropy over B*T, targets given explicitly (no shift)"},
+              notes="grad_out = [1.0] so grad.* are the true gradients of the mean loss; aux.logits [B,T,V] for debugging")
+
+
+def is_ours(path):
+    """True for files this script wrote (they carry an `op`); others in golden/ (gpt2_124m_logits from
+    make_gpt2_logits.py) are left alone."""
+    with open(path, "rb") as f:
+        n = struct.unpack("<Q", f.read(8))[0]
+        meta = json.loads(f.read(n)).get("__metadata__", {})
+    return "op" in meta
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     for f in os.listdir(OUT_DIR):
-        if f.endswith(".safetensors"):
+        if f.endswith(".safetensors") and is_ours(os.path.join(OUT_DIR, f)):
             os.remove(os.path.join(OUT_DIR, f))
     elementwise_cases()
     matmul_cases()
@@ -362,9 +474,16 @@ def main():
     layernorm_cases()
     embedding_cases()
     cross_entropy_cases()
+    cross_entropy_masked_cases()
     attention_cases()
+    rmsnorm_cases()
+    silu_cases()
+    rope_cases()
+    repeat_cases()
+    gqa_attention_cases()
     gpt_block_case()
     gpt_tiny_case()
+    llama_tiny_case()
 
     total = sum(s[-1] for s in SUMMARY)
     print(f"{'case':28} {'op':17} {'max|f32-f64|':>13} {'max rel':>10} {'atol':>10} {'rtol':>10} {'bytes':>8}")
@@ -372,6 +491,22 @@ def main():
         print(f"{n:28} {op:17} {a:13.3e} {r:10.3e} {at:>10} {rt:>10} {sz:8d}")
     print(f"{len(SUMMARY)} cases, {total} bytes ({total / 1024:.1f} KiB)")
     assert total < 5 * 1024 * 1024
+    write_manifest()
+
+
+def write_manifest():
+    """golden/MANIFEST.txt: every case this script wrote, one `<case> <op>` per line, sorted. The Rust
+    golden test asserts that every listed op case ran, so a missing or unreadable file fails loudly
+    instead of shrinking the test silently."""
+    lines = [
+        "# Written by reference/make_golden.py; do not edit. One `<case> <op>` per line.",
+        "# ferrite-core/tests/golden.rs must run every case below whose op does not start with gpt_ or",
+        "# llama_ (those whole-model cases are run by ferrite-nn/tests/gpt.rs).",
+    ]
+    lines += [f"{n} {op}" for n, op in sorted((s[0], s[1]) for s in SUMMARY)]
+    with open(os.path.join(OUT_DIR, "MANIFEST.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"wrote MANIFEST.txt ({len(SUMMARY)} cases)")
 
 
 if __name__ == "__main__":

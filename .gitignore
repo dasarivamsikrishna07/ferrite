@@ -18,3 +18,8 @@ __pycache__/
 *.swp
 Thumbs.db
 .DS_Store
+
+# secrets
+.env
+.env.*
+kaggle.json

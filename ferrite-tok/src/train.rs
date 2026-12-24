@@ -32,7 +32,7 @@ use rayon::prelude::*;
 
 use crate::fxhash::{FxHashMap, FxHashSet};
 use crate::pretok::{PreTokenizer, Segment, split_specials};
-use crate::{Merge, Tokenizer};
+use crate::{Error, Merge, Result, Tokenizer, validate_special_texts};
 
 /// Measurements from a training run.
 #[derive(Debug, Clone, Default)]
@@ -67,26 +67,29 @@ pub fn train<S: AsRef<str> + Sync>(
     texts: &[S],
     vocab_size: usize,
     special_tokens: &[&str],
-) -> Tokenizer {
-    train_with_stats(texts, vocab_size, special_tokens).0
+) -> Result<Tokenizer> {
+    train_with_stats(texts, vocab_size, special_tokens).map(|(tok, _)| tok)
 }
 
 /// Trains a byte-level BPE tokenizer with `vocab_size` ids in total: ids `0..256` are the raw
 /// bytes, then one id per learned merge, then the special tokens. Occurrences of special
 /// tokens in `texts` are cut out before counting, so no merge ever spans one.
 ///
-/// # Panics
-/// If `vocab_size < 256 + special_tokens.len()`.
+/// # Errors
+/// Before doing any work, if `vocab_size < 256 + special_tokens.len()`, or if a special token
+/// is the empty string (it would match everywhere and never advance) or is listed twice.
 pub fn train_with_stats<S: AsRef<str> + Sync>(
     texts: &[S],
     vocab_size: usize,
     special_tokens: &[&str],
-) -> (Tokenizer, TrainStats) {
-    assert!(
-        vocab_size >= 256 + special_tokens.len(),
-        "vocab_size must cover 256 bytes + {} special tokens",
-        special_tokens.len()
-    );
+) -> Result<(Tokenizer, TrainStats)> {
+    validate_special_texts(special_tokens.iter().copied())?;
+    if vocab_size < 256 + special_tokens.len() {
+        return Err(Error(format!(
+            "vocab_size {vocab_size} must cover 256 bytes + {} special tokens",
+            special_tokens.len()
+        )));
+    }
     let target_merges = vocab_size - 256 - special_tokens.len();
     let mut stats = TrainStats {
         input_bytes: texts.iter().map(|t| t.as_ref().len()).sum(),
@@ -226,9 +229,8 @@ pub fn train_with_stats<S: AsRef<str> + Sync>(
         tokens.push(s.as_bytes().to_vec());
     }
     stats.merge_secs = t1.elapsed().as_secs_f64();
-    let tok =
-        Tokenizer::from_parts(tokens, merges, specials).expect("trainer builds a valid vocab");
-    (tok, stats)
+    let tok = Tokenizer::from_parts(tokens, merges, specials)?;
+    Ok((tok, stats))
 }
 
 /// Replaces every non-overlapping occurrence of `pair` in `word` (scanning left to right) with

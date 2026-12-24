@@ -22,7 +22,7 @@ fn fast_pretokenizer_matches_exact_gpt2_regex() {
 fn trained_tokenizer_round_trips_random_unicode() {
     let mut rng = Rng::new(7);
     let corpus: Vec<String> = (0..500).map(|_| random_string(&mut rng, 60)).collect();
-    let tok = train(&corpus, 256 + 300, &["<|endoftext|>"]);
+    let tok = train(&corpus, 256 + 300, &["<|endoftext|>"]).unwrap();
     for _ in 0..5000 {
         let s = random_string(&mut rng, 50);
         let ids = tok.encode(&s);

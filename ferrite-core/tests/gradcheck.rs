@@ -106,6 +106,13 @@ fn embedding_and_loss() {
     check("cross_entropy", &[&[5, 7]], &|t| {
         t[0].cross_entropy(&[0, 6, 3, 3, 1])
     });
+    // rows 1 and 3 ignored: their analytic gradient is 0 and so is the numeric one
+    check("ce_masked", &[&[5, 7]], &|t| {
+        t[0].cross_entropy_masked(&[0, usize::MAX, 3, usize::MAX, 1], usize::MAX)
+    });
+    check("ce_masked_one", &[&[4, 3]], &|t| {
+        t[0].cross_entropy_masked(&[9, 9, 2, 9], 9)
+    });
 }
 
 #[test]
@@ -121,6 +128,63 @@ fn attention_composed() {
             att.matmul(&t[2])
         },
     );
+}
+
+#[test]
+fn modern_ops() {
+    check("rmsnorm", &[&[4, 6], &[6]], &|t| t[0].rmsnorm(&t[1], 1e-5));
+    check("silu", &[&[3, 5]], &|t| t[0].silu());
+    // [B=1, H=2, T=3, D=4], positions 0..3 and (as in a KV-cache decode) 5..8
+    check("rope", &[&[1, 2, 3, 4]], &|t| t[0].rope(10000.0, 0));
+    check("rope_pos0", &[&[2, 3, 6]], &|t| t[0].rope(100.0, 5));
+    check("repeat_kv", &[&[2, 2, 3, 4]], &|t| {
+        t[0].repeat_interleave(1, 3)
+    });
+    check("repeat_last", &[&[3, 2]], &|t| t[0].repeat_interleave(1, 2));
+    // SwiGLU: W2(silu(x W1) ⊙ x W3)
+    check("swiglu", &[&[3, 4], &[4, 6], &[4, 6], &[6, 4]], &|t| {
+        t[0].matmul(&t[1])
+            .silu()
+            .mul(&t[0].matmul(&t[2]))
+            .matmul(&t[3])
+    });
+}
+
+#[test]
+fn gqa_rope_attention_composed() {
+    // q [1, 4, 3, 4] (4 heads), k/v [1, 2, 3, 4] (2 shared kv heads): RoPE on q and k, repeat kv
+    check(
+        "gqa_attention",
+        &[&[1, 4, 3, 4], &[1, 2, 3, 4], &[1, 2, 3, 4]],
+        &|t| {
+            let q = t[0].rope(10000.0, 0);
+            let k = t[1].rope(10000.0, 0).repeat_interleave(1, 2);
+            let v = t[2].repeat_interleave(1, 2);
+            q.matmul(&k.transpose(2, 3)).causal_softmax(0.5).matmul(&v)
+        },
+    );
+}
+
+#[test]
+fn rope_is_a_rotation() {
+    // norms of every head vector are preserved, position 0 is the identity, and the relative
+    // property holds: <rope(q, m), rope(k, n)> depends only on m − n
+    let x = Tensor::randn(&[1, 1, 5, 8], 1.0, 9);
+    let y = x.rope(10000.0, 0);
+    let (xv, yv) = (x.to_vec(), y.to_vec());
+    assert_eq!(&xv[..8], &yv[..8], "position 0 must be unrotated");
+    for (a, b) in xv.chunks(8).zip(yv.chunks(8)) {
+        let (na, nb): (f32, f32) = (a.iter().map(|v| v * v).sum(), b.iter().map(|v| v * v).sum());
+        assert!((na - nb).abs() < 1e-4 * na.max(1.0));
+    }
+    let q = Tensor::randn(&[1, 8], 1.0, 1).reshape(&[1, 1, 8]);
+    let k = Tensor::randn(&[1, 8], 1.0, 2).reshape(&[1, 1, 8]);
+    let dot = |m: usize, n: usize| -> f32 {
+        let (a, b) = (q.rope(10000.0, m).to_vec(), k.rope(10000.0, n).to_vec());
+        a.iter().zip(&b).map(|(x, y)| x * y).sum()
+    };
+    assert!((dot(3, 1) - dot(10, 8)).abs() < 1e-4);
+    assert!((dot(7, 7) - dot(0, 0)).abs() < 1e-4);
 }
 
 #[test]

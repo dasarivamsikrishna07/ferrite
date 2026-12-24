@@ -61,7 +61,8 @@ fn main() {
     );
 
     let t = Instant::now();
-    let (tok, s) = train_with_stats(&chunks, vocab_size, &["<|endoftext|>"]);
+    let (tok, s) = train_with_stats(&chunks, vocab_size, &["<|endoftext|>"])
+        .unwrap_or_else(|e| panic!("training failed: {e}"));
     let total = t.elapsed().as_secs_f64();
     println!(
         "count : {} words, {} unique, {:.2}s ({:.1} MB/s)",

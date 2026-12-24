@@ -21,6 +21,16 @@ Tensor names inside a file:
 
 Scalar outputs (e.g. a mean loss) have shape `[]`... except safetensors needs a shape, so scalars are stored with shape `[1]`.
 
+## The manifest (`golden/MANIFEST.txt`)
+
+`make_golden.py` also writes `golden/MANIFEST.txt`: one `<case> <op>` line per file it generated, sorted, `#`
+lines are comments. `ferrite-core/tests/golden.rs` fails unless it runs **every** listed case whose op does not
+start with `gpt_` or `llama_` (those are run by `ferrite-nn/tests/gpt.rs`), and it also fails if the golden
+directory or the manifest is missing, if a file with an `op` is not listed (stale), if a file without an `op`
+is not on its explicit allowlist (only `gpt2_124m_logits`), or if a listed input gradient (`grad_*`) is absent.
+`check_golden.py` checks that the manifest lists exactly the op files present. Regenerate the goldens and the
+manifest together; commit both.
+
 ## Ops and their exact semantics (must match ferrite-core)
 | op | inputs | semantics |
 |---|---|---|
@@ -36,9 +46,16 @@ Scalar outputs (e.g. a mean loss) have shape `[]`... except safetensors needs a 
 | `layernorm` | x [...,C], weight [C], bias [C], params {"eps"} | over the last dim, biased variance |
 | `embedding` | ids [B,T] (F32 integers), table [V,C] | gather rows; grad only for table |
 | `cross_entropy` | logits [N,V], targets [N] (F32 integers) | mean NLL of log-softmax |
+| `cross_entropy_masked` | logits [N,V], targets [N] (F32 integers), params {"ignore_index"} | `F.cross_entropy(..., ignore_index=-100)`: mean NLL over the rows whose target is not `ignore_index`; ignored rows get a zero gradient. Rust maps the stored `-100` to `usize::MAX` |
 | `causal_attention` | q,k,v [B,H,T,D] | softmax(q kᵀ/√D + causal mask) v |
 | `gpt_block` | x [B,T,C] + all block params (see file) | pre-LN GPT-2 block: x + attn(ln1(x)); x + mlp(ln2(x)) |
 | `gpt_tiny` | ids, targets + all params | full tiny GPT forward to mean cross-entropy loss; grads for every param |
+| `rmsnorm` | x [...,C], weight [C], params {"eps"} | x / sqrt(mean(x²) + eps) · weight over the last dim; no mean, no bias |
+| `silu` | a | a · sigmoid(a) |
+| `rope` | x [..., T, D], params {"base","pos0"} | rotate-half RoPE: pair (x[i], x[i+D/2]) at position pos0+t rotated by (pos0+t)·base^(−2i/D); tables in float64 |
+| `repeat_interleave` | a, params {"dim","reps"} | each entry along `dim` repeated `reps` times in place (torch.repeat_interleave) |
+| `gqa_attention` | q [B,H,T,D], k,v [B,KV,T,D], params {"base"} | RoPE on q and k, kv head g shared by query heads g·H/KV ..(g+1)·H/KV, then causal attention |
+| `llama_tiny` | ids, targets + all params | Llama-style tiny model (Appendix D) to mean cross-entropy loss; grads for every param |
 
 ## Appendix A: model parameter naming (gpt_block, gpt_tiny)
 
@@ -90,7 +107,7 @@ Each file's metadata also has:
 - `tolerance_rule`, `notes` (optional): plain-text explanations.
 
 Cross-checks done by the generator: each explicit implementation equals the torch built-in to < 1e-10 in float64
-(F.softmax, F.gelu(approximate="tanh"), F.layer_norm, F.embedding, F.cross_entropy,
+(F.softmax, F.gelu(approximate="tanh"), F.layer_norm, F.embedding, F.cross_entropy (also with ignore_index),
 F.scaled_dot_product_attention(is_causal=True)). `verify_hf_gpt2.py` loads gpt_tiny's parameters into a randomly
 initialised Hugging Face `GPT2LMHeadModel`, with no download, and checks that logits, loss and every gradient
 match in float64. `check_golden.py` re-validates every file.
@@ -103,3 +120,23 @@ Not an op case: written by `reference/make_gpt2_logits.py` from OpenAI's GPT-2 w
 ids, F32 integers), `logits_last` [50257], `cols` [K] (every 97th vocab id), `logits_cols` [T, K], `greedy` [16]
 (greedy continuation, full forward per step) and `greedy_margin` [16] (top-1 minus top-2 logit per step). Metadata:
 `prompt`, `weights_sha256`, versions, `f32_vs_f64`, and `atol` = max(10 × f32_vs_f64, 1e-4), `rtol` = 1e-5.
+
+## Appendix D: the Llama-style model (`llama_tiny`)
+
+Ferrite's `Arch::LLAMA` with grouped-query attention (`ferrite-nn/src/gpt.rs`): vocab 37, ctx 8, C 16, 4 query
+heads, 2 key/value heads (D = 4), 2 layers, SwiGLU hidden 40 (= 8·round(C/3)), batch 2, T = 8, eps 1e-5, RoPE base
+10000. Same residual layout and tied head as `gpt_tiny`, with these differences:
+
+| name | shape | meaning |
+|---|---|---|
+| `p.wte` | [V, C] | token embedding and tied head; **no `p.wpe`** (position comes from RoPE) |
+| `p.h{i}.ln1.w`, `p.h{i}.ln2.w`, `p.lnf.w` | [C] | RMSNorm gains (no biases) |
+| `p.h{i}.attn.qkv.w` | [C, C + 2·KV·D] | columns q (C) \| k (KV·D) \| v (KV·D); no bias |
+| `p.h{i}.attn.proj.w` | [C, C] | attention output projection; no bias |
+| `p.h{i}.mlp.gate.w`, `p.h{i}.mlp.up.w` | [C, hidden] | SwiGLU: `h = silu(x @ gate) ⊙ (x @ up)` |
+| `p.h{i}.mlp.proj.w` | [hidden, C] | down projection |
+
+RoPE is applied to q and k after the heads are split ([B,H,T,D], positions 0..T) and before k is repeated; query
+head `i` uses kv head `i // (H/KV)`. The generator cross-checks `rope` against its complex-number form
+(x1 + i·x2)·e^{iθ}, `rmsnorm` against `F.rms_norm`, `silu` against `F.silu`, `repeat_interleave` against
+`torch.repeat_interleave`, and `gqa_attention` against `F.scaled_dot_product_attention(..., enable_gqa=True)`.

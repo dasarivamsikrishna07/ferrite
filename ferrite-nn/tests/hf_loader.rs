@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use ferrite_core::{Tensor, safetensors};
-use ferrite_nn::{Config, Gpt};
+use ferrite_nn::{Arch, Config, Gpt};
 
 /// ferrite parameter name -> Hugging Face GPT-2 name (reference/GOLDEN_FORMAT.md Appendix A).
 fn hf_name(n: &str) -> String {
@@ -69,6 +69,7 @@ fn loads_hf_layout_and_reproduces_logits() {
         n_embd: 128,
         n_head: 2,
         n_layer: 2,
+        arch: Arch::GPT2,
     };
     let src = Gpt::new(cfg, 5);
     let ids: Vec<usize> = (0..10).map(|i| (i * 13) % 57).collect();
@@ -96,6 +97,7 @@ fn head_count_comes_from_config_json() {
         n_embd: 16,
         n_head: 4,
         n_layer: 1,
+        arch: Arch::GPT2,
     };
     let src = Gpt::new(cfg, 9);
     let dir = temp_dir("config");

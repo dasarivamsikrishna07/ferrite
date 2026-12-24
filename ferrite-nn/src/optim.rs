@@ -92,15 +92,93 @@ impl AdamW {
     }
 }
 
-/// Scale all gradients so their combined L2 norm is at most `max_norm`. Returns the norm before
-/// clipping (worth logging: spikes are the first sign of instability).
-pub fn clip_grad_norm(params: &[Tensor], max_norm: f32) -> f32 {
+/// The gradients hold a NaN or an infinity, so no optimizer step should be taken with them.
+///
+/// Returned by [`clip_grad_norm`] and [`AdamW::step_checked`]. In both cases nothing was
+/// modified: not the gradients, not the weights, not the AdamW moments or step counter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NonFiniteGrad {
+    /// The global L2 norm as computed (NaN or +inf).
+    pub norm: f32,
+    /// Indices (into the `params` slice) of the parameters whose gradient is not finite.
+    pub params: Vec<usize>,
+}
+
+impl std::fmt::Display for NonFiniteGrad {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "non-finite gradient (global norm {}) in parameter(s) {:?}",
+            self.norm, self.params
+        )
+    }
+}
+
+impl std::error::Error for NonFiniteGrad {}
+
+/// The L2 norm of all gradients together, accumulated in f64.
+fn global_norm(params: &[Tensor]) -> f32 {
     let total: f64 = params
         .iter()
         .filter_map(|p| p.grad())
         .map(|g| g.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>())
         .sum();
-    let norm = total.sqrt() as f32;
+    total.sqrt() as f32
+}
+
+/// Parameters (by index) whose gradient contains a NaN or an infinity.
+fn non_finite_params(params: &[Tensor]) -> Vec<usize> {
+    params
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.grad().is_some_and(|g| g.iter().any(|x| !x.is_finite())))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+impl AdamW {
+    /// [`AdamW::step`], but only if every gradient is finite. Otherwise returns
+    /// [`NonFiniteGrad`] and leaves the weights, both moments and the step counter (so the bias
+    /// correction) exactly as they were: the step is skipped, not half-applied.
+    ///
+    /// The check is one extra pass over the gradients. Prefer checking the result of
+    /// [`clip_grad_norm`] (which already computes the norm) and calling [`AdamW::step`]; use
+    /// this when there is no clipping.
+    pub fn step_checked(&mut self, params: &[Tensor], lr: f32) -> Result<(), NonFiniteGrad> {
+        let bad = non_finite_params(params);
+        if !bad.is_empty() {
+            return Err(NonFiniteGrad {
+                norm: global_norm(params),
+                params: bad,
+            });
+        }
+        self.step(params, lr);
+        Ok(())
+    }
+}
+
+/// Scale all gradients so their combined L2 norm is at most `max_norm`. Returns the norm before
+/// clipping (worth logging: spikes are the first sign of instability).
+///
+/// If the norm is not finite (any gradient holds a NaN or an infinity, or the sum of squares
+/// overflows f32) the gradients are **left untouched** and [`NonFiniteGrad`] is returned: the
+/// caller must then skip the optimizer step (typically: log it, `zero_grad`, carry on with the
+/// next batch). Scaling by NaN or 0 would hide the problem, and stepping would write NaN into the
+/// weights and AdamW moments permanently. This is also the hook dynamic loss scaling needs.
+///
+/// For finite gradients the arithmetic is exactly what it has always been (bit-identical).
+pub fn clip_grad_norm(params: &[Tensor], max_norm: f32) -> Result<f32, NonFiniteGrad> {
+    let norm = global_norm(params);
+    if !norm.is_finite() {
+        let mut bad = non_finite_params(params);
+        if bad.is_empty() {
+            // every value is finite but the norm overflowed f32: report every parameter
+            bad = (0..params.len())
+                .filter(|&i| params[i].grad().is_some())
+                .collect();
+        }
+        return Err(NonFiniteGrad { norm, params: bad });
+    }
     if norm > max_norm {
         let s = max_norm / (norm + 1e-6);
         for p in params {
@@ -109,7 +187,7 @@ pub fn clip_grad_norm(params: &[Tensor], max_norm: f32) -> f32 {
             }
         }
     }
-    norm
+    Ok(norm)
 }
 
 /// Linear warmup to `max_lr`, then cosine decay to `min_lr` at `total_steps`.

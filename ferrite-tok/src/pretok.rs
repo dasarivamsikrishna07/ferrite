@@ -256,7 +256,8 @@ pub enum Segment<'t> {
 }
 
 /// Splits `text` around occurrences of special tokens. At each step the earliest occurrence
-/// wins, and among occurrences at the same position the longest token wins.
+/// wins, and among occurrences at the same position the longest token wins. Empty strings in
+/// `specials` are ignored (they would match everywhere without consuming input).
 pub fn split_specials<'t>(
     text: &'t str,
     specials: &[(String, u32)],
@@ -272,6 +273,11 @@ pub fn split_specials<'t>(
     loop {
         let mut best: Option<(usize, usize, u32)> = None; // (start, len, id)
         for (s, id) in specials {
+            if s.is_empty() {
+                // would match at 0 without consuming anything and loop forever; `Tokenizer` and
+                // `train` reject empty special tokens, this guards direct callers
+                continue;
+            }
             if let Some(i) = rest.find(s.as_str())
                 && best.is_none_or(|(bi, bl, _)| i < bi || (i == bi && s.len() > bl))
             {

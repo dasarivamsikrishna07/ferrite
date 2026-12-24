@@ -6,6 +6,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::error::{AutogradError, ShapeError};
 use crate::ops::Op;
 
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
@@ -38,6 +39,29 @@ pub(crate) struct Inner {
     pub(crate) grad: RefCell<Option<Vec<f32>>>,
     pub(crate) requires_grad: bool,
     pub(crate) op: Option<Op>,
+    /// Bumped by every in-place write to `data` (`update_data`). Shared by all clones of the
+    /// handle, because they share the storage.
+    pub(crate) version: Cell<u64>,
+    /// The versions of `op.saved()` when the op ran, in the same order; backward refuses to run
+    /// if any of them has changed since (see `AutogradError::ModifiedInPlace`).
+    pub(crate) saved_versions: Vec<u64>,
+}
+
+/// Dropping the last handle to a deep graph would otherwise recurse once per node (Inner drops
+/// its Op, which drops its input Tensors, ...) and overflow the stack for long chains. Unlink the
+/// graph iteratively instead: every input we hold the last reference to has its own op detached
+/// and queued before it is dropped, so each drop is shallow.
+impl Drop for Inner {
+    fn drop(&mut self) {
+        let mut pending: Vec<Op> = self.op.take().into_iter().collect();
+        while let Some(op) = pending.pop() {
+            for t in op.into_inputs() {
+                if let Ok(mut inner) = Rc::try_unwrap(t.0) {
+                    pending.extend(inner.op.take());
+                }
+            }
+        }
+    }
 }
 
 /// A contiguous, row-major f32 tensor that can take part in automatic differentiation.
@@ -48,23 +72,53 @@ pub struct Tensor(pub(crate) Rc<Inner>);
 
 impl Tensor {
     // ---- construction -------------------------------------------------------------------------
+    /// A leaf holding `data` laid out row-major as `shape`.
+    ///
+    /// # Panics
+    /// If `data.len()` differs from the element count of `shape`, or that count overflows
+    /// `usize`. [`Tensor::try_from_vec`] returns these as errors instead.
     pub fn from_vec(data: Vec<f32>, shape: &[usize]) -> Tensor {
-        assert_eq!(
-            data.len(),
-            numel(shape),
-            "data length {} does not match shape {:?}",
-            data.len(),
-            shape
-        );
-        Tensor::make(data, shape.to_vec(), false, None)
+        Tensor::try_from_vec(data, shape).unwrap_or_else(|e| panic!("{e}"))
     }
 
+    /// Fallible [`Tensor::from_vec`].
+    pub fn try_from_vec(data: Vec<f32>, shape: &[usize]) -> Result<Tensor, ShapeError> {
+        let n = checked_numel(shape)?;
+        if data.len() != n {
+            return Err(ShapeError::DataLength {
+                len: data.len(),
+                shape: shape.to_vec(),
+            });
+        }
+        Ok(Tensor::make(data, shape.to_vec(), false, None))
+    }
+
+    /// # Panics
+    /// If the element count of `shape` overflows `usize` (see [`Tensor::try_zeros`]).
     pub fn zeros(shape: &[usize]) -> Tensor {
-        Tensor::from_vec(vec![0.0; numel(shape)], shape)
+        Tensor::try_zeros(shape).unwrap_or_else(|e| panic!("{e}"))
     }
 
+    /// Fallible [`Tensor::zeros`]: an error, not a panic, when the element count overflows.
+    pub fn try_zeros(shape: &[usize]) -> Result<Tensor, ShapeError> {
+        Tensor::try_full(shape, 0.0)
+    }
+
+    /// # Panics
+    /// If the element count of `shape` overflows `usize` (see [`Tensor::try_ones`]).
     pub fn ones(shape: &[usize]) -> Tensor {
-        Tensor::from_vec(vec![1.0; numel(shape)], shape)
+        Tensor::try_ones(shape).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// Fallible [`Tensor::ones`].
+    pub fn try_ones(shape: &[usize]) -> Result<Tensor, ShapeError> {
+        Tensor::try_full(shape, 1.0)
+    }
+
+    /// Every element equal to `value`; an error when the element count overflows.
+    pub fn try_full(shape: &[usize], value: f32) -> Result<Tensor, ShapeError> {
+        let n = checked_numel(shape)?;
+        Tensor::try_from_vec(vec![value; n], shape)
     }
 
     /// Normal(0, std) with a deterministic xorshift + Box-Muller generator (no external RNG crate).
@@ -100,6 +154,20 @@ impl Tensor {
         requires_grad: bool,
         op: Option<Op>,
     ) -> Tensor {
+        // The one place every tensor is built: the shape/data invariant is checked here, so no
+        // tensor whose shape and data disagree can exist (an op computing a wrong output size is a
+        // bug in ferrite-core, hence a panic rather than an error).
+        assert_eq!(
+            data.len(),
+            numel(&shape),
+            "internal: data length {} does not match shape {:?}",
+            data.len(),
+            shape
+        );
+        let saved_versions = op
+            .as_ref()
+            .map(|op| op.saved().iter().map(|(_, t)| t.version()).collect())
+            .unwrap_or_default();
         Tensor(Rc::new(Inner {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             shape,
@@ -107,6 +175,8 @@ impl Tensor {
             grad: RefCell::new(None),
             requires_grad,
             op,
+            version: Cell::new(0),
+            saved_versions,
         }))
     }
 
@@ -136,6 +206,12 @@ impl Tensor {
     pub fn is_tracked(&self) -> bool {
         self.0.requires_grad
     }
+    /// How many times this tensor's storage has been modified in place (by
+    /// [`Tensor::update_data`]). Ops record the versions of the tensors their backward needs, and
+    /// backward fails if one changed in between.
+    pub fn version(&self) -> u64 {
+        self.0.version.get()
+    }
     pub fn data(&self) -> Ref<'_, Vec<f32>> {
         self.0.data.borrow()
     }
@@ -163,9 +239,16 @@ impl Tensor {
         assert_eq!(g.len(), self.numel(), "set_grad: wrong length");
         *self.0.grad.borrow_mut() = Some(g);
     }
-    /// In-place update of a leaf's values (optimizers). Not recorded in any graph.
+    /// In-place update of a tensor's values (optimizers, weight loading). Not recorded in any
+    /// graph, but it bumps [`Tensor::version`]: a graph built *before* the update that saved this
+    /// tensor for backward will refuse to backpropagate (`AutogradError::ModifiedInPlace`), instead
+    /// of silently computing gradients from the new values. Graphs built after the update (the
+    /// next training step's forward) are unaffected.
+    ///
+    /// `set_grad`/`zero_grad` do not bump the version: gradients are never saved for backward.
     pub fn update_data(&self, f: impl FnOnce(&mut [f32])) {
         f(&mut self.0.data.borrow_mut());
+        self.0.version.set(self.0.version.get() + 1);
     }
     /// A new leaf with the same values and no history.
     pub fn detach(&self) -> Tensor {
@@ -186,27 +269,56 @@ impl Tensor {
 
     // ---- backward ---------------------------------------------------------------------------
     /// Backpropagate from a one-element tensor (seed gradient 1.0).
+    ///
+    /// # Panics
+    /// With the message of the [`AutogradError`] that [`Tensor::try_backward`] would return: if
+    /// `self` is not a one-element tensor, or a tensor saved for backward was modified in place.
     pub fn backward(&self) {
-        assert_eq!(
-            self.numel(),
-            1,
-            "backward() without an explicit gradient needs a scalar, got {:?}",
-            self.shape()
-        );
-        self.backward_with(&[1.0]);
+        self.try_backward().unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    /// [`Tensor::backward`] returning an error instead of panicking. On error no gradient has
+    /// been changed.
+    pub fn try_backward(&self) -> Result<(), AutogradError> {
+        if self.numel() != 1 {
+            return Err(AutogradError::NotScalar {
+                shape: self.shape().to_vec(),
+            });
+        }
+        self.try_backward_with(&[1.0])
     }
 
     /// Backpropagate with an explicit upstream gradient of the same shape as `self`.
     ///
     /// Gradients accumulate into every tracked tensor's `.grad()` (leaves keep them; intermediate
     /// gradients are freed as soon as their op has consumed them, to bound memory).
+    ///
+    /// # Panics
+    /// As [`Tensor::try_backward_with`] would return an error.
     pub fn backward_with(&self, grad: &[f32]) {
-        assert_eq!(grad.len(), self.numel());
+        self.try_backward_with(grad)
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+
+    /// [`Tensor::backward_with`] returning an error instead of panicking: a wrong-length `grad`,
+    /// or a tensor saved for backward that was modified in place after its op ran. The whole graph
+    /// is validated before any op runs, so on error no gradient has been changed.
+    pub fn try_backward_with(&self, grad: &[f32]) -> Result<(), AutogradError> {
+        if grad.len() != self.numel() {
+            return Err(AutogradError::GradLength {
+                expected: self.numel(),
+                got: grad.len(),
+            });
+        }
         if !self.0.requires_grad {
-            return;
+            return Ok(());
+        }
+        let order = self.topo_order();
+        for node in &order {
+            check_saved_versions(node)?;
         }
         self.accumulate_grad(grad);
-        for node in self.topo_order().iter().rev() {
+        for node in order.iter().rev() {
             let Some(op) = node.0.op.as_ref() else {
                 continue;
             };
@@ -216,6 +328,7 @@ impl Tensor {
             };
             op.backward(node, &g);
         }
+        Ok(())
     }
 
     /// Nodes reachable from `self`, every node after all of its inputs (iterative DFS: GPT graphs are
@@ -260,8 +373,44 @@ impl fmt::Debug for Tensor {
     }
 }
 
+/// Fail if a tensor that `node`'s op saved for backward has been written in place since.
+fn check_saved_versions(node: &Tensor) -> Result<(), AutogradError> {
+    let Some(op) = node.0.op.as_ref() else {
+        return Ok(());
+    };
+    for ((input, t), &saved) in op.saved().iter().zip(&node.0.saved_versions) {
+        let current = t.version();
+        if current != saved {
+            return Err(AutogradError::ModifiedInPlace {
+                op: op.name(),
+                input: *input,
+                tensor_id: t.id(),
+                saved_version: saved,
+                current_version: current,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The element count of `shape`, or an error if the product overflows `usize`.
+pub fn checked_numel(shape: &[usize]) -> Result<usize, ShapeError> {
+    shape
+        .iter()
+        .try_fold(1usize, |acc, &d| acc.checked_mul(d))
+        .ok_or_else(|| ShapeError::Overflow {
+            shape: shape.to_vec(),
+        })
+}
+
+/// The element count of `shape`.
+///
+/// # Panics
+/// If the product overflows `usize`. Every constructor validates its shape first (and the public
+/// `try_*` constructors return the overflow as an error), so inside ferrite-core this only fires
+/// for a shape an op derived from valid inputs, e.g. a matmul whose output is too large to index.
 pub(crate) fn numel(shape: &[usize]) -> usize {
-    shape.iter().product()
+    checked_numel(shape).unwrap_or_else(|e| panic!("{e}"))
 }
 
 struct XorShift(u64);

@@ -41,6 +41,9 @@ pub fn layernorm_rows(
     out: &mut [f32],
 ) -> Vec<(f32, f32)> {
     let c = w.len();
+    if c == 0 {
+        return Vec::new(); // empty rows: nothing to normalise (and x, out are empty)
+    }
     let stats: Vec<(f32, f32)> = x
         .chunks(c)
         .map(|xr| {
@@ -59,7 +62,71 @@ pub fn layernorm_rows(
     stats
 }
 
-/// out[b] = a[b] @ w[b or shared]: a is [batch, m, k], w is [batch?, k, n], out is [batch, m, n].
+/// RMSNorm of every `c`-long row of `x` into `out`: x / sqrt(mean(x²) + eps) · w (no mean
+/// subtraction, no bias). Returns 1/rms per row. The exact arithmetic of `Tensor::rmsnorm`.
+pub fn rmsnorm_rows(x: &[f32], w: &[f32], eps: f32, out: &mut [f32]) -> Vec<f32> {
+    let c = w.len();
+    if c == 0 {
+        return Vec::new();
+    }
+    let rstd: Vec<f32> = x
+        .chunks(c)
+        .map(|xr| {
+            let ms = xr.iter().map(|v| v * v).sum::<f32>() / c as f32;
+            1.0 / (ms + eps).sqrt()
+        })
+        .collect();
+    for_rows(out, c, |r, row| {
+        let rs = rstd[r];
+        let xr = &x[r * c..(r + 1) * c];
+        for j in 0..c {
+            row[j] = xr[j] * rs * w[j];
+        }
+    });
+    rstd
+}
+
+/// SiLU (a.k.a. swish): x · sigmoid(x), the gate nonlinearity of SwiGLU.
+#[inline]
+pub fn silu(x: f32) -> f32 {
+    x / (1.0 + (-x).exp())
+}
+
+/// RoPE angle tables for positions `pos0 .. pos0 + t` and head size `d` (even): entry
+/// `[p, i]` (i < d/2) holds cos/sin of `(pos0 + p) · base^(−2i/d)`. Computed in f64 and rounded
+/// once, so the training op and the KV-cache decoder get bit-identical tables.
+pub fn rope_tables(pos0: usize, t: usize, d: usize, base: f32) -> (Vec<f32>, Vec<f32>) {
+    assert!(d.is_multiple_of(2), "RoPE needs an even head size, got {d}");
+    let half = d / 2;
+    let mut cos = Vec::with_capacity(t * half);
+    let mut sin = Vec::with_capacity(t * half);
+    for p in 0..t {
+        for i in 0..half {
+            let inv_freq = (base as f64).powf(-((2 * i) as f64) / d as f64);
+            let angle = (pos0 + p) as f64 * inv_freq;
+            cos.push(angle.cos() as f32);
+            sin.push(angle.sin() as f32);
+        }
+    }
+    (cos, sin)
+}
+
+/// Rotate one `d`-long head vector in place, rotate-half (GPT-NeoX / Llama) convention: the pair
+/// `(x[i], x[i + d/2])` is rotated by the angle whose cos/sin are `cos[i]`, `sin[i]`.
+/// `inverse` rotates by the negative angle (the backward pass: a rotation's transpose is its inverse).
+#[inline]
+pub fn rope_rotate(x: &mut [f32], cos: &[f32], sin: &[f32], inverse: bool) {
+    let half = x.len() / 2;
+    let (x1, x2) = x.split_at_mut(half);
+    for i in 0..half {
+        let (a, b) = (x1[i], x2[i]);
+        let (c, s) = (cos[i], if inverse { -sin[i] } else { sin[i] });
+        x1[i] = a * c - b * s;
+        x2[i] = b * c + a * s;
+    }
+}
+
+/// `out[b] = a[b] @ w[b or shared]`: a is [batch, m, k], w is [batch?, k, n], out is [batch, m, n].
 ///
 /// i-k-j loop order: the inner loop walks a row of `w` and a row of `out` contiguously, which the
 /// compiler auto-vectorises. Parallel over the batch*m output rows.
@@ -73,6 +140,11 @@ pub fn matmul(
     w_batched: bool,
 ) -> Vec<f32> {
     let mut out = vec![0.0f32; batch * m * n];
+    if out.is_empty() {
+        // batch, m or n is 0: nothing to compute (and chunks of size m·n or 4·n would be 0).
+        // k == 0 with a non-empty output falls through and correctly yields all zeros.
+        return out;
+    }
     // Register blocking: compute ROWS output rows together so each row of `w` pulled from cache is
     // reused ROWS times (the one-row version was bound by re-reading `w` for every output row).
     const ROWS: usize = 4;
@@ -127,7 +199,7 @@ pub fn matmul(
             .enumerate()
             .for_each(|(blk, o)| block(bi, blk * ROWS, o));
     };
-    if batch * m * k * n < PAR_THRESHOLD {
+    if work(batch, m, k, n) < PAR_THRESHOLD {
         out.chunks_mut(m * n).enumerate().for_each(per_batch);
     } else if batch >= rayon::current_num_threads() {
         out.par_chunks_mut(m * n).enumerate().for_each(per_batch);
@@ -169,8 +241,12 @@ pub fn matmul_grad_a(
 }
 
 /// Gradient w.r.t. `w`:  dw = aᵀ @ dout, summed over the batch when `w` is shared (a Linear layer's
-/// weight is used by every token). dw[kk, j] = Σ_{b,i} a[b,i,kk] · dout[b,i,j].
+/// weight is used by every token). dw[kk, j] = Σ_{b,i} `a[b,i,kk]` · `dout[b,i,j]`.
 /// Parallel over rows kk of dw, so no two threads write the same memory.
+///
+/// Every term is computed, including those with a zero activation: IEEE (and PyTorch) give
+/// 0 · NaN = NaN and 0 · inf = NaN, so a non-finite upstream gradient must reach dw even where
+/// the activation is exactly 0. (An earlier `if av == 0.0 { continue }` shortcut hid such NaNs.)
 pub fn matmul_grad_w(
     a: &[f32],
     dout: &[f32],
@@ -182,6 +258,9 @@ pub fn matmul_grad_w(
 ) -> Vec<f32> {
     let w_batches = if w_batched { batch } else { 1 };
     let mut dw = vec![0.0f32; w_batches * k * n];
+    if dw.is_empty() {
+        return dw; // k or n (or a batched w's batch) is 0
+    }
     // Transpose a once per weight matrix ([rows, k] -> [k, rows]) so the loop below reads a
     // contiguous column of `a` instead of striding by k on every element (the slow version).
     let rows_per = if w_batched { m } else { batch * m };
@@ -200,9 +279,6 @@ pub fn matmul_grad_w(
         let kk = slot % k;
         let col = &at[wb * rows_per * k + kk * rows_per..wb * rows_per * k + (kk + 1) * rows_per];
         for (i, &av) in col.iter().enumerate() {
-            if av == 0.0 {
-                continue;
-            }
             let r = wb * rows_per + i;
             let g = &dout[r * n..(r + 1) * n];
             for (d, &gv) in dw_row.iter_mut().zip(g) {
@@ -210,7 +286,7 @@ pub fn matmul_grad_w(
             }
         }
     };
-    if batch * m * k * n >= PAR_THRESHOLD {
+    if work(batch, m, k, n) >= PAR_THRESHOLD {
         dw.par_chunks_mut(n)
             .enumerate()
             .for_each(|(s, d)| fill(s, d));
@@ -220,8 +296,23 @@ pub fn matmul_grad_w(
     dw
 }
 
+/// Multiply-adds of a [batch, m, k] @ [k, n] product, saturating: it is only compared with
+/// `PAR_THRESHOLD`, and must not wrap to a small number for huge shapes.
+fn work(batch: usize, m: usize, k: usize, n: usize) -> usize {
+    batch.saturating_mul(m).saturating_mul(k).saturating_mul(n)
+}
+
 /// Apply `f(row_index, row)` to every `width`-long row, in parallel when the buffer is large.
+/// An empty buffer (including any buffer with `width == 0`) calls `f` zero times.
 pub fn for_rows(buf: &mut [f32], width: usize, f: impl Fn(usize, &mut [f32]) + Sync + Send) {
+    if buf.is_empty() || width == 0 {
+        assert!(
+            buf.is_empty(),
+            "for_rows: width 0 with {} elements",
+            buf.len()
+        );
+        return;
+    }
     if buf.len() >= PAR_THRESHOLD {
         buf.par_chunks_mut(width)
             .enumerate()
@@ -252,7 +343,7 @@ pub fn strides(shape: &[usize]) -> Vec<usize> {
 }
 
 /// Copy `src` (shape `shape`) into a new buffer laid out as `src.permute(perm)`.
-/// out index (o_0..o_n) reads src at Σ o_d · stride_src[perm[d]].
+/// out index (o_0..o_n) reads src at Σ o_d · `stride_src[perm[d]]`.
 pub fn permute(src: &[f32], shape: &[usize], perm: &[usize]) -> Vec<f32> {
     let nd = shape.len();
     let s_src = strides(shape);
@@ -290,7 +381,7 @@ pub fn permute(src: &[f32], shape: &[usize], perm: &[usize]) -> Vec<f32> {
     out
 }
 
-/// Inverse permutation: inv[perm[i]] = i.
+/// Inverse permutation: `inv[perm[i]] = i`.
 pub fn invert(perm: &[usize]) -> Vec<usize> {
     let mut inv = vec![0; perm.len()];
     for (i, &p) in perm.iter().enumerate() {

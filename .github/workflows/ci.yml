@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # weekly run of the heavy, data-dependent tests (GPT-2 124M weights)
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -22,6 +26,43 @@ jobs:
       - name: fmt
         run: cargo fmt --all --check
       - name: clippy
-        run: cargo clippy --workspace --all-targets --release -- -D warnings
-      - name: test (includes the PyTorch golden files)
-        run: cargo test --workspace --release
+        run: cargo clippy --workspace --all-targets --release --locked -- -D warnings
+      - name: rustdoc (warnings are errors)
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+      - name: verify committed GPT-2 tokenizer files
+        run: sha256sum -c SHA256SUMS
+        working-directory: ferrite-tok/testdata/gpt2
+      # Includes the PyTorch golden files and the exact-match GPT-2 tokenizer tests. Tests that
+      # need large downloads are #[ignore]d and show up as "ignored" in this output, never as "ok".
+      - name: test
+        run: cargo test --workspace --release --locked
+
+  # GPT-2 124M against Hugging Face logits. Needs the 548 MB weights, so it runs on the weekly
+  # schedule or by hand, not on every push.
+  gpt2-weights:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      FERRITE_GPT2_WEIGHTS: ${{ github.workspace }}/ferrite-nn/testdata/gpt2/model.safetensors
+      GPT2_WEIGHTS_SHA256: 248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cache GPT-2 weights
+        uses: actions/cache@v4
+        with:
+          path: ferrite-nn/testdata/gpt2/model.safetensors
+          key: gpt2-weights-${{ env.GPT2_WEIGHTS_SHA256 }}
+      - name: download and verify GPT-2 weights
+        run: |
+          mkdir -p ferrite-nn/testdata/gpt2
+          if [ ! -f "$FERRITE_GPT2_WEIGHTS" ]; then
+            curl -fL --retry 3 -o "$FERRITE_GPT2_WEIGHTS" \
+              https://huggingface.co/openai-community/gpt2/resolve/main/model.safetensors
+          fi
+          echo "$GPT2_WEIGHTS_SHA256  $FERRITE_GPT2_WEIGHTS" | sha256sum -c
+      - name: GPT-2 124M vs Hugging Face
+        run: cargo test -p ferrite-nn --release --locked --test gpt2_weights -- --ignored --nocapture

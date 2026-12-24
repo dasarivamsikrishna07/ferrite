@@ -18,7 +18,7 @@ the vocabulary files, and `fancy-regex`, which is used as a test oracle for the 
 ```rust
 use ferrite_tok::{train, Tokenizer};
 
-let tok = train(&texts, 8192, &["<|endoftext|>"]);          // learn a vocabulary
+let tok = train(&texts, 8192, &["<|endoftext|>"])?;         // learn a vocabulary
 let ids = tok.encode("Once upon a time<|endoftext|>");       // text -> ids
 assert_eq!(tok.decode(&ids)?, "Once upon a time<|endoftext|>");
 tok.save("tok.json")?;                                        // ferrite-tok JSON
@@ -211,15 +211,13 @@ every merge.
 PowerShell, from the workspace root:
 
 ```powershell
-# Optional data (gitignored): the GPT-2 vocabulary, for the exact-match tests and the benchmark
-$d = "ferrite-tok\testdata\gpt2"; mkdir -Force $d
-iwr https://huggingface.co/openai-community/gpt2/resolve/main/vocab.json -OutFile $d\vocab.json
-iwr https://huggingface.co/openai-community/gpt2/resolve/main/merges.txt -OutFile $d\merges.txt
-# a corpus to train and benchmark on
+# The GPT-2 vocabulary (vocab.json, merges.txt) is committed in testdata\gpt2 (see
+# testdata\README.md for its source, licence and SHA-256). Optional, gitignored: a corpus to
+# train and benchmark on
 $c = "ferrite-tok\testdata\corpus"; mkdir -Force $c
 iwr https://huggingface.co/datasets/roneneldan/TinyStories/resolve/main/TinyStoriesV2-GPT4-valid.txt -OutFile $c\tinystories-valid.txt
 
-cargo test -p ferrite-tok           # GPT-2 tests skip (and say so) if the vocab files are absent
+cargo test -p ferrite-tok           # includes the exact-match tests against OpenAI's GPT-2 ids
 cargo run -p ferrite-tok --release --example train -- $c\tinystories-valid.txt 8192 tok.json
 cargo run -p ferrite-tok --release --example bench_gpt2 -- $c\tinystories-valid.txt
 ```

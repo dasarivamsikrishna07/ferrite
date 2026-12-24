@@ -23,7 +23,7 @@ use std::path::Path;
 use ferrite_core::Tensor;
 use ferrite_core::safetensors::SafeTensors;
 
-use crate::gpt::{Block, Config, Gpt};
+use crate::gpt::{Arch, Block, Config, Gpt};
 
 fn bad(msg: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.into())
@@ -119,7 +119,7 @@ impl Gpt {
                 )));
             }
         };
-        if n_embd % n_head != 0 {
+        if n_head == 0 || n_embd == 0 || n_embd % n_head != 0 {
             return Err(bad(format!(
                 "n_embd {n_embd} does not divide by n_head {n_head}"
             )));
@@ -130,6 +130,7 @@ impl Gpt {
             n_embd,
             n_head,
             n_layer,
+            arch: Arch::GPT2,
         };
 
         let c = n_embd;
@@ -140,17 +141,19 @@ impl Gpt {
             let mut t = |leaf: &str, shape: &[usize]| w.take(&format!("h.{i}.{leaf}"), shape);
             blocks.push(Block {
                 ln1_w: t("ln_1.weight", &[c])?,
-                ln1_b: t("ln_1.bias", &[c])?,
+                ln1_b: Some(t("ln_1.bias", &[c])?),
                 qkv_w: t("attn.c_attn.weight", &[c, 3 * c])?,
-                qkv_b: t("attn.c_attn.bias", &[3 * c])?,
+                qkv_b: Some(t("attn.c_attn.bias", &[3 * c])?),
                 proj_w: t("attn.c_proj.weight", &[c, c])?,
-                proj_b: t("attn.c_proj.bias", &[c])?,
+                proj_b: Some(t("attn.c_proj.bias", &[c])?),
                 ln2_w: t("ln_2.weight", &[c])?,
-                ln2_b: t("ln_2.bias", &[c])?,
+                ln2_b: Some(t("ln_2.bias", &[c])?),
                 fc_w: t("mlp.c_fc.weight", &[c, 4 * c])?,
-                fc_b: t("mlp.c_fc.bias", &[4 * c])?,
+                fc_b: Some(t("mlp.c_fc.bias", &[4 * c])?),
+                up_w: None,
+                up_b: None,
                 fcproj_w: t("mlp.c_proj.weight", &[4 * c, c])?,
-                fcproj_b: t("mlp.c_proj.bias", &[c])?,
+                fcproj_b: Some(t("mlp.c_proj.bias", &[c])?),
             });
         }
         let lnf_w = w.take("ln_f.weight", &[c])?;
@@ -164,10 +167,10 @@ impl Gpt {
         Ok(Gpt {
             cfg,
             wte,
-            wpe,
+            wpe: Some(wpe),
             blocks,
             lnf_w,
-            lnf_b,
+            lnf_b: Some(lnf_b),
         })
     }
 }

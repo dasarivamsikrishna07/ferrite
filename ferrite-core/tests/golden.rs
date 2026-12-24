@@ -1,6 +1,11 @@
 //! Every op against PyTorch: replay each reference/golden/*.safetensors case (format in
 //! reference/GOLDEN_FORMAT.md), compare the forward output and every input gradient.
+//!
+//! The set of cases is pinned by reference/golden/MANIFEST.txt (written by make_golden.py): the
+//! test fails if the directory or manifest is missing, if a listed case is missing or did not run,
+//! or if a file is present that the manifest does not list. It never passes by checking nothing.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use ferrite_core::Tensor;
@@ -97,7 +102,8 @@ fn run(op: &str, params: &Value, st: &SafeTensors) -> (Vec<(String, Tensor)>, Te
             };
             (vec![("in0".into(), a), ("in1".into(), b)], out)
         }
-        "transpose" | "reshape" | "sum" | "mean" | "softmax" | "gelu" => {
+        "transpose" | "reshape" | "sum" | "mean" | "softmax" | "gelu" | "silu" | "rope"
+        | "repeat_interleave" => {
             let a = leaf("in0");
             let out = match op {
                 "transpose" => a.transpose(p("dim0"), p("dim1")),
@@ -105,9 +111,34 @@ fn run(op: &str, params: &Value, st: &SafeTensors) -> (Vec<(String, Tensor)>, Te
                 "sum" => a.sum(),
                 "mean" => a.mean(),
                 "softmax" => a.softmax(),
+                "silu" => a.silu(),
+                "rope" => a.rope(params["base"].as_f64().unwrap() as f32, p("pos0")),
+                "repeat_interleave" => a.repeat_interleave(p("dim"), p("reps")),
                 _ => a.gelu(),
             };
             (vec![("in0".into(), a)], out)
+        }
+        "rmsnorm" => {
+            let (x, w) = (leaf("in0"), leaf("in1"));
+            let eps = params["eps"].as_f64().unwrap_or(1e-5) as f32;
+            let out = x.rmsnorm(&w, eps);
+            (vec![("in0".into(), x), ("in1".into(), w)], out)
+        }
+        "gqa_attention" => {
+            // q [B,H,T,D], k/v [B,KV,T,D]: RoPE on q and k, kv heads repeated, causal attention
+            let (q, k, v) = (leaf("in0"), leaf("in1"), leaf("in2"));
+            let (h, kv) = (q.shape()[1], k.shape()[1]);
+            let d = *q.shape().last().unwrap() as f32;
+            let base = params["base"].as_f64().unwrap() as f32;
+            let out = q
+                .rope(base, 0)
+                .matmul(&k.rope(base, 0).repeat_interleave(1, h / kv).transpose(2, 3))
+                .causal_softmax(1.0 / d.sqrt())
+                .matmul(&v.repeat_interleave(1, h / kv));
+            (
+                vec![("in0".into(), q), ("in1".into(), k), ("in2".into(), v)],
+                out,
+            )
         }
         "layernorm" => {
             let (x, w, b) = (leaf("in0"), leaf("in1"), leaf("in2"));
@@ -129,6 +160,25 @@ fn run(op: &str, params: &Value, st: &SafeTensors) -> (Vec<(String, Tensor)>, Te
             let out = logits.cross_entropy(&ints(st, "in1"));
             (vec![("in0".into(), logits)], out)
         }
+        "cross_entropy_masked" => {
+            // the file stores PyTorch's signed ignore_index (-100); ferrite takes any usize sentinel
+            let ignore = params["ignore_index"].as_i64().unwrap();
+            let targets: Vec<usize> = st
+                .values("in1")
+                .unwrap()
+                .iter()
+                .map(|&x| {
+                    if x as i64 == ignore {
+                        usize::MAX
+                    } else {
+                        x as usize
+                    }
+                })
+                .collect();
+            let logits = leaf("in0");
+            let out = logits.cross_entropy_masked(&targets, usize::MAX);
+            (vec![("in0".into(), logits)], out)
+        }
         "causal_attention" => {
             let (q, k, v) = (leaf("in0"), leaf("in1"), leaf("in2"));
             let d = *q.shape().last().unwrap() as f32;
@@ -145,29 +195,89 @@ fn run(op: &str, params: &Value, st: &SafeTensors) -> (Vec<(String, Tensor)>, Te
     }
 }
 
+/// Files in the golden directory that are not op cases (no `op` metadata) and are checked
+/// elsewhere: gpt2_124m_logits (make_gpt2_logits.py) by ferrite-nn/tests/gpt2_weights.rs.
+const NON_OP_FILES: &[&str] = &["gpt2_124m_logits"];
+
+/// Whole-model cases, listed in the manifest but run by ferrite-nn/tests/gpt.rs.
+fn is_model_case(op: &str) -> bool {
+    op.starts_with("gpt_") || op.starts_with("llama_")
+}
+
+/// MANIFEST.txt: `<case> <op>` per line, `#` comments.
+fn manifest() -> BTreeMap<String, String> {
+    let path = golden_dir().join("MANIFEST.txt");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| {
+        panic!(
+            "{}: {e}. The golden files and their manifest are committed; regenerate with \
+             reference/make_golden.py",
+            path.display()
+        )
+    });
+    let mut cases = BTreeMap::new();
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let (Some(case), Some(op), None) = (parts.next(), parts.next(), parts.next()) else {
+            panic!(
+                "MANIFEST.txt line {}: expected `<case> <op>`, got {line:?}",
+                i + 1
+            );
+        };
+        assert!(
+            cases.insert(case.to_string(), op.to_string()).is_none(),
+            "MANIFEST.txt lists {case} twice"
+        );
+    }
+    assert!(!cases.is_empty(), "MANIFEST.txt lists no cases");
+    cases
+}
+
 #[test]
 fn all_ops_match_pytorch() {
     let dir = golden_dir();
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        eprintln!(
-            "SKIP: {} not generated yet (run reference/make_golden.py)",
+    let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| {
+        panic!(
+            "golden directory {} is unreadable ({e}); it is committed, regenerate it with \
+             reference/make_golden.py",
             dir.display()
-        );
-        return;
-    };
+        )
+    });
+    let listed = manifest();
+    let expected: BTreeSet<&str> = listed
+        .iter()
+        .filter(|(_, op)| !is_model_case(op))
+        .map(|(case, _)| case.as_str())
+        .collect();
     let mut files: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|x| x == "safetensors"))
         .collect();
     files.sort();
-    let mut checked = 0;
+    let mut ran = BTreeSet::new();
+    let mut skipped = Vec::new();
     for path in files {
-        let st = SafeTensors::load(&path).unwrap();
+        let st = SafeTensors::load(&path)
+            .unwrap_or_else(|e| panic!("{}: cannot load: {e}", path.display()));
         let case = path.file_stem().unwrap().to_string_lossy().to_string();
         let op = st.metadata.get("op").cloned().unwrap_or_default();
-        if op.is_empty() || op.starts_with("gpt_") {
-            // whole-model cases: gpt_* in ferrite-nn/tests/gpt.rs, and files with no op
-            // (gpt2_124m_logits, made by make_gpt2_logits.py) in ferrite-nn/tests/gpt2_weights.rs
+        if op.is_empty() {
+            assert!(
+                NON_OP_FILES.contains(&case.as_str()),
+                "{case}: golden file without an `op` that no test knows about"
+            );
+            skipped.push(format!("{case} (no op; ferrite-nn/tests/gpt2_weights.rs)"));
+            continue;
+        }
+        match listed.get(&case) {
+            Some(want) => assert_eq!(want, &op, "{case}: op differs from MANIFEST.txt"),
+            None => panic!("{case}: not in MANIFEST.txt (stale file? regenerate the goldens)"),
+        }
+        if is_model_case(&op) {
+            skipped.push(format!("{case} ({op}; ferrite-nn/tests/gpt.rs)"));
             continue;
         }
         let params: Value = st
@@ -187,16 +297,30 @@ fn all_ops_match_pytorch() {
         let mut w_grad = 0.0f32;
         for (name, t) in &inputs {
             let gname = format!("grad_{name}");
-            let Some(want) = st.values(&gname) else {
-                continue;
-            };
+            let want = st
+                .values(&gname)
+                .unwrap_or_else(|| panic!("{case}: golden file has no {gname}"));
             let got = t
                 .grad()
                 .unwrap_or_else(|| panic!("{case}: no gradient for {name}"));
             w_grad = w_grad.max(compare(&case, &gname, &got, want, &tolerance(&st, &gname)));
         }
         eprintln!("{case:>32}  ok  (worst error / allowed: out {w_out:.2}, grads {w_grad:.2})");
-        checked += 1;
+        ran.insert(case);
     }
-    eprintln!("{checked} golden cases matched PyTorch");
+    for s in &skipped {
+        eprintln!("{s:>32}  skipped here");
+    }
+    let ran: BTreeSet<&str> = ran.iter().map(String::as_str).collect();
+    let missing: Vec<&&str> = expected.difference(&ran).collect();
+    assert!(
+        missing.is_empty(),
+        "golden cases listed in MANIFEST.txt that did not run (file missing?): {missing:?}"
+    );
+    assert_eq!(ran, expected);
+    eprintln!(
+        "{} golden cases matched PyTorch (all {} op cases in MANIFEST.txt)",
+        ran.len(),
+        expected.len()
+    );
 }

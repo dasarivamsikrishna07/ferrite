@@ -21,7 +21,8 @@ import ferrite_ref as R
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GOLDEN = os.path.join(HERE, "golden")
-INT_INPUTS = {"embedding": {"in0"}, "cross_entropy": {"in1"}, "gpt_tiny": {"in0", "in1"}}
+INT_INPUTS = {"embedding": {"in0"}, "cross_entropy": {"in1"}, "cross_entropy_masked": {"in1"},
+              "gpt_tiny": {"in0", "in1"}, "llama_tiny": {"in0", "in1"}}
 REQUIRED_META = ("op", "params", "atol", "rtol", "torch_version", "seed")
 
 
@@ -50,12 +51,27 @@ def forward(op, t, prm):
         return R.embedding(t["in0"], t["in1"])
     if op == "cross_entropy":
         return R.cross_entropy(t["in0"], t["in1"])
+    if op == "cross_entropy_masked":
+        return R.cross_entropy_masked(t["in0"], t["in1"], prm["ignore_index"])
     if op == "causal_attention":
         return R.causal_attention(t["in0"], t["in1"], t["in2"])
     if op == "gpt_block":
         return R.gpt_block(t["in0"], t, prm["prefix"], prm["n_head"], prm["eps"])
     if op == "gpt_tiny":
         loss, _ = R.gpt_loss(t["in0"], t["in1"], t, prm["n_layer"], prm["n_head"], prm["eps"])
+        return loss
+    if op == "rmsnorm":
+        return R.rmsnorm(t["in0"], t["in1"], prm["eps"])
+    if op == "silu":
+        return R.silu(t["in0"])
+    if op == "rope":
+        return R.rope(t["in0"], prm["base"], prm["pos0"])
+    if op == "repeat_interleave":
+        return R.repeat_interleave(t["in0"], prm["dim"], prm["reps"])
+    if op == "gqa_attention":
+        return R.gqa_attention(t["in0"], t["in1"], t["in2"], prm["base"])
+    if op == "llama_tiny":
+        loss, _ = R.llama_loss(t["in0"], t["in1"], t, prm["n_layer"], prm["n_head"], prm["n_kv_head"], prm["eps"])
         return loss
     raise ValueError(op)
 
@@ -125,14 +141,47 @@ def main():
         path = os.path.join(GOLDEN, fn)
         total += os.path.getsize(path)
         with safe_open(path, framework="pt") as f:
-            meta = f.metadata()
+            meta = f.metadata() or {}
+        if "op" not in meta:  # not an op case (gpt2_124m_logits.safetensors: checked by gpt2_weights.rs)
+            print(f"{fn[:-12]:28} {'-':17} {'':8} {'':>14} {'':>10} {'':>10} {'':>10}  skipped (no op)")
+            continue
         op, data, problems, worst = check(path)
         shape = str(list(data["out"].shape)) if "out" in data else "-"
         status = "ok" if not problems else "FAIL: " + "; ".join(problems)
         bad += bool(problems)
         print(f"{fn[:-12]:28} {op:17} {len(data):8d} {shape:>14} {meta['atol']:>10} {meta['rtol']:>10} {worst:10.2e}  {status}")
+    bad += check_manifest(files)
     print(f"{len(files)} files, {total} bytes ({total / 1024:.1f} KiB), {bad} failing")
     sys.exit(1 if bad else 0)
+
+
+def check_manifest(files):
+    """MANIFEST.txt (written by make_golden.py) must list exactly the op files present, with their ops."""
+    path = os.path.join(GOLDEN, "MANIFEST.txt")
+    if not os.path.exists(path):
+        print("FAIL: golden/MANIFEST.txt missing (run make_golden.py)")
+        return 1
+    listed = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                case, op = line.split()
+                listed[case] = op
+    present = {}
+    for fn in files:
+        with safe_open(os.path.join(GOLDEN, fn), framework="pt") as f:
+            op = (f.metadata() or {}).get("op")
+        if op:
+            present[fn[: -len(".safetensors")]] = op
+    if listed != present:
+        missing = sorted(set(listed) - set(present))
+        extra = sorted(set(present) - set(listed))
+        wrong = sorted(c for c in set(listed) & set(present) if listed[c] != present[c])
+        print(f"FAIL: MANIFEST.txt mismatch: listed-but-missing {missing}, unlisted {extra}, wrong op {wrong}")
+        return 1
+    print(f"MANIFEST.txt lists all {len(listed)} op files")
+    return 0
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 //! Exact-match tests against OpenAI's GPT-2 tokenizer.
 //!
 //! `testdata/expected_gpt2.json` was generated with `tiktoken.get_encoding("gpt2")` (see the
-//! README for the script). The vocabulary files themselves are not committed; when they are
-//! absent these tests print a note and pass.
+//! README for the script). The vocabulary files are committed under `testdata/gpt2/` (provenance,
+//! licence and SHA-256 in `testdata/README.md`; CI verifies the checksums), so these tests run on CI
+//! and fail, rather than skip, if the files are missing.
 
 mod common;
 
@@ -30,7 +31,7 @@ fn expected_cases() -> Vec<(String, Vec<u32>)> {
 
 #[test]
 fn gpt2_vocab_shape() {
-    let Some(tok) = common::gpt2() else { return };
+    let tok = common::gpt2();
     assert_eq!(tok.vocab_size(), 50257);
     assert_eq!(tok.merges().len(), 50000);
     assert_eq!(tok.special_token_id("<|endoftext|>"), Some(50256));
@@ -40,7 +41,7 @@ fn gpt2_vocab_shape() {
 
 #[test]
 fn gpt2_matches_tiktoken_exactly() {
-    let Some(tok) = common::gpt2() else { return };
+    let tok = common::gpt2();
     let cases = expected_cases();
     assert!(cases.len() >= 20);
     let mut failures = Vec::new();
@@ -61,7 +62,7 @@ fn gpt2_matches_tiktoken_exactly() {
 
 #[test]
 fn gpt2_encode_ordinary_does_not_emit_special() {
-    let Some(tok) = common::gpt2() else { return };
+    let tok = common::gpt2();
     let ids = tok.encode_ordinary("<|endoftext|>");
     assert!(!ids.contains(&50256));
     assert_eq!(tok.decode(&ids).unwrap(), "<|endoftext|>");
@@ -69,7 +70,7 @@ fn gpt2_encode_ordinary_does_not_emit_special() {
 
 #[test]
 fn gpt2_round_trips_random_unicode() {
-    let Some(tok) = common::gpt2() else { return };
+    let tok = common::gpt2();
     let mut rng = common::Rng::new(0x6770_7432);
     let texts: Vec<String> = (0..2000)
         .map(|_| common::random_string(&mut rng, 40))
@@ -83,7 +84,7 @@ fn gpt2_round_trips_random_unicode() {
 
 #[test]
 fn gpt2_json_round_trip() {
-    let Some(tok) = common::gpt2() else { return };
+    let tok = common::gpt2();
     let back = ferrite_tok::Tokenizer::from_json(&tok.to_json()).unwrap();
     for (text, want) in expected_cases() {
         assert_eq!(back.encode(&text), want);

@@ -12,7 +12,7 @@
 
 use std::time::Instant;
 
-use ferrite_nn::{Config, Gpt};
+use ferrite_nn::{Arch, Config, Gpt};
 
 fn arg(args: &[String], name: &str, default: usize) -> usize {
     args.iter()
@@ -33,6 +33,7 @@ fn main() {
         n_embd: arg(&args, "--embd", 384),
         n_head: arg(&args, "--heads", 6),
         n_layer: arg(&args, "--layers", 6),
+        arch: Arch::GPT2,
     };
     let (np, n) = (arg(&args, "--prompt", 16), arg(&args, "--tokens", 256));
     let model = Gpt::new(cfg, 1);
