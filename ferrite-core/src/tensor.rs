@@ -267,6 +267,74 @@ impl Tensor {
         }
     }
 
+    /// [`Tensor::accumulate_grad`] for a gradient the caller owns: the first contribution is moved
+    /// into the slot instead of copied. Same values.
+    pub(crate) fn accumulate_grad_owned(&self, g: Vec<f32>) {
+        let mut slot = self.0.grad.borrow_mut();
+        match slot.as_mut() {
+            Some(acc) => {
+                for (a, b) in acc.iter_mut().zip(&g) {
+                    *a += b;
+                }
+            }
+            None => *slot = Some(g),
+        }
+    }
+
+    /// Scatter-add for a `[rows, width]` table (embedding backward): row `rows[i]` of the gradient
+    /// receives `g[i·width .. (i+1)·width]`, rows that appear twice receive both.
+    ///
+    /// Memory: when the table has no gradient yet, the one dense buffer allocated *is* the
+    /// gradient (earlier versions built a dense `[V, C]` temporary and then copied it). When a
+    /// gradient exists (the tied LM head wrote it first), only the touched rows are updated, with
+    /// `O(width + ids)` scratch instead of a dense `[V, C]` temporary.
+    ///
+    /// Arithmetic: each touched row's contributions are first summed from 0.0 in order of
+    /// appearance and then added to the existing gradient once, exactly what the old dense
+    /// temporary did, so the values are bit-identical. The only difference: an untouched row used
+    /// to have `+0.0` added to it, which turned a stored `-0.0` into `+0.0`; now it is left as is.
+    pub(crate) fn accumulate_grad_rows(&self, rows: &[usize], g: &[f32], width: usize) {
+        let mut slot = self.0.grad.borrow_mut();
+        if width == 0 {
+            if slot.is_none() {
+                *slot = Some(Vec::new());
+            }
+            return;
+        }
+        match slot.as_mut() {
+            None => {
+                let mut acc = vec![0.0f32; self.numel()];
+                for (&r, gr) in rows.iter().zip(g.chunks(width)) {
+                    for (d, gv) in acc[r * width..(r + 1) * width].iter_mut().zip(gr) {
+                        *d += gv;
+                    }
+                }
+                *slot = Some(acc);
+            }
+            Some(acc) => {
+                // group the occurrences of each row (stable sort: order of appearance is kept)
+                let mut order: Vec<usize> = (0..rows.len()).collect();
+                order.sort_by_key(|&i| rows[i]);
+                let mut sum = vec![0.0f32; width];
+                let mut i = 0;
+                while i < order.len() {
+                    let r = rows[order[i]];
+                    sum.fill(0.0);
+                    while i < order.len() && rows[order[i]] == r {
+                        let gr = &g[order[i] * width..(order[i] + 1) * width];
+                        for (s, gv) in sum.iter_mut().zip(gr) {
+                            *s += gv;
+                        }
+                        i += 1;
+                    }
+                    for (d, s) in acc[r * width..(r + 1) * width].iter_mut().zip(&sum) {
+                        *d += s;
+                    }
+                }
+            }
+        }
+    }
+
     // ---- backward ---------------------------------------------------------------------------
     /// Backpropagate from a one-element tensor (seed gradient 1.0).
     ///

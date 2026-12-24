@@ -97,6 +97,104 @@ def causal_attention(q, k, v):
     return att @ v
 
 
+# ----------------------------------------------------------------------------- tensor engine (M2)
+# Binary ops broadcast with NumPy/PyTorch rules (add/mul above already do: torch's `+`/`*`).
+
+def sub(a, b):
+    return a - b
+
+
+def div(a, b):
+    return a / b
+
+
+def matmul_t(a, b):
+    """a @ b^T with b [N, K] (the tied LM head x @ wte^T)."""
+    return a @ b.transpose(-2, -1)
+
+
+def _keep(y, dim, keepdim):
+    return y.unsqueeze(dim) if keepdim else y
+
+
+def sum_dim(x, dim, keepdim):
+    """Sum over one dim, written as an explicit left-to-right sum of the slices."""
+    parts = x.unbind(dim)
+    s = parts[0]
+    for p in parts[1:]:
+        s = s + p
+    return _keep(s, dim, keepdim)
+
+
+def mean_dim(x, dim, keepdim):
+    return sum_dim(x, dim, keepdim) / x.shape[dim]
+
+
+def first_argmax(x, dim):
+    """Index of the first maximum along dim (ties -> lowest index; a NaN wins and the first NaN is kept)."""
+    v = x.detach()
+    best = v.select(dim, 0).clone()
+    idx = torch.zeros(best.shape, dtype=torch.long)
+    for j in range(1, v.shape[dim]):
+        c = v.select(dim, j)
+        take = (~best.isnan()) & ((c > best) | c.isnan())
+        best = torch.where(take, c, best)
+        idx = torch.where(take, torch.full_like(idx, j), idx)
+    return idx
+
+
+def max_dim(x, dim, keepdim):
+    """Values of torch.max(x, dim); the gradient goes only to the first argmax (torch.max(dim)'s routing)."""
+    y = x.gather(dim, first_argmax(x, dim).unsqueeze(dim))
+    return y if keepdim else y.squeeze(dim)
+
+
+def relu(x):
+    return torch.where(x > 0, x, torch.zeros_like(x))
+
+
+def sigmoid(x):
+    return 1.0 / (1.0 + torch.exp(-x))
+
+
+UNARY = {  # explicit or primitive form used for the golden values
+    "exp": torch.exp,
+    "log": torch.log,
+    "relu": relu,
+    "sigmoid": sigmoid,
+    "tanh": torch.tanh,
+    "neg": torch.neg,
+    "sqrt": torch.sqrt,
+}
+
+
+def concat(ts, dim):
+    """torch.cat written as a sum of placements: piece t lands at rows off..off+n of dim via a 0/1
+    selection matrix (eye(total)[:, off:off+n]), so every output is exactly one input value."""
+    total = sum(t.shape[dim] for t in ts)
+    eye = torch.eye(total, dtype=ts[0].dtype)
+    out, off = None, 0
+    for t in ts:
+        n = t.shape[dim]
+        y = torch.tensordot(eye[:, off:off + n], t.movedim(dim, 0), dims=1).movedim(0, dim)
+        out = y if out is None else out + y
+        off += n
+    return out
+
+
+def index_select(x, dim, idx):
+    """torch.index_select written as a stack of single-index selects."""
+    return torch.stack([x.select(dim, int(i)) for i in idx.long()], dim)
+
+
+def gather(x, dim, idx):
+    """torch.gather written with explicit index grids: out[p] = x[p with p[dim] := idx[p]]."""
+    idx = idx.long()
+    grids = list(torch.meshgrid(*[torch.arange(s) for s in idx.shape], indexing="ij"))
+    grids[dim] = idx
+    return x[tuple(grids)]
+
+
 # ----------------------------------------------------------------------------- modern ops
 
 def rmsnorm(x, w, eps=1e-5):

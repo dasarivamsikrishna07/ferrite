@@ -415,8 +415,9 @@ impl Gpt {
             x = x.add(&self.mlp(blk, &h));
         }
         let x = self.norm(&x, &self.lnf_w, &self.lnf_b).reshape(&[b * t, c]);
-        // tied output head: logits = x · wteᵀ
-        x.matmul(&self.wte.transpose(0, 1))
+        // tied output head: logits = x · wteᵀ, without a transposed copy of wte (bit-identical
+        // to x.matmul(&wte.transpose(0, 1)), which copied the whole table forward and backward)
+        x.matmul_t(&self.wte)
     }
 
     fn mlp(&self, blk: &Block, h: &Tensor) -> Tensor {

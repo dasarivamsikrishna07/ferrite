@@ -296,6 +296,175 @@ pub fn matmul_grad_w(
     dw
 }
 
+/// Columns of `out` (rows of `w`) per tile in [`matmul_bt`]: the tile of `w` is transposed into a
+/// `[k, BT_TILE]` scratch buffer (196 KB for k = 768), small enough to stay in L2.
+const BT_TILE: usize = 64;
+
+/// `out = a @ wᵀ` for `a` `[m, k]` and `w` `[n, k]`, without ever materialising `wᵀ`. This is the
+/// tied LM head (`x @ wteᵀ`), where `wᵀ` would be a full copy of the embedding table.
+///
+/// Every output is Σ_kk `a[i,kk]` · `w[j,kk]` accumulated from 0.0 in kk order, which is exactly what
+/// [`matmul`] computes for `matmul(a, wᵀ)`: the two are bit-identical. Columns are processed in
+/// tiles of `BT_TILE` rows of `w`; each tile is transposed into a small scratch buffer so the inner
+/// loop is the same vectorisable i-k-j loop with 4-row register blocking. Parallel over blocks of
+/// output rows when there are enough rows, otherwise over column tiles.
+pub fn matmul_bt(a: &[f32], w: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
+    let mut out = vec![0.0f32; m * n];
+    if out.is_empty() || k == 0 {
+        return out; // nothing to compute, or an empty sum (all zeros)
+    }
+    let threads = rayon::current_num_threads();
+    let tiles = n.div_ceil(BT_TILE);
+    // all column tiles for the output rows `a_rows` / `out_rows` (`ld` = row stride of out_rows)
+    let row_block = |a_rows: &[f32], out_rows: &mut [f32], ld: usize, col0: usize, ncols: usize| {
+        let mut wt = vec![0.0f32; k * BT_TILE];
+        let mut j0 = 0;
+        while j0 < ncols {
+            let nb = BT_TILE.min(ncols - j0);
+            bt_tile(
+                a_rows,
+                &w[(col0 + j0) * k..(col0 + j0 + nb) * k],
+                k,
+                nb,
+                out_rows,
+                ld,
+                j0,
+                &mut wt,
+            );
+            j0 += nb;
+        }
+    };
+    if work(1, m, k, n) < PAR_THRESHOLD {
+        row_block(a, &mut out, n, 0, n);
+    } else if m >= 4 * threads {
+        // enough rows: every task owns whole output rows (and transposes each tile of w itself,
+        // an extra k·n copy per task, i.e. about threads/m of the multiply-add work)
+        let rows_per = m.div_ceil(threads).next_multiple_of(4);
+        out.par_chunks_mut(rows_per * n)
+            .zip(a.par_chunks(rows_per * k))
+            .for_each(|(o, ar)| row_block(ar, o, n, 0, n));
+    } else {
+        // few rows (small batch): split the columns; each task fills an [m, cols] block, copied
+        // into place afterwards (a transient buffer the size of the output)
+        let per_task = tiles.div_ceil(threads) * BT_TILE;
+        let blocks: Vec<(usize, Vec<f32>)> = (0..n.div_ceil(per_task))
+            .into_par_iter()
+            .map(|t| {
+                let col0 = t * per_task;
+                let ncols = per_task.min(n - col0);
+                let mut blk = vec![0.0f32; m * ncols];
+                row_block(a, &mut blk, ncols, col0, ncols);
+                (col0, blk)
+            })
+            .collect();
+        for (col0, blk) in blocks {
+            let ncols = blk.len() / m;
+            for (orow, brow) in out.chunks_mut(n).zip(blk.chunks(ncols)) {
+                orow[col0..col0 + ncols].copy_from_slice(brow);
+            }
+        }
+    }
+    out
+}
+
+/// One column tile of [`matmul_bt`]: `out[r·ld + off + jj] += Σ_kk a[r,kk] · w_tile[jj,kk]` for
+/// every row r of `a`, with `w_tile` the `nb` rows of `w` of this tile.
+#[allow(clippy::too_many_arguments)] // a private kernel; the arguments are the loop bounds
+fn bt_tile(
+    a: &[f32],
+    w_tile: &[f32],
+    k: usize,
+    nb: usize,
+    out: &mut [f32],
+    ld: usize,
+    off: usize,
+    wt: &mut [f32],
+) {
+    for (jj, wrow) in w_tile.chunks(k).enumerate() {
+        for (kk, &v) in wrow.iter().enumerate() {
+            wt[kk * nb + jj] = v;
+        }
+    }
+    let wt = &wt[..k * nb];
+    let rows = a.len() / k;
+    let mut r = 0;
+    while r + 4 <= rows {
+        let blk = &mut out[r * ld..(r + 3) * ld + off + nb];
+        let (o0, rest) = blk.split_at_mut(ld);
+        let (o1, rest) = rest.split_at_mut(ld);
+        let (o2, o3) = rest.split_at_mut(ld);
+        let (o0, o1, o2, o3) = (
+            &mut o0[off..off + nb],
+            &mut o1[off..off + nb],
+            &mut o2[off..off + nb],
+            &mut o3[off..off + nb],
+        );
+        let base = r * k;
+        for kk in 0..k {
+            let (a0, a1, a2, a3) = (
+                a[base + kk],
+                a[base + k + kk],
+                a[base + 2 * k + kk],
+                a[base + 3 * k + kk],
+            );
+            let wr = &wt[kk * nb..(kk + 1) * nb];
+            for j in 0..nb {
+                let wv = wr[j];
+                o0[j] += a0 * wv;
+                o1[j] += a1 * wv;
+                o2[j] += a2 * wv;
+                o3[j] += a3 * wv;
+            }
+        }
+        r += 4;
+    }
+    while r < rows {
+        let o = &mut out[r * ld + off..r * ld + off + nb];
+        for (kk, &av) in a[r * k..(r + 1) * k].iter().enumerate() {
+            for (ov, &wv) in o.iter_mut().zip(&wt[kk * nb..(kk + 1) * nb]) {
+                *ov += av * wv;
+            }
+        }
+        r += 1;
+    }
+}
+
+/// Gradient w.r.t. `w` of `out = a @ wᵀ` ([`matmul_bt`]): `dw = doutᵀ @ a`, shape `[n, k]`,
+/// `dw[j, kk]` = Σ_r `dout[r, j]` · `a[r, kk]` summed in r order from 0.0. That is the same sum, in
+/// the same order, as `matmul_grad_w(a, dout)` (which gives `d(wᵀ)`) followed by a transpose, so
+/// the result is bit-identical to the old transpose-based head, with neither transposed copy.
+/// Parallel over blocks of rows of `dw`; each block reads its slice of every `dout` row.
+pub fn matmul_bt_grad_w(a: &[f32], dout: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
+    let mut dw = vec![0.0f32; n * k];
+    if dw.is_empty() {
+        return dw;
+    }
+    const JB: usize = 16; // rows of dw per task: 16·k floats stay in L1/L2 across the r loop
+    let fill = |blk: usize, dwb: &mut [f32]| {
+        let j0 = blk * JB;
+        let nj = dwb.len() / k;
+        for r in 0..m {
+            let ar = &a[r * k..(r + 1) * k];
+            let gr = &dout[r * n + j0..r * n + j0 + nj];
+            for (dwr, &gv) in dwb.chunks_mut(k).zip(gr) {
+                for (d, &av) in dwr.iter_mut().zip(ar) {
+                    *d += gv * av;
+                }
+            }
+        }
+    };
+    if work(1, m, k, n) >= PAR_THRESHOLD {
+        dw.par_chunks_mut(JB * k)
+            .enumerate()
+            .for_each(|(b, d)| fill(b, d));
+    } else {
+        dw.chunks_mut(JB * k)
+            .enumerate()
+            .for_each(|(b, d)| fill(b, d));
+    }
+    dw
+}
+
 /// Multiply-adds of a [batch, m, k] @ [k, n] product, saturating: it is only compared with
 /// `PAR_THRESHOLD`, and must not wrap to a small number for huge shapes.
 fn work(batch: usize, m: usize, k: usize, n: usize) -> usize {

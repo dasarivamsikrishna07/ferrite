@@ -20,11 +20,13 @@
 //! keep their signatures and panic with the same message. Ops panic on shape mismatches between
 //! their operands (a programming error, documented on each op).
 
+mod broadcast;
 pub mod error;
 /// The raw CPU kernels on plain slices, public so inference paths without autograd (the KV-cache
 /// decoder in ferrite-nn) run exactly the same arithmetic as the tensor ops.
 pub mod kernels;
 mod ops;
+mod ops_ext;
 pub mod safetensors;
 mod tensor;
 

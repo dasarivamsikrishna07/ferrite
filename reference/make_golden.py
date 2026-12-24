@@ -10,6 +10,12 @@ For every case:
      (F.softmax, F.layer_norm, F.gelu(tanh), F.cross_entropy (also with ignore_index), F.embedding,
      F.scaled_dot_product_attention,
      F.rms_norm, F.silu, torch.repeat_interleave, SDPA with enable_gqa); RoPE against its complex-number form.
+     Tensor-engine ops (M2): broadcasting add/sub/mul/div against the same op on materialised
+     torch.broadcast_tensors, sum/mean/max over a dim against torch.sum/mean/max(dim) (and max's
+     gradient routing against torch.max's own autograd), relu/sigmoid/tanh against F.relu /
+     torch.sigmoid / the exp formula, concat against torch.cat, index_select / gather against
+     torch.index_select / torch.gather, matmul_t against F.linear. exp, log, neg and sqrt are torch
+     primitives and have no separate built-in to compare with.
 
 Run:  .venv\\Scripts\\python.exe make_golden.py
 """
@@ -376,6 +382,146 @@ def gqa_attention_cases():
                                                                    is_causal=True, enable_gqa=True))
 
 
+# ----------------------------------------------------------------------------- tensor engine (M2)
+
+BCAST_SHAPES = (("bcast_col", [3, 4], [3, 1]),      # [N,C] op [N,1]
+                ("bcast_row", [3, 4], [1, 4]),      # [N,C] op [1,C]
+                ("bcast_both", [2, 1, 4], [3, 1]),  # both operands broadcast
+                ("bcast_lhs", [4], [2, 3, 4]),      # the first operand is the smaller one
+                ("bcast_mid", [2, 3, 4], [2, 1, 4]),
+                ("bcast_scalar", [3, 5], [1]))
+SUFFIX_SHAPES = (("same", [2, 3, 4], [2, 3, 4]), ("bcast_c", [2, 3, 4], [4]))  # add/mul have these already
+
+
+def broadcast_cases():
+    for op, f in (("add", R.add), ("sub", R.sub), ("mul", R.mul), ("div", R.div)):
+        specs = BCAST_SHAPES + (SUFFIX_SHAPES if op in ("sub", "div") else ())
+        for tag, sa, sb in specs:
+            name = f"{op}_{tag}"
+            g = Gen(case_seed(name))
+            a, b = g.randn(*sa), g.randn(*sb)
+            if op == "div":
+                b = b.sign() * (b.abs() + 0.5)  # |b| >= 0.5: no blow-up near zero
+            make_case(name, op, ab(a, b), lambda t, f=f: f(t["in0"], t["in1"]),
+                      params={"broadcast": "numpy/pytorch"},
+                      builtin=lambda t, f=f: f(*[x.contiguous() for x in torch.broadcast_tensors(t["in0"], t["in1"])]))
+
+
+def _torch_max_values(x, dim, keepdim):
+    return torch.max(x, dim, keepdim).values
+
+
+def reduction_dim_cases():
+    specs = (("d0", [3, 5, 7], 0, False, 1.0),
+             ("d1_keep", [3, 5, 7], 1, True, 1.0),
+             ("d2", [3, 5, 7], 2, False, 1.0),
+             ("d0_keep_2d", [6, 4], 0, True, 1.0),
+             ("big_d1", [64, 65], 1, False, 3.0))
+    ops = (("sum_dim", R.sum_dim, torch.sum), ("mean_dim", R.mean_dim, torch.mean), ("max_dim", R.max_dim, _torch_max_values))
+    for op, f, bi in ops:
+        for tag, shape, dim, keep, scale in specs:
+            name = f"{op}_{tag}"
+            g = Gen(case_seed(name))
+            make_case(name, op, [("in0", g.randn(*shape, scale=scale), True)],
+                      lambda t, f=f, d=dim, k=keep: f(t["in0"], d, k), params={"dim": dim, "keepdim": keep},
+                      builtin=lambda t, bi=bi, d=dim, k=keep: bi(t["in0"], d, k))
+    # ties: values rounded to integers, plus all-equal slices. The gradient must go to the first
+    # maximum, which is what torch.max(dim)'s own autograd does (asserted here, in float64).
+    for tag, shape, dim in (("ties_d1", [4, 6], 1), ("ties_d0", [5, 3, 4], 0)):
+        name = f"max_dim_{tag}"
+        g = Gen(case_seed(name))
+        x = torch.round(g.randn(*shape))
+        x.select(dim, 0).fill_(2.0)
+        x.select(dim, shape[dim] - 1).fill_(2.0)  # every slice has a tie at its max (2.0 vs 2.0, or a larger value)
+        x.narrow(1 - dim if dim < 2 else 0, 0, 1).fill_(-1.0)  # and one fully constant slice
+        check_max_routing(x, dim)
+        make_case(name, "max_dim", [("in0", x, True)], lambda t, d=dim: R.max_dim(t["in0"], d, False),
+                  params={"dim": dim, "keepdim": False, "ties": "gradient to the first maximum (torch.max(dim))"},
+                  builtin=lambda t, d=dim: _torch_max_values(t["in0"], d, False))
+
+
+def check_max_routing(x, dim):
+    """torch.max(x, dim)'s autograd routes each gradient to one element; it must be R.max_dim's (the first argmax)."""
+    go = torch.arange(1, 1 + x.numel() // x.shape[dim], dtype=torch.float64).reshape(_torch_max_values(x, dim, False).shape)
+    a = x.clone().requires_grad_(True)
+    torch.max(a, dim).values.backward(go)
+    b = x.clone().requires_grad_(True)
+    R.max_dim(b, dim, False).backward(go)
+    assert torch.equal(a.grad, b.grad), "torch.max(dim) routes tie gradients differently from first-argmax"
+
+
+def unary_cases():
+    pos = lambda x: x.abs() + 0.1                       # sqrt/log domain, away from 0
+    small_pos = lambda x: x.abs() * 1e-2 + 1e-3        # large gradients 1/x, 1/(2 sqrt x)
+    specs = (("exp", "odd", [3, 5, 7], 2.0, None), ("exp", "wide_range", [4, 64], 4.0, None),
+             ("log", "odd", [3, 5, 7], 1.0, pos), ("log", "small", [4, 16], 1.0, small_pos),
+             ("relu", "odd", [3, 5, 7], 1.0, None), ("relu", "wide_range", [4, 64], 4.0, None),
+             ("sigmoid", "odd", [3, 5, 7], 1.0, None), ("sigmoid", "wide_range", [4, 64], 6.0, None),
+             ("tanh", "odd", [3, 5, 7], 1.0, None), ("tanh", "wide_range", [4, 64], 4.0, None),
+             ("neg", "odd", [3, 5, 7], 1.0, None),
+             ("sqrt", "odd", [3, 5, 7], 1.0, pos), ("sqrt", "small", [4, 16], 1.0, small_pos))
+    builtins = {"relu": F.relu, "sigmoid": torch.sigmoid,
+                "tanh": lambda x: (torch.exp(2 * x) - 1) / (torch.exp(2 * x) + 1)}
+    for op, tag, shape, scale, tf in specs:
+        name = f"{op}_{tag}"
+        g = Gen(case_seed(name))
+        x = g.randn(*shape, scale=scale)
+        if tf is not None:
+            x = tf(x)
+        bi = builtins.get(op)
+        make_case(name, op, [("in0", x, True)], lambda t, f=R.UNARY[op]: f(t["in0"]),
+                  builtin=None if bi is None else (lambda t, bi=bi: bi(t["in0"])))
+
+
+def concat_cases():
+    for tag, shapes, dim in (("d0", [[2, 3, 4], [1, 3, 4], [3, 3, 4]], 0),
+                             ("d1", [[2, 3, 4], [2, 5, 4]], 1),
+                             ("d2_last", [[2, 3, 1], [2, 3, 4], [2, 3, 2]], 2)):
+        name = f"concat_{tag}"
+        g = Gen(case_seed(name))
+        n = len(shapes)
+        inputs = [(f"in{i}", g.randn(*sh), True) for i, sh in enumerate(shapes)]
+        make_case(name, "concat", inputs, lambda t, n=n, d=dim: R.concat([t[f"in{i}"] for i in range(n)], d),
+                  params={"dim": dim, "n_inputs": n},
+                  builtin=lambda t, n=n, d=dim: torch.cat([t[f"in{i}"] for i in range(n)], d))
+
+
+def index_cases():
+    for tag, shape, dim, idx in (("d0", [7, 5], 0, [3, 0, 3, 6, 1, 3, 2, 6, 0]),
+                                 ("d1", [3, 6, 4], 1, [5, 0, 5, 2]),
+                                 ("d2_last", [2, 3, 5], 2, [4, 4, 1, 0, 2, 4])):
+        name = f"index_select_{tag}"
+        g = Gen(case_seed(name))
+        inputs = [("in0", g.randn(*shape), True), ("in1", torch.tensor(idx, dtype=torch.float64), False)]
+        make_case(name, "index_select", inputs, lambda t, d=dim: R.index_select(t["in0"], d, t["in1"]),
+                  params={"dim": dim},
+                  builtin=lambda t, d=dim: torch.index_select(t["in0"], d, t["in1"].long()),
+                  notes="in1 holds integer indices stored as F32 (repeats included); no gradient for in1")
+    for tag, shape, dim, ishape in (("d0", [4, 5], 0, [6, 3]),
+                                    ("d1", [3, 6, 4], 1, [2, 8, 4]),
+                                    ("d2_last", [2, 3, 5], 2, [2, 3, 7])):
+        name = f"gather_{tag}"
+        g = Gen(case_seed(name))
+        x = g.randn(*shape)
+        idx = g.ids(shape[dim], *ishape)
+        make_case(name, "gather", [("in0", x, True), ("in1", idx, False)],
+                  lambda t, d=dim: R.gather(t["in0"], d, t["in1"]), params={"dim": dim},
+                  builtin=lambda t, d=dim: torch.gather(t["in0"], d, t["in1"].long()),
+                  notes="in1 holds integer indices stored as F32, same ndim as in0; no gradient for in1")
+
+
+def matmul_t_cases():
+    for tag, sa, sb in (("2d", [4, 5], [3, 5]),
+                        ("batched", [2, 3, 5], [7, 5]),
+                        ("odd", [7, 13], [11, 13]),
+                        ("tiles", [9, 16], [150, 16]),   # several 64-column tiles, remainder rows
+                        ("wide_k", [8, 256], [16, 256])):
+        name = f"matmul_t_{tag}"
+        g = Gen(case_seed(name))
+        make_case(name, "matmul_t", ab(g.randn(*sa), g.randn(*sb)), lambda t: R.matmul_t(t["in0"], t["in1"]),
+                  builtin=lambda t: F.linear(t["in0"], t["in1"]))
+
+
 def init_params(g, shapes):
     p = {}
     for n, s in shapes.items():
@@ -481,6 +627,12 @@ def main():
     rope_cases()
     repeat_cases()
     gqa_attention_cases()
+    broadcast_cases()
+    reduction_dim_cases()
+    unary_cases()
+    concat_cases()
+    index_cases()
+    matmul_t_cases()
     gpt_block_case()
     gpt_tiny_case()
     llama_tiny_case()

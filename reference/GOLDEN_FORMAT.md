@@ -34,13 +34,25 @@ manifest together; commit both.
 ## Ops and their exact semantics (must match ferrite-core)
 | op | inputs | semantics |
 |---|---|---|
-| `add` | a, b | a + b, b broadcast from the trailing dims (e.g. [B,T,C] + [C]) |
-| `mul` | a, b | elementwise, same broadcast rule |
+| `add` | a, b | a + b with NumPy/PyTorch broadcasting (shapes aligned at the last dim; each pair of sizes equal or one of them 1: [B,T,C] + [C], [N,C] + [N,1], [4] + [2,3,4]); each grad is summed over the dims its operand was broadcast along |
+| `sub` | a, b | a − b, same broadcast rule |
+| `mul` | a, b | elementwise a · b, same broadcast rule |
+| `div` | a, b | elementwise a / b, same broadcast rule; grads 1/b and −(a/b)/b (golden divisors have \|b\| ≥ 0.5) |
 | `matmul` | a [..., M, K], b [K, N] or [..., K, N] | batched matmul; leading dims of b, if present, equal a's |
+| `matmul_t` | a [..., M, K], b [N, K] | a @ bᵀ (`F.linear(a, b)` without bias): the tied LM head x @ wteᵀ, no transposed copy |
 | `transpose` | a, params {"dim0","dim1"} | swaps two dims (materialised copy) |
 | `reshape` | a, params {"shape"} | view with a new shape |
 | `sum` | a | sum of all elements → [1] |
 | `mean` | a | mean of all elements → [1] |
+| `sum_dim` | a, params {"dim","keepdim"} | `torch.sum(a, dim, keepdim)` |
+| `mean_dim` | a, params {"dim","keepdim"} | `torch.mean(a, dim, keepdim)` |
+| `max_dim` | a, params {"dim","keepdim"} | values of `torch.max(a, dim, keepdim)`; the gradient goes only to the **first** maximum along dim (ties → lowest index, as torch.max(dim)'s autograd; the `ties_*` cases have deliberate ties and the generator asserts torch routes them the same way) |
+| `exp`, `log`, `neg`, `sqrt`, `tanh` | a | the torch elementwise function (log/sqrt cases use positive inputs) |
+| `relu` | a | max(a, 0); gradient 0 where a ≤ 0 |
+| `sigmoid` | a | 1 / (1 + e⁻ᵃ) |
+| `concat` | in0 … in{n−1}, params {"dim","n_inputs"} | `torch.cat([in0, …], dim)` |
+| `index_select` | a, index (F32 integers, may repeat), params {"dim"} | `torch.index_select(a, dim, index)`; grad only for a (index_add) |
+| `gather` | a, index (F32 integers, same ndim as a), params {"dim"} | `torch.gather(a, dim, index)`; grad only for a (scatter_add) |
 | `softmax` | a | softmax over the last dim |
 | `gelu` | a | tanh approximation (GPT-2): 0.5x(1+tanh(√(2/π)(x+0.044715x³))) |
 | `layernorm` | x [...,C], weight [C], bias [C], params {"eps"} | over the last dim, biased variance |
@@ -108,7 +120,11 @@ Each file's metadata also has:
 
 Cross-checks done by the generator: each explicit implementation equals the torch built-in to < 1e-10 in float64
 (F.softmax, F.gelu(approximate="tanh"), F.layer_norm, F.embedding, F.cross_entropy (also with ignore_index),
-F.scaled_dot_product_attention(is_causal=True)). `verify_hf_gpt2.py` loads gpt_tiny's parameters into a randomly
+F.scaled_dot_product_attention(is_causal=True)); for the tensor-engine ops, broadcasting add/sub/mul/div against the
+op on materialised `torch.broadcast_tensors`, sum/mean/max over a dim against `torch.sum/mean/max(dim)`, relu /
+sigmoid / tanh against `F.relu` / `torch.sigmoid` / the exp formula, concat / index_select / gather against
+`torch.cat` / `torch.index_select` / `torch.gather`, and matmul_t against `F.linear` (exp, log, neg and sqrt are
+torch primitives with no separate built-in). `verify_hf_gpt2.py` loads gpt_tiny's parameters into a randomly
 initialised Hugging Face `GPT2LMHeadModel`, with no download, and checks that logits, loss and every gradient
 match in float64. `check_golden.py` re-validates every file.
 

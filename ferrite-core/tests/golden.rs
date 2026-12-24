@@ -93,14 +93,59 @@ fn run(op: &str, params: &Value, st: &SafeTensors) -> (Vec<(String, Tensor)>, Te
     };
     let p = |k: &str| params[k].as_u64().unwrap() as usize;
     match op {
-        "add" | "mul" | "matmul" => {
+        "add" | "sub" | "mul" | "div" | "matmul" | "matmul_t" => {
             let (a, b) = (leaf("in0"), leaf("in1"));
             let out = match op {
                 "add" => a.add(&b),
+                "sub" => a.sub(&b),
                 "mul" => a.mul(&b),
+                "div" => a.div(&b),
+                "matmul_t" => a.matmul_t(&b),
                 _ => a.matmul(&b),
             };
             (vec![("in0".into(), a), ("in1".into(), b)], out)
+        }
+        "sum_dim" | "mean_dim" | "max_dim" => {
+            let a = leaf("in0");
+            let (dim, keep) = (p("dim"), params["keepdim"].as_bool().unwrap());
+            let out = match op {
+                "sum_dim" => a.sum_dim(dim, keep),
+                "mean_dim" => a.mean_dim(dim, keep),
+                _ => a.max_dim(dim, keep),
+            };
+            (vec![("in0".into(), a)], out)
+        }
+        "exp" | "log" | "relu" | "sigmoid" | "tanh" | "neg" | "sqrt" => {
+            let a = leaf("in0");
+            let out = match op {
+                "exp" => a.exp(),
+                "log" => a.log(),
+                "relu" => a.relu(),
+                "sigmoid" => a.sigmoid(),
+                "tanh" => a.tanh(),
+                "neg" => a.neg(),
+                _ => a.sqrt(),
+            };
+            (vec![("in0".into(), a)], out)
+        }
+        "concat" => {
+            let parts: Vec<(String, Tensor)> = (0..p("n_inputs"))
+                .map(|i| (format!("in{i}"), leaf(&format!("in{i}"))))
+                .collect();
+            let refs: Vec<&Tensor> = parts.iter().map(|(_, t)| t).collect();
+            let out = Tensor::concat(&refs, p("dim"));
+            (parts, out)
+        }
+        "index_select" | "gather" => {
+            let a = leaf("in0");
+            let index = ints(st, "in1");
+            let out = if op == "gather" {
+                let shape = st.tensor("in1").unwrap().shape().to_vec();
+                a.gather(p("dim"), &index, &shape)
+            } else {
+                a.index_select(p("dim"), &index)
+            };
+            (vec![("in0".into(), a)], out)
         }
         "transpose" | "reshape" | "sum" | "mean" | "softmax" | "gelu" | "silu" | "rope"
         | "repeat_interleave" => {

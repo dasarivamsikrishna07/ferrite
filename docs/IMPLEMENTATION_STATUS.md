@@ -15,24 +15,24 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 |---|---|---|---|
 | Tensor | f32 CPU tensors, row-major, `Rc` + `RefCell` storage | Verified | audit §2 |
 | Tensor | add, mul (trailing-dim broadcasting) | Verified | golden + gradcheck |
-| Tensor | size-one-dim broadcasting, sub, div, exp, log, axis reductions | Missing | audit §2 |
-| Tensor | empty tensors, checked `numel` | Missing (panics / overflow) | audit D2, D3 |
+| Tensor | full NumPy broadcasting (add/sub/mul/div), sum/mean/max/argmax over a dim, exp/log/relu/sigmoid/tanh/neg/sqrt, concat, index_select, gather, `matmul_t` | **Verified** (M2, 2026-12-24) | `tests/tensor_engine.rs`, 72 goldens |
+| Tensor | empty tensors, checked `numel` | **Verified** (M1) | `tests/edge_cases.rs` |
 | Autograd | reverse mode, hand-written backward for 16 ops | Verified | 45 golden cases vs PyTorch; finite differences, worst rel. error 4.84e-5 |
-| Autograd | version counters (stale saved tensors) | Missing | audit D1 |
+| Autograd | version counters (stale saved tensors) | **Verified** (M1) | `tests/inplace.rs` |
 | NN | GPT-2 (pre-LN, tied head, learned positions) | Verified | `gpt_tiny` golden; GPT-2 124M vs Hugging Face max abs. error 3.929e-4 |
 | NN | RMSNorm, RoPE, SiLU/SwiGLU, GQA, no-bias (`Arch`) | Verified, **uncommitted** | `llama_tiny` golden (loss 5.617758 matches PyTorch, worst grad error 1.13e-6) |
 | NN | Module / Parameter abstraction, freezing API | Missing | audit §4 |
-| NN | shape-checked weight loading | Partial (element count only) | audit D4 |
+| NN | shape-checked weight loading | **Verified** (M1) | `tests/robustness.rs` |
 | Training | AdamW, cosine LR with warmup, global-norm clipping | Verified (finite gradients) | AdamW equals `torch.optim.AdamW` after 3 steps (audit probe) |
-| Training | non-finite gradient protection | Missing | audit D7 |
+| Training | non-finite gradient protection | **Verified** (M1) | `ferrite-nn` optim tests |
 | Training | bit-identical checkpoint resume | Verified | `tests/checkpoint.rs` |
-| Training | masked / ignore-index cross-entropy | Missing | audit §7 |
+| Training | masked / ignore-index cross-entropy | **Verified** (M1) | 3 goldens, `tests/cross_entropy_masked.rs` |
 | Training | BPE token data pipeline, training CLI, gradient accumulation API | Missing | audit §7, §11 |
 | Inference | KV cache, temperature, top-k | Verified | `tests/kv_cache.rs` (bit-identical logits) |
 | Inference | top-p, repetition penalty, EOS stop, batching | Missing | audit §8 |
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
-| Tokenizer | empty special token rejected | Missing (trainer hangs) | audit D8 |
-| Backend | CUDA / GPU | Missing; Blocked by environment for testing | no NVIDIA GPU here |
+| Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
+| Backend | CUDA / GPU | Missing; test target available on Kaggle (2 x T4, CUDA 13.0) | see Kaggle section below |
 | Precision | FP16 / mixed precision | Missing | |
 | PEFT | LoRA and others | Missing | |
 | Quantization | any | Missing | |
@@ -87,5 +87,48 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - `cargo test --workspace --release`: **104 passed, 0 failed, 1 ignored**. The ignored test is the 548 MB GPT-2 weights test.
 - That test run explicitly with `--ignored`: passes (max abs error 3.929e-4 on both the forward and KV-cache paths; 16/16 greedy tokens identical to Hugging Face).
 - `gpt_tiny` and `llama_tiny` both still match PyTorch.
+
+### M2, tensor engine (2026-12-24)
+
+- **New ops:** `sub`, `div`, `sum_dim`, `mean_dim`, `max_dim`, `argmax_dim`, `exp`, `log`, `relu`, `sigmoid`, `tanh`, `neg`, `sqrt`, `Tensor::concat`, `index_select`, `gather` and `matmul_t`. `add` and `mul` now broadcast fully.
+- **Gradients:** every new op has a hand-written backward, a gradcheck and PyTorch goldens (72 new; 134 op cases in total).
+- **Version counters:** ops whose backward reads their input record the input's version.
+- **Bit-identity:** shapes that worked before take the old code path. An agent dumped all 768,151 logits, losses and gradient bits for gpt_tiny, llama_tiny and three larger random models; HEAD and the working tree gave identical results. All 66 pre-existing golden files are byte-identical.
+- **Memory** (counting allocator, GPT-2 sizes V=50257, C=768, 256 rows):
+
+| Step | Bytes allocated before → after |
+|---|---|
+| Tied head forward (no transposed `wte` materialised) | 205.9 → 53.6 MB |
+| Tied head backward | 825.8 → 206.6 MB |
+| Embedding backward, first call | 309.6 → 155.2 MB |
+| Embedding backward, later calls | 155.2 → 0.8 MB |
+
+  - Whole-run peak RSS was not measured.
+  - The embedding gradient and the AdamW state stay dense.
+- **Lead verification (main checkout, `--locked --offline`):**
+  - fmt, clippy `-D warnings` and rustdoc `-D warnings`: clean.
+  - `cargo test --workspace --release`: **138 passed, 0 failed, 1 ignored**.
+  - The GPT-2 weights test with `--ignored` passes (3.929e-4; 16/16 tokens).
+  - `check_golden.py`: 138 files, 0 failing; MANIFEST lists all 137 op files.
+  - No pre-existing golden file modified.
+- **Known limits:**
+  - The new ops have no `try_*` variants; bad shapes panic, as in the existing ops.
+  - Shapes outside the old layout use a single-threaded general broadcast loop, whose speed was not measured.
+  - Golden files can't encode NaN, so NaN behaviour is covered by Rust tests only.
+
+### Kaggle T4 environment check (2026-12-24)
+
+This was a private Kaggle script run (`ferrite-smoke-test`, account `vamsikrishna00007`) with the T4 accelerator, at commit `f5f68b3`. It used only the CPU, because Ferrite has no GPU backend yet. The run's purpose was to record the GPU target for M7.
+
+| Item | Measured |
+|---|---|
+| GPU | 2 × Tesla T4, 15,360 MiB each, compute capability 7.5 |
+| Driver | 580.178.04 |
+| CUDA toolkit | `nvcc` 13.0 (V13.0.88); `libcublas`/`libcublasLt` 13.1.1.3, `libcudart` 13.0.96 and `libnvrtc` 13.0.88 present in `/usr/local/cuda/lib64` |
+| CPU / RAM | 4 vCPU Intel Xeon @ 2.00 GHz, 31 GB |
+| OS / Rust | Ubuntu 24.04.5; rustup stable `rustc 1.101.0` |
+| Ferrite | `cargo test --workspace --release`: **104 passed, 0 failed, 1 ignored**. The build plus tests took 184 s, and the whole script ran in 199 s. |
+
+An earlier run on a different, unverified account got no GPU and no internet. GPU and internet access need a phone-verified account.
 
 - **Not taken on yet:** D14 (a second backward call still accumulates silently; the gradcheck tolerance of 2e-2 is loose) and D9 (safetensors parsing can panic on malformed input).

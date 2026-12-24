@@ -14,6 +14,12 @@ fn check(name: &str, shapes: &[&[usize]], f: &F) {
         .enumerate()
         .map(|(i, s)| Tensor::randn(s, 1.0, 100 + i as u64).requires_grad())
         .collect();
+    check_inputs(name, inputs, f);
+}
+
+/// [`check`] with explicitly chosen inputs (tracked leaves), for ops with a restricted domain
+/// (log, sqrt, div) or a kink (relu, max) that a random input could land within `h` of.
+fn check_inputs(name: &str, inputs: Vec<Tensor>, f: &F) {
     let out_shape = no_grad(|| f(&inputs)).shape().to_vec();
     let r = Tensor::randn(&out_shape, 1.0, 7);
 
@@ -223,4 +229,146 @@ fn deep_graph_does_not_overflow_the_stack() {
     }
     y.sum().backward();
     assert_eq!(x.grad().unwrap(), vec![1.0; 4]);
+}
+
+// ---- tensor engine (M2) -------------------------------------------------------------------------
+
+/// A random leaf whose values are at least `gap` away from 0 (for kinks and poles at 0).
+fn away_from_zero(shape: &[usize], seed: u64, gap: f32) -> Tensor {
+    let v = Tensor::randn(shape, 1.0, seed)
+        .to_vec()
+        .into_iter()
+        .map(|x| x.signum() * (x.abs() + gap))
+        .collect();
+    Tensor::from_vec(v, shape).requires_grad()
+}
+
+/// Distinct values 0.1 apart in a scrambled order: no two within the finite-difference step, so
+/// the argmax of every slice is stable under ±h.
+fn distinct(shape: &[usize]) -> Tensor {
+    let n: usize = shape.iter().product();
+    let v = (0..n)
+        .map(|i| ((i * 37 + 11) % n) as f32 * 0.1 - 1.0)
+        .collect();
+    Tensor::from_vec(v, shape).requires_grad()
+}
+
+#[test]
+fn broadcasting_binary_ops() {
+    let pairs: [(&[usize], &[usize]); 6] = [
+        (&[3, 4], &[3, 1]),
+        (&[3, 4], &[1, 4]),
+        (&[2, 1, 4], &[3, 1]),
+        (&[4], &[2, 3, 4]),
+        (&[2, 3, 4], &[2, 1, 4]),
+        (&[3, 5], &[1]),
+    ];
+    for (sa, sb) in pairs {
+        check(&format!("add {sa:?}{sb:?}"), &[sa, sb], &|t| {
+            t[0].add(&t[1])
+        });
+        check(&format!("sub {sa:?}{sb:?}"), &[sa, sb], &|t| {
+            t[0].sub(&t[1])
+        });
+        check(&format!("mul {sa:?}{sb:?}"), &[sa, sb], &|t| {
+            t[0].mul(&t[1])
+        });
+        let inputs = vec![
+            Tensor::randn(sa, 1.0, 1).requires_grad(),
+            away_from_zero(sb, 2, 0.5),
+        ];
+        check_inputs(&format!("div {sa:?}{sb:?}"), inputs, &|t| t[0].div(&t[1]));
+    }
+    check("sub_self", &[&[4]], &|t| t[0].sub(&t[0])); // the two gradients cancel exactly
+    check_inputs("div_self", vec![away_from_zero(&[4], 3, 0.5)], &|t| {
+        t[0].div(&t[0])
+    });
+}
+
+#[test]
+fn axis_reductions() {
+    for dim in 0..3 {
+        for keep in [false, true] {
+            check(&format!("sum_dim {dim} {keep}"), &[&[3, 4, 5]], &move |t| {
+                t[0].sum_dim(dim, keep)
+            });
+            check(
+                &format!("mean_dim {dim} {keep}"),
+                &[&[3, 4, 5]],
+                &move |t| t[0].mean_dim(dim, keep),
+            );
+            check_inputs(
+                &format!("max_dim {dim} {keep}"),
+                vec![distinct(&[3, 4, 5])],
+                &move |t| t[0].max_dim(dim, keep),
+            );
+        }
+    }
+    // reductions composed: a row-wise log-softmax written from the M2 primitives
+    check("log_softmax_composed", &[&[3, 5]], &|t| {
+        let m = t[0].max_dim(1, true);
+        let z = t[0].sub(&m);
+        z.sub(&z.exp().sum_dim(1, true).log())
+    });
+}
+
+#[test]
+fn unary_ops() {
+    check("exp", &[&[3, 5]], &|t| t[0].exp());
+    check("sigmoid", &[&[3, 5]], &|t| t[0].sigmoid());
+    check("tanh", &[&[3, 5]], &|t| t[0].tanh());
+    check("neg", &[&[3, 5]], &|t| t[0].neg());
+    check_inputs("relu", vec![away_from_zero(&[3, 5], 4, 0.05)], &|t| {
+        t[0].relu()
+    });
+    let positive = || {
+        let v = Tensor::randn(&[3, 5], 1.0, 5)
+            .to_vec()
+            .into_iter()
+            .map(|x| x.abs() + 0.5)
+            .collect();
+        Tensor::from_vec(v, &[3, 5]).requires_grad()
+    };
+    check_inputs("log", vec![positive()], &|t| t[0].log());
+    check_inputs("sqrt", vec![positive()], &|t| t[0].sqrt());
+}
+
+#[test]
+fn concat_index_select_gather() {
+    check("concat_d1", &[&[2, 3, 4], &[2, 1, 4], &[2, 2, 4]], &|t| {
+        Tensor::concat(&[&t[0], &t[1], &t[2]], 1)
+    });
+    check("concat_last", &[&[3, 2], &[3, 4]], &|t| {
+        Tensor::concat(&[&t[0], &t[1]], 1)
+    });
+    check("concat_same_twice", &[&[2, 3]], &|t| {
+        Tensor::concat(&[&t[0], &t[0]], 0) // one tensor twice: both slices' gradients add up
+    });
+    // repeated indices: the gradient must accumulate (index_add / scatter_add)
+    check("index_select_d0", &[&[5, 3]], &|t| {
+        t[0].index_select(0, &[4, 0, 4, 2, 4])
+    });
+    check("index_select_d1", &[&[2, 6, 3]], &|t| {
+        t[0].index_select(1, &[5, 1, 1])
+    });
+    check("gather_d1", &[&[3, 4]], &|t| {
+        t[0].gather(1, &[3, 3, 0, 1, 2, 2, 0, 0, 1, 3, 3, 3], &[3, 4])
+    });
+    check("gather_d0_smaller", &[&[4, 3]], &|t| {
+        t[0].gather(0, &[3, 0, 3, 1, 1, 2], &[3, 2])
+    });
+}
+
+#[test]
+fn matmul_t_matches_finite_differences() {
+    check("matmul_t_2d", &[&[3, 5], &[4, 5]], &|t| {
+        t[0].matmul_t(&t[1])
+    });
+    check("matmul_t_batched", &[&[2, 3, 4], &[6, 4]], &|t| {
+        t[0].matmul_t(&t[1])
+    });
+    // more than one 64-column tile, and a row count that is not a multiple of 4
+    check("matmul_t_tiles", &[&[5, 3], &[70, 3]], &|t| {
+        t[0].matmul_t(&t[1])
+    });
 }

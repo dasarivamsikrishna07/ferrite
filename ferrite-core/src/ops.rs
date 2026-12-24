@@ -5,7 +5,9 @@
 //! gradient of the loss w.r.t. this op's output and accumulates gradients into its inputs.
 //! Derivations: docs/guide/03-backward-derivations.md.
 
+use crate::broadcast::{broadcast_shape, reduce_to, zip_broadcast};
 use crate::kernels::{self, GELU_A, GELU_C, gelu};
+use crate::ops_ext::{self, UnaryKind};
 use crate::tensor::{Tensor, checked_numel, numel};
 
 pub(crate) enum Op {
@@ -14,6 +16,14 @@ pub(crate) enum Op {
         b: Tensor,
     },
     Mul {
+        a: Tensor,
+        b: Tensor,
+    },
+    Sub {
+        a: Tensor,
+        b: Tensor,
+    },
+    Div {
         a: Tensor,
         b: Tensor,
     },
@@ -100,6 +110,47 @@ pub(crate) enum Op {
         probs: Vec<f32>,
         n_valid: usize,
     },
+    /// `a @ bᵀ` with `a` flattened to `[rows, k]` and `b` `[n, k]`.
+    MatMulT {
+        a: Tensor,
+        b: Tensor,
+        rows: usize,
+        k: usize,
+        n: usize,
+    },
+    SumDim {
+        a: Tensor,
+        dim: usize,
+    },
+    MeanDim {
+        a: Tensor,
+        dim: usize,
+    },
+    /// `idx[o·inner + i]` is the position along `dim` of the maximum that output element came from.
+    MaxDim {
+        a: Tensor,
+        dim: usize,
+        idx: Vec<usize>,
+    },
+    Unary {
+        a: Tensor,
+        kind: UnaryKind,
+    },
+    Concat {
+        parts: Vec<Tensor>,
+        dim: usize,
+    },
+    IndexSelect {
+        a: Tensor,
+        dim: usize,
+        index: Vec<usize>,
+    },
+    Gather {
+        a: Tensor,
+        dim: usize,
+        index: Vec<usize>,
+        index_shape: Vec<usize>,
+    },
 }
 
 impl Op {
@@ -126,6 +177,16 @@ impl Op {
             Embedding { .. } => "embedding",
             CrossEntropy { .. } => "cross_entropy",
             CrossEntropyMasked { .. } => "cross_entropy_masked",
+            Sub { .. } => "sub",
+            Div { .. } => "div",
+            MatMulT { .. } => "matmul_t",
+            SumDim { .. } => "sum_dim",
+            MeanDim { .. } => "mean_dim",
+            MaxDim { .. } => "max_dim",
+            Unary { kind, .. } => kind.name(),
+            Concat { .. } => "concat",
+            IndexSelect { .. } => "index_select",
+            Gather { .. } => "gather",
         }
     }
 
@@ -137,8 +198,8 @@ impl Op {
     pub(crate) fn saved(&self) -> Vec<(usize, &Tensor)> {
         use Op::*;
         match self {
-            // d(a*b)/da needs b, d(a*b)/db needs a; same for matmul
-            Mul { a, b } | MatMul { a, b, .. } => {
+            // d(a*b)/da needs b, d(a*b)/db needs a; same for matmul and a @ bᵀ
+            Mul { a, b } | MatMul { a, b, .. } | MatMulT { a, b, .. } => {
                 let mut v = Vec::with_capacity(2);
                 if b.is_tracked() {
                     v.push((0, a));
@@ -148,7 +209,17 @@ impl Op {
                 }
                 v
             }
+            // d(a/b)/da = 1/b needs b; d(a/b)/db = -a/b² needs both
+            Div { a, b } => {
+                if b.is_tracked() {
+                    vec![(0, a), (1, b)]
+                } else {
+                    vec![(1, b)]
+                }
+            }
             Gelu { a } | Silu { a } => vec![(0, a)],
+            // exp, log, relu, sigmoid, tanh, sqrt recompute from (or test) their input; neg does not
+            Unary { a, kind } if kind.reads_input() => vec![(0, a)],
             LayerNorm { x, w, .. } | RmsNorm { x, w, .. } => vec![(0, x), (1, w)],
             _ => Vec::new(),
         }
@@ -157,7 +228,12 @@ impl Op {
     pub(crate) fn inputs(&self) -> Vec<&Tensor> {
         use Op::*;
         match self {
-            Add { a, b } | Mul { a, b } | MatMul { a, b, .. } => vec![a, b],
+            Add { a, b }
+            | Mul { a, b }
+            | Sub { a, b }
+            | Div { a, b }
+            | MatMul { a, b, .. }
+            | MatMulT { a, b, .. } => vec![a, b],
             Scale { a, .. }
             | Permute { a, .. }
             | Reshape { a }
@@ -168,11 +244,18 @@ impl Op {
             | Gelu { a }
             | Silu { a }
             | Rope { a, .. }
-            | RepeatInterleave { a, .. } => vec![a],
+            | RepeatInterleave { a, .. }
+            | SumDim { a, .. }
+            | MeanDim { a, .. }
+            | MaxDim { a, .. }
+            | Unary { a, .. }
+            | IndexSelect { a, .. }
+            | Gather { a, .. } => vec![a],
             LayerNorm { x, w, b, .. } => vec![x, w, b],
             RmsNorm { x, w, .. } => vec![x, w],
             Embedding { table, .. } => vec![table],
             CrossEntropy { logits, .. } | CrossEntropyMasked { logits, .. } => vec![logits],
+            Concat { parts, .. } => parts.iter().collect(),
         }
     }
 
@@ -180,7 +263,12 @@ impl Op {
     pub(crate) fn into_inputs(self) -> Vec<Tensor> {
         use Op::*;
         match self {
-            Add { a, b } | Mul { a, b } | MatMul { a, b, .. } => vec![a, b],
+            Add { a, b }
+            | Mul { a, b }
+            | Sub { a, b }
+            | Div { a, b }
+            | MatMul { a, b, .. }
+            | MatMulT { a, b, .. } => vec![a, b],
             Scale { a, .. }
             | Permute { a, .. }
             | Reshape { a }
@@ -191,41 +279,88 @@ impl Op {
             | Gelu { a }
             | Silu { a }
             | Rope { a, .. }
-            | RepeatInterleave { a, .. } => vec![a],
+            | RepeatInterleave { a, .. }
+            | SumDim { a, .. }
+            | MeanDim { a, .. }
+            | MaxDim { a, .. }
+            | Unary { a, .. }
+            | IndexSelect { a, .. }
+            | Gather { a, .. } => vec![a],
             LayerNorm { x, w, b, .. } => vec![x, w, b],
             RmsNorm { x, w, .. } => vec![x, w],
             Embedding { table, .. } => vec![table],
             CrossEntropy { logits, .. } | CrossEntropyMasked { logits, .. } => vec![logits],
+            Concat { parts, .. } => parts,
         }
     }
 
     /// `out` is this op's output node, `g` the gradient of the loss w.r.t. it.
     pub(crate) fn backward(&self, out: &Tensor, g: &[f32]) {
         match self {
+            // Broadcast operands get the output gradient summed over the dims they were broadcast
+            // along. On the shapes the old suffix rule allowed ([B,T,C] + [C]) every path below runs
+            // the same arithmetic as before general broadcasting, so gradients are bit-identical.
             Op::Add { a, b } => {
-                if a.is_tracked() {
-                    a.accumulate_grad(g);
-                }
+                accumulate_reduced(a, g, out.shape());
+                accumulate_reduced(b, g, out.shape());
+            }
+            Op::Sub { a, b } => {
+                accumulate_reduced(a, g, out.shape());
                 if b.is_tracked() {
-                    b.accumulate_grad(&reduce_broadcast(g, b.numel()));
+                    let neg: Vec<f32> = g.iter().map(|x| -x).collect();
+                    accumulate_reduced_owned(b, neg, out.shape());
                 }
             }
             Op::Mul { a, b } => {
-                let (ad, bd) = (a.data(), b.data());
-                let bn = bd.len();
+                let so = out.shape();
                 if a.is_tracked() {
-                    let ga: Vec<f32> = g
-                        .iter()
-                        .enumerate()
-                        .map(|(i, gv)| gv * bd[i % bn])
-                        .collect();
-                    a.accumulate_grad(&ga);
+                    let ga = zip_broadcast(g, so, &b.data(), b.shape(), so, |gv, bv| gv * bv);
+                    accumulate_reduced_owned(a, ga, so);
                 }
                 if b.is_tracked() {
-                    let prod: Vec<f32> = g.iter().zip(ad.iter()).map(|(gv, av)| gv * av).collect();
-                    b.accumulate_grad(&reduce_broadcast(&prod, bn));
+                    let gb = zip_broadcast(g, so, &a.data(), a.shape(), so, |gv, av| gv * av);
+                    accumulate_reduced_owned(b, gb, so);
                 }
             }
+            Op::Div { a, b } => {
+                // d(a/b)/da = 1/b;  d(a/b)/db = −a/b², computed as −g·((a/b)/b) like PyTorch
+                let so = out.shape();
+                if a.is_tracked() {
+                    let ga = zip_broadcast(g, so, &b.data(), b.shape(), so, |gv, bv| gv / bv);
+                    accumulate_reduced_owned(a, ga, so);
+                }
+                if b.is_tracked() {
+                    let q =
+                        zip_broadcast(&a.data(), a.shape(), &b.data(), b.shape(), so, |x, y| {
+                            x / y / y
+                        });
+                    let gb: Vec<f32> = g.iter().zip(&q).map(|(gv, qv)| -gv * qv).collect();
+                    accumulate_reduced_owned(b, gb, so);
+                }
+            }
+            Op::MatMulT { a, b, rows, k, n } => {
+                // out = a @ bᵀ:  da = g @ b  (b is [n, k], so a plain matmul);  db = gᵀ @ a
+                if a.is_tracked() {
+                    a.accumulate_grad_owned(kernels::matmul(g, &b.data(), 1, *rows, *n, *k, false));
+                }
+                if b.is_tracked() {
+                    b.accumulate_grad_owned(kernels::matmul_bt_grad_w(&a.data(), g, *rows, *k, *n));
+                }
+            }
+            Op::SumDim { a, dim } => ops_ext::sum_dim_backward(a, *dim, g, false),
+            Op::MeanDim { a, dim } => ops_ext::sum_dim_backward(a, *dim, g, true),
+            Op::MaxDim { a, dim, idx } => ops_ext::max_dim_backward(a, *dim, idx, g),
+            Op::Unary { a, kind } => ops_ext::unary_backward(a, *kind, g),
+            Op::Concat { parts, dim } => ops_ext::concat_backward(parts, *dim, g),
+            Op::IndexSelect { a, dim, index } => {
+                ops_ext::index_select_backward(a, *dim, index, g);
+            }
+            Op::Gather {
+                a,
+                dim,
+                index,
+                index_shape,
+            } => ops_ext::gather_backward(a, *dim, index, index_shape, g),
             Op::Scale { a, s } => {
                 if a.is_tracked() {
                     a.accumulate_grad(&g.iter().map(|x| x * s).collect::<Vec<_>>());
@@ -376,17 +511,9 @@ impl Op {
             }
             Op::Embedding { table, ids } => {
                 if table.is_tracked() {
-                    let c = table.shape()[1];
-                    let mut gt = vec![0.0f32; table.numel()];
-                    for (i, &id) in ids.iter().enumerate() {
-                        for (d, gv) in gt[id * c..(id + 1) * c]
-                            .iter_mut()
-                            .zip(&g[i * c..(i + 1) * c])
-                        {
-                            *d += gv; // scatter-add: a token that appears twice gets both gradients
-                        }
-                    }
-                    table.accumulate_grad(&gt);
+                    // scatter-add straight into the table's gradient: a token that appears twice
+                    // gets both rows. No dense [V, C] temporary (see `accumulate_grad_rows`).
+                    table.accumulate_grad_rows(ids, g, table.shape()[1]);
                 }
             }
             Op::CrossEntropy {
@@ -442,7 +569,6 @@ fn last_dim(shape: &[usize]) -> usize {
     shape.last().copied().unwrap_or(1)
 }
 
-/// Sum a full-size gradient down to a trailing-dims broadcast operand of `n` elements.
 /// Give every tracked tensor in `ts` its (empty) gradient: the backward of an op over a zero-size
 /// dimension, where every input is empty.
 fn accumulate_empty(ts: &[&Tensor]) {
@@ -453,30 +579,44 @@ fn accumulate_empty(ts: &[&Tensor]) {
     }
 }
 
-fn reduce_broadcast(g: &[f32], n: usize) -> Vec<f32> {
-    if g.len() == n {
-        return g.to_vec();
+/// Accumulate the output gradient `g` (shape `out_shape`) into broadcast operand `t`, summed down
+/// to `t`'s shape. An operand with the output's shape takes `g` as is.
+fn accumulate_reduced(t: &Tensor, g: &[f32], out_shape: &[usize]) {
+    if !t.is_tracked() {
+        return;
     }
-    if n == 0 {
-        // an empty broadcast operand: its (empty) gradient; chunks(0) would panic
-        return Vec::new();
+    if t.shape() == out_shape {
+        t.accumulate_grad(g);
+    } else {
+        t.accumulate_grad_owned(reduce_to(g, out_shape, t.shape()));
     }
-    let mut out = vec![0.0f32; n];
-    for chunk in g.chunks(n) {
-        for (o, x) in out.iter_mut().zip(chunk) {
-            *o += x;
-        }
-    }
-    out
 }
 
-fn check_broadcast(a: &Tensor, b: &Tensor, op: &str) {
+/// [`accumulate_reduced`] for a gradient the caller owns (no copy when no reduction is needed).
+fn accumulate_reduced_owned(t: &Tensor, g: Vec<f32>, out_shape: &[usize]) {
+    if t.shape() == out_shape {
+        t.accumulate_grad_owned(g);
+    } else {
+        t.accumulate_grad_owned(reduce_to(&g, out_shape, t.shape()));
+    }
+}
+
+/// The broadcast output shape of `a` and `b` for the elementwise op `name`.
+///
+/// # Panics
+/// If the shapes are not broadcastable, or the output's element count overflows `usize`.
+fn broadcast_for(a: &Tensor, b: &Tensor, name: &str) -> Vec<usize> {
     let (sa, sb) = (a.shape(), b.shape());
-    let ok = sb.len() <= sa.len() && sa[sa.len() - sb.len()..] == *sb;
-    assert!(
-        ok,
-        "{op}: shape {sb:?} must equal the trailing dims of {sa:?}"
-    );
+    let shape = broadcast_shape(sa, sb).unwrap_or_else(|| {
+        panic!(
+            "{name}: shapes {sa:?} and {sb:?} cannot be broadcast together (aligned from the \
+             last dim, each pair of sizes must be equal or contain a 1)"
+        )
+    });
+    if let Err(e) = checked_numel(&shape) {
+        panic!("{name}: {e}");
+    }
+    shape
 }
 
 fn narrow_dims(shape: &[usize], dim: usize) -> (usize, usize, usize) {
@@ -587,48 +727,65 @@ fn layernorm_backward(x: &Tensor, w: &Tensor, b: &Tensor, mean: &[f32], rstd: &[
 
 // ---- public op API ------------------------------------------------------------------------------
 impl Tensor {
-    /// `self + other`, `other` broadcast over leading dims (shape = trailing dims of self).
+    /// `self + other` with NumPy / PyTorch broadcasting: the shapes are aligned at the last dim
+    /// and every pair of sizes must be equal or contain a 1, e.g. `[B,T,C] + [C]`, `[N,1] + [1,C]`,
+    /// `[C] + [B,T,C]`. The output has the broadcast shape; each operand's gradient is the output
+    /// gradient summed over the dims it was broadcast along. NaN and infinities propagate as in
+    /// IEEE arithmetic (and PyTorch).
+    ///
+    /// For the shapes earlier versions accepted (`other`'s shape equal to trailing dims of
+    /// `self`'s) the result and gradients are bit-identical to those versions.
+    ///
+    /// # Panics
+    /// If the shapes cannot be broadcast together, or the output size overflows `usize`.
     pub fn add(&self, other: &Tensor) -> Tensor {
-        check_broadcast(self, other, "add");
-        let bd = other.data();
-        let bn = bd.len();
-        let out: Vec<f32> = self
-            .data()
-            .iter()
-            .enumerate()
-            .map(|(i, a)| a + bd[i % bn])
-            .collect();
-        drop(bd);
-        Tensor::from_op(
-            out,
-            self.shape().to_vec(),
-            Op::Add {
-                a: self.clone(),
-                b: other.clone(),
-            },
-        )
+        self.binary(other, "add", |x, y| x + y, |a, b| Op::Add { a, b })
     }
 
-    /// Elementwise product with the same broadcast rule as [`Tensor::add`].
+    /// `self − other`, broadcasting as in [`Tensor::add`].
+    ///
+    /// # Panics
+    /// As [`Tensor::add`].
+    pub fn sub(&self, other: &Tensor) -> Tensor {
+        self.binary(other, "sub", |x, y| x - y, |a, b| Op::Sub { a, b })
+    }
+
+    /// Elementwise product, broadcasting as in [`Tensor::add`]. Backward reads both operands, so
+    /// their versions are recorded (in-place updates before backward are an error).
+    ///
+    /// # Panics
+    /// As [`Tensor::add`].
     pub fn mul(&self, other: &Tensor) -> Tensor {
-        check_broadcast(self, other, "mul");
-        let bd = other.data();
-        let bn = bd.len();
-        let out: Vec<f32> = self
-            .data()
-            .iter()
-            .enumerate()
-            .map(|(i, a)| a * bd[i % bn])
-            .collect();
-        drop(bd);
-        Tensor::from_op(
-            out,
-            self.shape().to_vec(),
-            Op::Mul {
-                a: self.clone(),
-                b: other.clone(),
-            },
-        )
+        self.binary(other, "mul", |x, y| x * y, |a, b| Op::Mul { a, b })
+    }
+
+    /// Elementwise `self / other`, broadcasting as in [`Tensor::add`]. Division by zero gives
+    /// ±inf or NaN as in IEEE arithmetic (and PyTorch), in the value and in the gradients
+    /// `d/da = 1/b`, `d/db = −(a/b)/b`. Backward reads both operands (versions recorded).
+    ///
+    /// # Panics
+    /// As [`Tensor::add`].
+    pub fn div(&self, other: &Tensor) -> Tensor {
+        self.binary(other, "div", |x, y| x / y, |a, b| Op::Div { a, b })
+    }
+
+    fn binary(
+        &self,
+        other: &Tensor,
+        name: &str,
+        f: impl Fn(f32, f32) -> f32,
+        op: impl FnOnce(Tensor, Tensor) -> Op,
+    ) -> Tensor {
+        let shape = broadcast_for(self, other, name);
+        let out = zip_broadcast(
+            &self.data(),
+            self.shape(),
+            &other.data(),
+            other.shape(),
+            &shape,
+            f,
+        );
+        Tensor::from_op(out, shape, op(self.clone(), other.clone()))
     }
 
     pub fn scale(&self, s: f32) -> Tensor {
@@ -676,6 +833,44 @@ impl Tensor {
                 k,
                 n,
                 b_batched,
+            },
+        )
+    }
+
+    /// `self @ otherᵀ` for `self` `[..., M, K]` and `other` `[N, K]`, giving `[..., M, N]`, without
+    /// building the transposed copy of `other`. This is the tied LM head `x @ wteᵀ`: the result
+    /// and both gradients are bit-identical to `self.matmul(&other.transpose(0, 1))`, but neither
+    /// the forward nor the backward allocates a `[K, N]` or `[N, K]` temporary (for GPT-2's head,
+    /// two 154 MB copies per step). Backward reads both operands (versions recorded).
+    ///
+    /// # Panics
+    /// If `self` is not at least 1-D, `other` is not 2-D, the inner dims differ, or the output
+    /// size overflows `usize`.
+    pub fn matmul_t(&self, other: &Tensor) -> Tensor {
+        let (sa, sb) = (self.shape(), other.shape());
+        assert!(
+            !sa.is_empty() && sb.len() == 2,
+            "matmul_t needs [..., M, K] @ [N, K]ᵀ, got {sa:?} @ {sb:?}ᵀ"
+        );
+        let k = sa[sa.len() - 1];
+        let n = sb[0];
+        assert_eq!(k, sb[1], "matmul_t inner dims differ: {sa:?} @ {sb:?}ᵀ");
+        let mut shape = sa[..sa.len() - 1].to_vec();
+        shape.push(n);
+        if let Err(e) = checked_numel(&shape) {
+            panic!("matmul_t {sa:?} @ {sb:?}ᵀ: {e}");
+        }
+        let rows: usize = sa[..sa.len() - 1].iter().product();
+        let out = kernels::matmul_bt(&self.data(), &other.data(), rows, k, n);
+        Tensor::from_op(
+            out,
+            shape,
+            Op::MatMulT {
+                a: self.clone(),
+                b: other.clone(),
+                rows,
+                k,
+                n,
             },
         )
     }

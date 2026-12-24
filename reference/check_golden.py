@@ -22,7 +22,8 @@ import ferrite_ref as R
 HERE = os.path.dirname(os.path.abspath(__file__))
 GOLDEN = os.path.join(HERE, "golden")
 INT_INPUTS = {"embedding": {"in0"}, "cross_entropy": {"in1"}, "cross_entropy_masked": {"in1"},
-              "gpt_tiny": {"in0", "in1"}, "llama_tiny": {"in0", "in1"}}
+              "gpt_tiny": {"in0", "in1"}, "llama_tiny": {"in0", "in1"},
+              "index_select": {"in1"}, "gather": {"in1"}}
 REQUIRED_META = ("op", "params", "atol", "rtol", "torch_version", "seed")
 
 
@@ -70,6 +71,23 @@ def forward(op, t, prm):
         return R.repeat_interleave(t["in0"], prm["dim"], prm["reps"])
     if op == "gqa_attention":
         return R.gqa_attention(t["in0"], t["in1"], t["in2"], prm["base"])
+    if op == "sub":
+        return R.sub(t["in0"], t["in1"])
+    if op == "div":
+        return R.div(t["in0"], t["in1"])
+    if op == "matmul_t":
+        return R.matmul_t(t["in0"], t["in1"])
+    if op in ("sum_dim", "mean_dim", "max_dim"):
+        f = {"sum_dim": R.sum_dim, "mean_dim": R.mean_dim, "max_dim": R.max_dim}[op]
+        return f(t["in0"], prm["dim"], prm["keepdim"])
+    if op in R.UNARY:
+        return R.UNARY[op](t["in0"])
+    if op == "concat":
+        return R.concat([t[f"in{i}"] for i in range(prm["n_inputs"])], prm["dim"])
+    if op == "index_select":
+        return R.index_select(t["in0"], prm["dim"], t["in1"])
+    if op == "gather":
+        return R.gather(t["in0"], prm["dim"], t["in1"])
     if op == "llama_tiny":
         loss, _ = R.llama_loss(t["in0"], t["in1"], t, prm["n_layer"], prm["n_head"], prm["n_kv_head"], prm["eps"])
         return loss
