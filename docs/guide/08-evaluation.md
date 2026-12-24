@@ -1,8 +1,11 @@
 # 08 — Evaluation: measuring Ember honestly
 
 Training loss tells you whether optimisation is working. It doesn't tell you whether the model is any
-*good*, or how it compares with other models. Ember is evaluated in three ways, each on held-out data
-and each next to a named baseline:
+*good*, or how it compares with other models. Ember will be evaluated in three ways, each on held-out
+data and each next to a named baseline. (This chapter is the evaluation plan: Ember has not been
+trained yet, and none of these evaluators exists in the code. The one measured result so far is
+[Experiment 01](../experiments/01-modern-upgrades.md), a character-level ablation reported by
+validation loss with multiple baseline seeds, in the spirit of this chapter.)
 
 1. **Validation loss / perplexity** on a fixed FineWeb-Edu shard, for Ember **and** for GPT-2 124M on
    the same shard.

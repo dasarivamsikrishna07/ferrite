@@ -91,7 +91,7 @@ def system() -> str:
     # crates
     b.append(box(40, 110, 260, 110, "ferrite-tok", "embed", "byte-level BPE (GPT-2 exact)", "encode · decode · train"))
     b.append(box(370, 110, 260, 110, "ferrite-nn", "attn", "Gpt · AdamW · cosine LR", "KV cache · checkpoints"))
-    b.append(box(370, 330, 260, 110, "ferrite-core", "core", "Tensor + reverse-mode autograd", "16 ops · kernels · safetensors"))
+    b.append(box(370, 330, 260, 110, "ferrite-core", "core", "Tensor + reverse-mode autograd", "29 op kinds · kernels · safetensors"))
     b.append(box(700, 330, 260, 110, "reference/ (Python)", "head", "PyTorch formulas → golden files", "cross-checked vs Hugging Face"))
     b.append(box(700, 110, 260, 110, "examples & runs", "io", "train_char · bench_matmul", "log.csv · samples · ckpt"))
     # dependencies

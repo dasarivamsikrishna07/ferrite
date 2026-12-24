@@ -4,10 +4,18 @@ This chapter covers everything between "we have a model" and "we have a trained 
 objective, the optimiser, the learning-rate schedule, the fp16 numerics forced by the T4, using two
 GPUs, surviving 12-hour session limits, and the compute budget.
 
-All hyper-parameters below are the **planned** recipe from `slm/docs/compute-research.md`, which closely
-follows GPT-3 / nanoGPT / llm.c. Actual values used in each run will be logged with the run.
+All hyper-parameters below are the **planned** recipe from
+[`compute-research.md`](../ember/compute-research.md), which closely follows GPT-3 / nanoGPT / llm.c.
+Actual values used in each run will be logged with the run.
 
-> [code reference: filled in after implementation — training-loop entry point and config file]
+**What exists today:** the optimiser, schedule, clipping and checkpoints are implemented in
+[`ferrite-nn/src/optim.rs`](../../ferrite-nn/src/optim.rs) and
+[`ferrite-nn/src/checkpoint.rs`](../../ferrite-nn/src/checkpoint.rs), and
+[`ferrite-nn/examples/train_char.rs`](../../ferrite-nn/examples/train_char.rs) is a complete, resumable
+CPU training loop for character-level models. The token-shard data pipeline, a training CLI with a
+config file, gradient accumulation, fp16 and multi-GPU training are planned (roadmap M4, M7, M8).
+
+> [code reference: filled in after implementation — the `ferrite-train` entry point and config file (M4)]
 
 ## 1. The objective: next-token prediction
 
@@ -71,9 +79,9 @@ by zero.
 way to add L2 regularisation is to add $\lambda\theta$ to the gradient. In Adam, that term is then
 *divided by* $\sqrt{\hat v}$, so parameters with large gradients get almost no decay. AdamW instead
 subtracts $\eta\lambda\theta$ **directly**, outside the adaptive normalisation. Every weight then shrinks
-by the same fraction per step, which the authors showed generalises better. Following nanoGPT/llm.c
-(planned), decay applies only to tensors with ≥2 dimensions (matmul weights and embeddings), not to
-biases or LayerNorm parameters.
+by the same fraction per step, which the authors showed generalises better. Following nanoGPT/llm.c,
+Ferrite's AdamW applies decay only to tensors with ≥2 dimensions (matmul weights and embeddings), not to
+biases or norm gains.
 
 **Planned values:** $\beta_1 = 0.9$, $\beta_2 = 0.95$, $\epsilon = 10^{-8}$, $\lambda = 0.1$, peak
 $\eta \in [6\times10^{-4}, 1.5\times10^{-3}]$. These are the GPT-3 settings ([Brown et al., 2020](https://arxiv.org/abs/2005.14165)),
@@ -81,6 +89,14 @@ except that small models tolerate a higher peak LR. $\beta_2 = 0.95$ instead of 
 $v$ react faster to sudden gradient spikes, which is commonly used for stability in LLM training.
 
 **Memory cost:** two extra f32 tensors the size of the model ($m$ and $v$), so 1 GB for 124M parameters.
+
+**Frozen parameters and per-parameter steps.** Ferrite's `AdamW` keeps an update count $t$ for each
+parameter (PyTorch's `state["step"]`) and uses it in the bias correction. A parameter that is frozen
+(chapter 2 §9) or has no gradient on a step is skipped entirely: weights, $m$, $v$ and its $t$ stay as they
+were, so a parameter unfrozen later starts with the bias correction of its first update. Moments are
+allocated on a parameter's first update, so parameters frozen from the start (the base model in LoRA
+fine-tuning) cost no optimiser memory. In ordinary training every $t$ equals the global step and the
+arithmetic is unchanged. Ferrite uses $\beta_1 = 0.9$, $\beta_2 = 0.95$, $\epsilon = 10^{-8}$ by default.
 
 ## 4. Learning-rate schedule: warmup + cosine
 
@@ -108,6 +124,14 @@ $c/\|g\|$. The direction is preserved and only the step length is capped. Rare b
 gradients that would otherwise wreck the weights in one step
 ([Pascanu et al., 2013](https://arxiv.org/abs/1211.5063)). Logging $\|g\|$ every step is also one of the
 best early-warning signals of trouble.
+
+**Non-finite gradients.** If any gradient is NaN or infinite, the norm is too, and scaling by it would
+write NaN into every weight and both Adam moments, permanently. Ferrite's `clip_grad_norm` returns
+`Result<f32, NonFiniteGrad>`: on a non-finite norm it leaves the gradients untouched and returns an
+error naming the offending parameters, and the caller skips the optimiser step. (`AdamW::step_checked`
+does the same check when there is no clipping.) `train_char` logs each skipped step, stores the list in
+the checkpoint, and aborts after `--max-skips` consecutive skips (default 10). This is also the hook
+that dynamic loss scaling (§6) needs.
 
 ## 6. Mixed precision (fp16) on a T4
 
@@ -221,11 +245,20 @@ as the golden files), plus a small JSON for the scalars.
 `/kaggle/working`). The next session downloads the latest one and continues. Because the checkpoint is
 on the Hub, the run is portable: it can resume on Modal, Lightning or Colab if Kaggle's quota changes.
 
-**Resume test (planned):** train $2k$ steps straight, and separately $k$ steps → save → reload → $k$ steps.
+**Resume test:** train $2k$ steps straight, and separately $k$ steps → save → reload → $k$ steps.
 The loss curves should match, bit-for-bit on CPU and within float tolerance on GPU (atomic additions make
-GPU summation order non-deterministic).
+GPU summation order non-deterministic). On the CPU this is done:
+[`ferrite-nn/tests/checkpoint.rs`](../../ferrite-nn/tests/checkpoint.rs) gets identical losses and weights,
+and a second test shows the comparison fails if the optimiser moments are left out.
 
-> [code reference: filled in after implementation — checkpoint schema and Kaggle session notebook]
+**Ferrite's checkpoint today** ([`checkpoint.rs`](../../ferrite-nn/src/checkpoint.rs)) is one safetensors
+file: the weights under their parameter names, `opt.m.<name>` and `opt.v.<name>`, and metadata for the
+step, the sampler RNG, the Adam step, the model configuration (loading into a different architecture
+is refused) and, only when freezing made them differ, the per-parameter Adam steps. It is written to a
+temporary file and renamed. Loading checks every tensor's name and shape before writing anything.
+The fp16 loss scale, multi-GPU data cursors and Hub upload belong to the planned GPU run.
+
+> [code reference: filled in after implementation — Kaggle session notebook]
 
 ## 10. The compute budget
 

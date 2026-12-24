@@ -5,7 +5,7 @@ matrix is 2-D (`[M, K]`), and a batch of token embeddings is 3-D (`[B, T, C]`). 
 language model computes, from the input embeddings to the attention weights, the logits and the
 gradients, is a tensor.
 
-This chapter covers how Ferrite plans to store tensors and why it makes the choices it does.
+This chapter covers how Ferrite stores tensors and why it makes the choices it does.
 
 ## 1. Shape and the flat buffer
 
@@ -55,7 +55,12 @@ when transposing. The benefit is that every kernel can assume a dense, contiguou
 the kernels easier to write, test and make fast. The copy is negligible next to the matmuls that
 dominate the run time.
 
-> [code reference: filled in after implementation — the Tensor struct and how shape/storage are held]
+**In Ferrite** ([`ferrite-core/src/tensor.rs`](../../ferrite-core/src/tensor.rs)), a `Tensor` is a
+reference-counted handle (`Rc`) to one node holding the shape, the flat `Vec<f32>` data, the gradient
+slot, a `requires_grad` flag, the op that produced it (if any) and a version counter. Cloning a
+`Tensor` clones the handle, not the data. Strides are computed from the shape when a kernel needs them;
+they are never stored, because every tensor is contiguous. Shapes whose element count would overflow
+`usize` are rejected (`checked_numel`, `Tensor::try_from_vec`), and zero-size dimensions are allowed.
 
 ## 3. Contiguous memory and why it matters for speed
 
@@ -67,7 +72,8 @@ The classic example is a naive matrix multiply $C = AB$ with three loops `i, j, 
 `k`, `A[i,k]` walks along a row (contiguous, good) but `B[k,j]` walks down a column (a stride of N, bad).
 The fix is to reorder the loops to `i, k, j` and to split the work into tiles that fit in cache
 ("cache blocking"). The design calls for a cache-blocked, `rayon`-parallel CPU matmul for exactly this
-reason.
+reason. Ferrite's matmul kernel uses the `i, k, j` order with register blocking (several output
+rows computed together) and splits rows across threads with `rayon`.
 
 ## 4. Broadcasting
 
@@ -84,12 +90,16 @@ b:        [C]   → treated as [1, 1, C] → repeated over B and T
 out:[B, T, C]
 ```
 
-**Ferrite's rule is deliberately narrower** (see `GOLDEN_FORMAT.md`): in `add` and `mul`, `b` may be
-broadcast only *from the trailing dimensions*. Its shape must equal the last k dimensions of `a`
-(e.g. `[B,T,C] + [C]`, or `[B,T,C] + [T,C]` for position embeddings). That covers everything GPT-2 needs:
-biases, LayerNorm scale/shift, and adding position embeddings to token embeddings. It also keeps the
-backward rule simple: **the gradient of a broadcast input is the upstream gradient summed over the
-broadcast dimensions** (derived in [chapter 3](03-backward-derivations.md#1-add-and-mul-with-broadcasting)).
+**Ferrite follows the same rule** in `add`, `sub`, `mul` and `div`
+([`ferrite-core/src/broadcast.rs`](../../ferrite-core/src/broadcast.rs)), on either operand: `[B,T,C] + [C]`,
+`[N,C] + [N,1]`, `[4] + [2,3,4]` and `[B,1,C] · [1,T,1]` all work. The backward rule is always the
+same: **the gradient of a broadcast input is the upstream gradient summed over the dimensions it was
+broadcast along** (derived in [chapter 3](03-backward-derivations.md#1-add-sub-mul-and-div-with-broadcasting)).
+
+The common GPT-2 case, where the smaller shape is a suffix of the larger one (biases, LayerNorm
+scale and shift, `[B,T,C] + [T,C]` for position embeddings), keeps a dedicated fast path, so its
+results are bit-identical to the earlier version of Ferrite that supported only that case. Other
+shapes use a general index loop, which is single-threaded and whose speed has not been measured.
 
 ## 5. Why f32?
 
@@ -209,6 +219,11 @@ and the post-softmax probabilities are kept for backward (as llm.c does), that i
 layer. Over 12 layers this alone is several GB at B=8, which is why the micro-batch is 8–16 sequences
 per 16 GB T4 rather than 64. The weights, gradients and optimiser state together (~2.25 GB) are small
 by comparison *(estimate; the measured peak will be recorded here after the CUDA backend exists)*.
+
+On the CPU, M2 measured allocations (not peak memory) at GPT-2 sizes (V = 50,257, C = 768, 256 rows):
+computing the tied head with `matmul_t` instead of materialising `wteᵀ` cut the head's forward
+allocations from 205.9 MB to 53.6 MB and its backward from 825.8 MB to 206.6 MB
+([IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md), M2).
 
 > [code reference: filled in after implementation — measured peak memory per micro-batch size on T4]
 

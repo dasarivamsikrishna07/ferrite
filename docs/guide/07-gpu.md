@@ -2,10 +2,30 @@
 
 Ferrite's CPU engine is the correct, readable reference. Training 124M parameters on billions of tokens
 needs a GPU. This chapter explains what makes GPUs fast, which parts of a transformer are limited by
-compute and which by memory, and the plan for `ferrite-cuda` (phase 2).
+compute and which by memory, and the plan for `ferrite-cuda` (milestone M7 in the
+[roadmap](../DEVELOPMENT_ROADMAP.md)).
 
-> **Status:** `ferrite-cuda` is planned, not yet built. The hardware facts below are about the NVIDIA T4
-> (Kaggle's free GPU). Performance numbers are estimates until measured.
+> **Status:** Ferrite has **no GPU backend**; `ferrite-cuda` is planned, not built, and everything Ferrite
+> computes today runs on the CPU. The hardware facts below are about the NVIDIA T4 (Kaggle's free GPU).
+> Performance numbers are estimates until measured.
+
+### The measured target environment
+
+A CPU-only smoke test of Ferrite on Kaggle's T4 accelerator (2026-12-24, recorded in
+[IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md#kaggle-t4-environment-check-2026-12-24)) recorded the
+environment M7 will target. The GPUs were present but unused, since there is no backend to use them:
+
+| Item | Measured |
+|---|---|
+| GPU | 2 × Tesla T4, 15,360 MiB each, compute capability 7.5 (`sm_75`) |
+| Driver | 580.178.04 |
+| CUDA toolkit | `nvcc` 13.0; `libcublas`/`libcublasLt` 13.1, `libcudart` 13.0 and `libnvrtc` 13.0 present |
+| CPU / RAM | 4 vCPU Intel Xeon @ 2.00 GHz, 31 GB |
+| OS / Rust | Ubuntu 24.04.5; `rustc 1.101.0` (rustup stable) |
+| Ferrite on that CPU | full test suite passed (at an earlier commit: 104 passed, 1 ignored); build plus tests 184 s |
+
+GPU and internet access needed a phone-verified Kaggle account; an earlier run on an unverified account
+got neither.
 
 ## 1. CPU vs GPU in one picture
 
@@ -154,24 +174,28 @@ pre-Ampere GPUs such as the T4 (`sm_75`), at least with older CUDA toolkits; `PR
 ([issue #359](https://github.com/karpathy/llm.c/issues/359)). Ferrite targets fp16 + dynamic loss scaling
 from the start.
 
-Ferrite also ports kernels *behind the same autograd interface* as the CPU engine, so every GPU kernel can
+Ferrite plans to put its kernels *behind the same autograd interface* as the CPU engine, so every GPU kernel can
 be tested against its CPU twin (chapter 6 §5). llm.c, by contrast, writes forward and backward as one
 hand-scheduled sequence with no autograd.
 
 ## 7. cudarc + NVRTC: CUDA from Rust without nvcc on the target machine
 
-Kaggle doesn't ship Rust, and it is unconfirmed whether its image has `nvcc` (the CUDA C compiler). The
-design avoids needing either on Kaggle:
+The design was written when it was unconfirmed whether Kaggle's image has `nvcc` (the CUDA C compiler)
+or Rust, so it avoids needing either on the target. The smoke test above has since found `nvcc` 13.0
+and the NVRTC and cuBLAS libraries in the image, and the run built Ferrite with rustup's stable `rustc`, so
+building on Kaggle is also an option. The run-time-loading design below still keeps the build
+independent of the target:
 
 - **[cudarc](https://github.com/coreylowman/cudarc)** is a Rust crate wrapping the CUDA driver API,
   NVRTC, cuBLAS, cuBLASLt, cuRAND and NCCL. With its default *dynamic loading*, it finds the CUDA shared
   libraries at **run time**. So the Ferrite binary can be built on any Linux machine (or in CI) without a
   CUDA toolkit, uploaded as a Kaggle dataset, and run. (Select a fixed `cuda-<version>` feature, e.g.
   `cuda-12040`, rather than `cuda-version-from-build-system`, which asks `nvcc` for the version at build
-  time. NCCL is an opt-in `nccl` feature.) The repository now lives at
+  time; the version should match the target's toolkit, measured as 13.0 on Kaggle, and whether the
+  chosen cudarc release supports it must be checked at M7. NCCL is an opt-in `nccl` feature.) The repository now lives at
   [chelsea0x3b/cudarc](https://github.com/chelsea0x3b/cudarc); the old link redirects.
 - **NVRTC** (NVIDIA Runtime Compilation) compiles CUDA C++ *source text* into PTX (GPU assembly) while
-  the program runs. The kernels live in the binary as strings. At start-up Ferrite compiles them for the
+  the program runs. In this design the kernels live in the binary as strings, and at start-up Ferrite compiles them for the
   GPU it finds (`sm_75` on a T4), and the driver turns the PTX into machine code. No `nvcc` needed.
 - The only thing the target machine must provide is the NVIDIA driver plus the CUDA runtime libraries,
   which every GPU notebook has.

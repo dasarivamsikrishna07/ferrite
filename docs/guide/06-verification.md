@@ -4,7 +4,7 @@ A deep-learning engine can be wrong without crashing. A gradient with the wrong 
 a missing `+=`, or a mask that is off by one position will still produce a loss that goes *down*,
 just not as far as it should. You may not notice until weeks of GPU time have been spent. So
 correctness is designed in from the start, with five independent layers of evidence (from
-`DESIGN.md`):
+[`DESIGN.md`](../ember/DESIGN.md)). The first four are in place; the fifth waits for the CUDA backend:
 
 | # | Check | Catches | When |
 |---|---|---|---|
@@ -12,7 +12,7 @@ correctness is designed in from the start, with five independent layers of evide
 | 2 | Finite-difference gradient checks | backward rules that disagree with their own forward | every op, on small shapes |
 | 3 | Overfit one batch | wiring bugs in the full training loop | before every long run |
 | 4 | Load real GPT-2 weights, match logits | architecture differences from GPT-2 | once the model exists |
-| 5 | CUDA vs CPU kernel checks | GPU kernel bugs, precision problems | every CUDA kernel |
+| 5 | CUDA vs CPU kernel checks (planned, M7) | GPU kernel bugs, precision problems | every CUDA kernel |
 
 The checks are independent. Golden tests compare against someone else's implementation (PyTorch).
 Finite differences compare against *mathematics*, with no other implementation involved. Logit matching
@@ -21,7 +21,7 @@ never reach.
 
 ## 1. Golden tests vs PyTorch
 
-**Idea.** For every op, a Python script in `ferrite/reference/` uses PyTorch to generate random inputs
+**Idea.** For every op, a Python script in `reference/` uses PyTorch to generate random inputs
 (fixed seed), runs the op forward, feeds a random upstream gradient `grad_out` backward, and saves
 everything to a safetensors file. The Rust test loads the file, runs Ferrite's forward and backward on
 the same inputs and `grad_out`, and compares.
@@ -39,10 +39,18 @@ Metadata holds `op`, `params` (e.g. `{"eps": 1e-5}`), suggested `atol`/`rtol`, t
 the seed. All tensors are F32 and C-contiguous. Scalars are stored with shape `[1]`. Token ids are F32
 values holding integers (exact up to $2^{24}$).
 
-Ops covered: `add`, `mul`, `matmul`, `transpose`, `reshape`, `sum`, `mean`, `softmax`, `gelu`,
-`layernorm`, `embedding`, `cross_entropy`, `causal_attention`, plus two composition tests,
-`gpt_block` (one full pre-LN block) and `gpt_tiny` (a whole tiny GPT from ids to the mean loss, with
-gradients for every parameter).
+Ops covered (134 op cases, listed in `reference/golden/MANIFEST.txt`): `add`, `sub`, `mul`, `div`
+(each with several broadcast patterns), `matmul`, `matmul_t`, `transpose`, `reshape`, `concat`,
+`index_select`, `gather`, `embedding`, `repeat_interleave`, `sum`, `mean`, `sum_dim`, `mean_dim`,
+`max_dim` (including deliberate ties), `exp`, `log`, `relu`, `sigmoid`, `tanh`, `neg`, `sqrt`, `gelu`,
+`silu`, `softmax`, `layernorm`, `rmsnorm`, `rope`, `cross_entropy`, `cross_entropy_masked`,
+`causal_attention` and `gqa_attention`. Three composition tests come on top: `gpt_block` (one full
+pre-LN block), `gpt_tiny` (a whole tiny GPT from ids to the mean loss, with gradients for every
+parameter) and `llama_tiny` (the same for the Llama-style model).
+
+**Nothing can be skipped silently.** The generator writes the manifest, and the Rust golden test fails
+if a listed case did not run, if a golden file is not listed, if an expected input gradient is missing,
+or if the golden directory or manifest is absent.
 
 **Why a random `grad_out`, not ones?** With $G = \mathbf 1$, many wrong backward rules happen to give
 the right answer. Softmax's backward with $G = \mathbf 1$ is exactly zero (chapter 3 §5), so a softmax
@@ -53,7 +61,11 @@ biased vs unbiased variance in LayerNorm, the tanh vs exact GELU, mean vs sum re
 $-\infty$ vs a large negative number in the mask. The contract fixes each convention so that PyTorch's
 choice and Ferrite's choice are the same by construction.
 
-> [code reference: filled in after implementation — the reference/ generator script and the Rust golden-test harness]
+**In the code:** the generator is [`reference/make_golden.py`](../../reference/make_golden.py), with the
+explicit formulas in [`reference/ferrite_ref.py`](../../reference/ferrite_ref.py) (each cross-checked against
+the PyTorch built-in to < 1e-10 in float64) and the re-validator `reference/check_golden.py`. The Rust
+harness is [`ferrite-core/tests/golden.rs`](../../ferrite-core/tests/golden.rs) for op cases and
+[`ferrite-nn/tests/gpt.rs`](../../ferrite-nn/tests/gpt.rs) for the model cases.
 
 ## 2. Finite-difference gradient checks
 
@@ -78,6 +90,12 @@ $h\approx 5\times10^{-3}$, giving a best-case relative error around $10^{-4}$ to
 loose to tell a subtle bug from noise. In f64 ($\varepsilon\approx 2\times10^{-16}$), $h\approx 10^{-5}$
 gives errors around $10^{-10}$, a sharp test. So `DESIGN.md` specifies an **f64 path for gradient
 checks**.
+
+**What Ferrite does today** ([`ferrite-core/tests/gradcheck.rs`](../../ferrite-core/tests/gradcheck.rs)): the
+gradchecks run in **f32**, because the engine has no f64 path, with $h = 10^{-2}$ and a pass threshold of
+$2\times10^{-2}$ on $|a - n| / (1 + |n|)$. That threshold is loose (an open audit item); the observed worst
+errors are far below it (4.84e-5 for the original ops, per the audit), and the golden tests supply the tight
+comparison. An f64 gradcheck path is still the plan.
 
 **Comparison metric.** Use relative error, so large and small gradients are judged fairly:
 
@@ -119,7 +137,9 @@ starting loss means the logits are too large: wrong init scale, or a missing fin
 **Idea.** OpenAI's GPT-2 124M weights are public (on the Hugging Face Hub as `gpt2`). If Ferrite loads
 those exact weights and produces the same logits as Hugging Face's `transformers` implementation on the
 same input tokens, then Ferrite **is** GPT-2: every layer, every convention, and the order of operations.
-The target is agreement to about $10^{-4}$ (`DESIGN.md`, week 3).
+The target was agreement to about $10^{-4}$ (`DESIGN.md`). **Result:** the max absolute logit error is
+**3.929e-4** on a 17-token prompt, through both the full forward and the KV cache, against an allowed
+10× PyTorch's own f32-vs-f64 error; the 16-token greedy continuation is identical (16/16).
 
 This is the strongest single test, because it uses trained weights. Random-weight tests keep values
 small. Trained weights produce large activations, sharp softmaxes and outlier channels that expose
@@ -128,13 +148,13 @@ precision problems.
 Known pitfalls the loader has to handle (these are facts about the published checkpoint):
 
 - **`Conv1D` weight layout.** Hugging Face's GPT-2 stores its linear layers as `Conv1D` with weight
-  shape `[in, out]`, the transpose of PyTorch's `nn.Linear` `[out, in]`. Depending on Ferrite's
-  convention, these must be transposed on load. nanoGPT's `from_pretrained` does this for the
-  `c_attn`, `c_proj`, `c_fc` weights.
+  shape `[in, out]`, the transpose of PyTorch's `nn.Linear` `[out, in]`. nanoGPT's `from_pretrained`
+  transposes the `c_attn`, `c_proj`, `c_fc` weights for this reason. Ferrite stores every linear
+  weight `[in, out]`, so they load without a transpose.
 - **Fused QKV.** `c_attn` produces Q, K and V concatenated along the output dimension, in that order.
 - **Tied head.** There is no separate `lm_head` weight to load. The head is `wte`.
-- **Vocab padding.** GPT-2 has 50,257 rows. If Ferrite pads to 50,304, the extra rows are zero-filled and
-  only the first 50,257 logits are compared.
+- **Vocab padding.** GPT-2 has 50,257 rows. The loader uses them as they are (no padding); a padded
+  vocabulary would need zero-filled extra rows and a comparison of only the first 50,257 logits.
 - **Attention mask buffers.** The checkpoint contains non-parameter buffers (e.g. `attn.bias`, the
   causal mask). Skip them.
 - **GELU variant.** It must be the tanh approximation (`gelu_new` in HF's GPT-2 config).
@@ -143,11 +163,17 @@ The test also checks a full tokenizer round trip: `ferrite-tok` loading GPT-2's 
 the same ids as the reference tokenizer on a set of test strings (including Unicode, whitespace runs
 and `<|endoftext|>`).
 
-> [code reference: filled in after implementation — GPT-2 weight loader and the logit-comparison test, with the measured max error]
+**In the code:** the loader is `Gpt::from_hf_gpt2` in [`ferrite-nn/src/hf.rs`](../../ferrite-nn/src/hf.rs);
+reference logits come from `reference/make_gpt2_logits.py`, and
+[`ferrite-nn/tests/gpt2_weights.rs`](../../ferrite-nn/tests/gpt2_weights.rs) compares them. The 548 MB weights
+file is not in the repository, so that test is `#[ignore]`d in a plain `cargo test` (it shows as
+"ignored", never as a silent pass); CI runs it in a separate job that downloads the pinned weights and
+verifies their SHA-256. The tokenizer round trip is checked separately: `ferrite-tok` matches `tiktoken`
+on 29 edge cases in CI and on 5,532,654 TinyStories tokens locally.
 
 ## 5. CUDA vs CPU kernel checks
 
-In phase 2, every CUDA kernel has a CPU twin, and the CPU engine is the **reference oracle**. Each GPU
+*Planned (M7); no CUDA code exists yet.* Every CUDA kernel will have a CPU twin, and the CPU engine is the **reference oracle**. Each GPU
 kernel is tested by running both on the same inputs and comparing forward outputs and gradients. Then
 a whole training step is compared: the same batch, the same weights, one step on each backend, and the
 resulting weights compared.
@@ -195,8 +221,20 @@ should be looked at more closely than one at 1e-7.
 $\sqrt K$ argument doesn't explain, or that is concentrated in one position, one row or one channel.
 Real rounding error is spread out. Bugs are usually structured.
 
-## 7. Evidence that will be recorded
+## 7. Evidence recorded so far
 
-When the implementation lands, this section will hold the actual numbers:
+| Check | Result | Where |
+|---|---|---|
+| Golden op cases | 134/134 pass, each within its own tolerance | `cargo test -p ferrite-core --test golden` |
+| Whole-model goldens | `gpt_tiny` loss 5.185013 and `llama_tiny` loss 5.617758, both equal to PyTorch; worst gradient errors 1.45e-6 and 1.13e-6 | `ferrite-nn/tests/gpt.rs` |
+| Finite differences | every op checked; worst 4.84e-5 on the original ops (audit) | `ferrite-core/tests/gradcheck.rs` |
+| Overfit one batch | every architecture variant overfits | `ferrite-nn/tests/gpt.rs` |
+| GPT-2 124M logits vs Hugging Face | max abs error 3.929e-4; 16/16 greedy tokens | `ferrite-nn/tests/gpt2_weights.rs` |
+| Resume | bit-identical losses and weights | `ferrite-nn/tests/checkpoint.rs` |
+| KV cache vs full forward | bit-identical logits at every position | `ferrite-nn/tests/kv_cache.rs` |
+| CPU vs CUDA | not yet (no CUDA backend) | |
 
-> [code reference: filled in after implementation — table of every golden test with max abs/rel error; finite-difference results; overfit-one-batch loss curve; GPT-2 logit max error; CPU-vs-CUDA error per kernel]
+Per-file errors are printed by the tests (`--nocapture`). The full, dated record is
+[IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md).
+
+> [code reference: filled in after implementation — CPU-vs-CUDA error per kernel]

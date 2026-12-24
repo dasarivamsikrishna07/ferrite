@@ -120,7 +120,10 @@ character class". Two things guarantee the scanner and the regex agree:
 **Special tokens** such as `<|endoftext|>` are cut out *before* the regex runs. Otherwise the
 regex would split them into `<|`, `endoftext`, `|>`. `encode` emits their reserved id, while
 `encode_ordinary` treats them as plain text. During training, special tokens are removed from
-the corpus, so no merge ever spans one.
+the corpus, so no merge ever spans one. An empty special token (it would match everywhere and
+never advance) or a duplicate is rejected with an error by `train`, `Tokenizer::from_parts` and
+`Tokenizer::from_json`; `train` also returns an error, not a panic, when `vocab_size` is smaller
+than 256 plus the number of special tokens.
 
 ## 4. Training, and why it is fast
 
@@ -200,6 +203,7 @@ With GPT-2's real vocabulary, `"Hello world's  end"` pre-tokenizes to
 | `examples/train.rs` | train on a file, save, report throughput |
 | `examples/bench_gpt2.rs` | encode a file with GPT-2, print MB/s and a hash of the ids |
 | `testdata/expected_gpt2.json` | reference ids from tiktoken (committed) |
+| `testdata/gpt2/` | OpenAI's GPT-2 `vocab.json` and `merges.txt`, with SHA-256 sums and licence (committed; provenance in [`testdata/README.md`](testdata/README.md)) |
 
 **ferrite-tok JSON** stores `vocab` (printable-mapped bytes → id, the same convention as GPT-2),
 `merges` as `[left, right, result]` id triples in rank order, and `special_tokens`. Storing

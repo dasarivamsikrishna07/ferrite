@@ -50,7 +50,14 @@ flowchart TB
   head --> loss["cross-entropy"]
 ```
 
-> [code reference: filled in after implementation — the GPT module in ferrite-nn and its forward pass]
+**In Ferrite**, the model is [`ferrite-nn/src/gpt.rs`](../../ferrite-nn/src/gpt.rs), built from the layers in
+[`ferrite-nn/src/layers.rs`](../../ferrite-nn/src/layers.rs): `Gpt` holds `wte` (an `Embedding`), `wpe`
+(an `Embedding`, absent with RoPE), `blocks: Vec<Block>` and the final norm `lnf`. Each `Block` holds
+`ln1`, `attn` (a `CausalSelfAttention` with `qkv` and `proj` `Linear`s), `ln2` and `mlp` (`fc` and
+`proj`, or `gate`, `up` and `proj` for SwiGLU). `Block::forward` is the two residual lines of §3,
+and `Gpt::forward` is the big picture above. Every layer implements the `Module` trait
+([`module.rs`](../../ferrite-nn/src/module.rs)), which lists its parameters under dotted names
+(`h0.attn.qkv.w`, `lnf.b`, …) that are also the checkpoint names.
 
 ## 2. Embeddings: tokens and positions
 
@@ -136,8 +143,9 @@ exist yet. Setting future scores to $-\infty$ makes $e^{-\infty} = 0$, so those 
 This is also what makes the model *autoregressive*: the distribution at position $t$ depends only on
 tokens $0..t$.
 
-In Ferrite, `causal_attention` is a single op in the golden contract (chapter 3 §10), and the Q/K/V
-projections around it are ordinary matmuls.
+In Ferrite, the scale, the mask and the softmax are one fused op, `causal_softmax`, and the rest of
+attention is ordinary matmuls, permutes and reshapes (`CausalSelfAttention::forward` in `layers.rs`).
+The golden case `causal_attention` checks the composition against PyTorch (chapter 3 §10).
 
 ## 5. The MLP
 
@@ -165,6 +173,9 @@ embedding matrix (transposed) instead of a separate `[C,V]` matrix. Reasons:
 - It saves $V\cdot C \approx 38.6$M parameters, almost a third of the model.
 - The input and output both deal with "which token is this", so sharing the representation is a
   reasonable inductive bias. It improved perplexity in Press & Wolf's experiments.
+- Ferrite computes the head with `matmul_t` (chapter 3 §16), which reads `wte` in its stored `[V, C]`
+  layout instead of building a transposed copy. At GPT-2 size this cut the head's allocations by
+  about 4× (chapter 1 §8).
 - For autograd, `wte` is now used **twice**. Its gradient is the sum of the embedding scatter-add
   (chapter 3 §8) and the matmul gradient from the head (chapter 3 §2). The `gpt_tiny` golden test checks
   exactly this.
@@ -176,9 +187,10 @@ rows are never targets, and their logits are learned to be very low.
 
 ## 7. Initialisation
 
-Following GPT-2 / nanoGPT (planned):
+Following GPT-2 / nanoGPT (implemented in `Gpt::new`):
 
-- Linear and embedding weights $\sim\mathcal N(0, 0.02^2)$; biases 0; LayerNorm $\gamma = 1, \beta = 0$.
+- Linear and token-embedding weights $\sim\mathcal N(0, 0.02^2)$; the learned position table
+  $\sim\mathcal N(0, 0.01^2)$ in Ferrite; biases 0; LayerNorm $\gamma = 1, \beta = 0$ (RMSNorm gains 1).
 - The two projections that **write into the residual stream** (attention `c_proj` and MLP `c_proj`) are
   scaled by $1/\sqrt{2L}$. The GPT-2 paper scales "the weights of residual layers at initialization by
   a factor of $1/\sqrt N$ where $N$ is the number of residual layers". Each block adds two residual
@@ -285,16 +297,18 @@ The KV cache is an inference-only path: no tape and no gradients.
 
 **In Ferrite** ([`ferrite-nn/src/kv_cache.rs`](../../ferrite-nn/src/kv_cache.rs)):
 
-- `KvCache` holds, per layer, one `Vec<f32>` of keys and one of values laid out `[position, C]`
-  (head `h` of position `j` is the slice `j·C + h·D .. j·C + (h+1)·D`), preallocated to the context
-  length, plus the number of cached positions. Batch size is 1: one cache per sequence.
+- `KvCache` holds, per layer, one `Vec<f32>` of keys and one of values laid out `[position, KV·D]`
+  (key/value head `g` of position `j` is the slice `j·W + g·D .. j·W + (g+1)·D`, with `W = KV·D`;
+  `KV = H` unless grouped-query attention is on), preallocated to the context length, plus the number
+  of cached positions. Batch size is 1: one cache per sequence. With RoPE the cached keys are stored
+  already rotated, since a key's rotation never changes.
 - `Gpt::forward_cached(ids, &mut cache)` runs only the new positions: embeddings at positions
-  `cache.len() ..`, then per layer LayerNorm → one qkv matmul for the new rows → append their k, v
+  `cache.len() ..`, then per layer the norm → one qkv matmul for the new rows → append their k, v
   to the cache → each new query attends to cached keys `0..=its own position` → output projection →
   MLP. A prompt goes in as one call (prefill), each generated token as a one-token call (decode).
   `next_logits` is the same but applies the output head to the last position only.
 - It works on plain slices with the same kernels as the tensor ops (`ferrite_core::kernels`:
-  matmul, LayerNorm, softmax, GELU) and the same summation order, so its logits are not just close
+  matmul, the norms, softmax, the activations) and the same summation order, so its logits are not just close
   to `Gpt::forward`'s, they are bit-identical (`ferrite-nn/tests/kv_cache.rs` checks every position
   to 1e-5 relative and reports how many differ; none do). A one-row decode matmul splits the output
   columns across threads, since the shared kernel parallelises over rows and a decode step has one.
@@ -325,16 +339,25 @@ The model outputs a probability distribution, and a sampler picks a token from i
 - **Temperature** $\tau$: sample from $\text{softmax}(z/\tau)$. $\tau<1$ sharpens the distribution (safer,
   more repetitive), $\tau>1$ flattens it (more diverse, more errors), and $\tau\to0$ becomes greedy.
 - **Top-k:** keep only the $k$ highest logits (e.g. $k = 50$), set the rest to $-\infty$, renormalise
-  and sample. This cuts off the long tail of unlikely tokens, each individually rare but together often
+  and sample. In Ferrite, `top_k = 0` means no top-k filter (the Hugging Face convention), and
+  temperature ≤ 0 means greedy whatever `top_k` is. This cuts off the long tail of unlikely tokens, each individually rare but together often
   several percent of the probability mass, which is where incoherent text comes from.
 - **Top-p (nucleus)** ([Holtzman et al., 2019](https://arxiv.org/abs/1904.09751)): keep the smallest set
-  of tokens whose cumulative probability is ≥ p. It adapts to how confident the model is.
+  of tokens whose cumulative probability is ≥ p. It adapts to how confident the model is. Ferrite does
+  not implement it yet (roadmap M10).
 
 For reproducible sample galleries, the sampler takes a fixed RNG seed.
 
 ## What GPT-2 does *not* have (and modern small models do)
 
-Kept out on purpose, so Ember stays directly comparable to GPT-2: rotary position embeddings, grouped-query
-attention ([GQA](https://arxiv.org/abs/2305.13245)), SwiGLU MLPs ([Shazeer, 2020](https://arxiv.org/abs/2002.05202)),
-RMSNorm, QK-norm, and no-bias linears. `compute-research.md` lists these as cheap later upgrades. Each
-should be added as a *measured* ablation, not all at once.
+GPT-2 lacks rotary position embeddings, grouped-query attention ([GQA](https://arxiv.org/abs/2305.13245)),
+SwiGLU MLPs ([Shazeer, 2020](https://arxiv.org/abs/2002.05202)), RMSNorm, QK-norm and no-bias linears.
+`compute-research.md` lists these as cheap later upgrades, each to be added as a *measured* ablation,
+not all at once.
+
+Ferrite now has all of them except QK-norm, as switches in `Arch` (`gpt.rs`), with GPT-2 as the
+default so the GPT-2 results stay reproducible. They are verified against PyTorch by the `llama_tiny`
+golden case and measured in [Experiment 01](../experiments/01-modern-upgrades.md): at 0.82M parameters
+on character-level text, RoPE and SwiGLU each helped by about 0.1 nats/char, RMSNorm and GQA were
+within seed noise, and all of them together (Llama-style) reached val loss 1.083 against the GPT-2
+baseline's 1.264.

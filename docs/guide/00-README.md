@@ -5,17 +5,19 @@ high-school maths can follow it. It goes deep enough to hold up in an interview 
 
 - **Ferrite** is a small deep-learning engine written from scratch in Rust. It has tensors, reverse-mode
   automatic differentiation (autograd), the building blocks of GPT-2, the AdamW optimiser and a byte-level
-  BPE tokenizer. It runs on the CPU first. A CUDA backend comes in phase 2.
-- **Ember** is a small language model (SLM) of about 100M parameters (GPT-2-small shape) trained with Ferrite
-  on free Kaggle GPUs (2× NVIDIA T4).
+  BPE tokenizer. It runs on the CPU today; a CUDA backend is planned (milestone M7 in the
+  [roadmap](../DEVELOPMENT_ROADMAP.md)).
+- **Ember** is a planned small language model (SLM) of about 100M parameters (GPT-2-small shape), to be
+  trained with Ferrite on free Kaggle GPUs (2× NVIDIA T4).
 
-> **Status note.** The guide is being written while the code is still being written. Where a chapter
-> will later walk through actual source code, you will see a marked placeholder:
-> `> [code reference: filled in after implementation]`. Everything else here (concepts, maths, the
-> planned module layout and the plan for checking correctness) comes from the project design
-> (`slm/DESIGN.md`) and the compute research (`slm/docs/compute-research.md`). Training results are
-> not in yet. Every number about Ember's quality is labelled as a **target** or an **expectation**,
-> never a result.
+> **Status note.** Ferrite's CPU engine, model, optimiser, checkpoints, KV cache and tokenizer are
+> implemented and verified (see [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md)); the chapters
+> point to the code where it exists. The GPU backend, mixed precision, the data pipeline and Ember's
+> training run do not exist yet. Where a chapter describes one of those, it is the plan from the project
+> design ([`DESIGN.md`](../ember/DESIGN.md)) and the compute research
+> ([`compute-research.md`](../ember/compute-research.md)), and a marked placeholder
+> `> [code reference: filled in after implementation]` stands where the code will be. Every number
+> about Ember's quality is labelled as a **target** or an **expectation**, never a result.
 
 ---
 
@@ -112,22 +114,26 @@ The same loop as ASCII, for places where mermaid does not render:
              └──► every ~30 min: checkpoint ──► Hugging Face Hub
 ```
 
-### Planned code layout (from `DESIGN.md`)
+### Code layout
 
 ```
 ferrite/ (cargo workspace)
-├── ferrite-core   Tensor (f32, shape, contiguous storage), define-by-run autograd tape,
-│                ops with hand-written backward passes, CPU kernels (rayon, cache-blocked matmul)
-├── ferrite-nn     Linear, Embedding, LayerNorm, causal self-attention, MLP (GELU), GPT, AdamW,
-│                cosine LR schedule, gradient clipping, checkpoint save/load (safetensors)
-├── ferrite-tok    byte-level BPE: trainer + encoder/decoder; can also load the GPT-2 vocabulary
-├── ferrite-cuda   (phase 2) cudarc: cuBLAS(Lt) matmuls in fp16 with fp32 accumulation, NVRTC kernels
-│                ported from llm.c (layernorm, gelu, softmax, attention, cross-entropy, AdamW)
+├── ferrite-core   Tensor (f32, shape, contiguous storage), define-by-run autograd with version
+│                counters, ops with hand-written backward passes, NumPy broadcasting,
+│                CPU kernels (rayon, register-blocked matmul), safetensors I/O
+├── ferrite-nn     Module trait (named parameters, freezing), Linear, Embedding, LayerNorm, RMSNorm,
+│                GELU / SwiGLU MLPs, causal self-attention (RoPE, GQA), GPT, AdamW, cosine LR
+│                schedule, gradient clipping, checkpoints, KV cache, Hugging Face GPT-2 loader
+├── ferrite-tok    byte-level BPE: trainer + encoder/decoder; loads the GPT-2 vocabulary
 └── reference/   Python + PyTorch scripts that write golden tensors (inputs, outputs, gradients)
                  that the Rust tests must match
+
+planned: ferrite-data, ferrite-train (M4), ferrite-cuda (M7: cudarc, cuBLAS matmuls,
+         NVRTC kernels ported from llm.c)
 ```
 
-> [code reference: filled in after implementation — crate-by-crate map of the main types and files]
+The crate-by-crate map of the main types and files is section 11 of the
+[architecture overview](../architecture/README.md#11-where-to-find-things).
 
 ### The tokenizer, in one paragraph
 
@@ -139,18 +145,21 @@ It then applies 50,000 learned merges ("t"+"h" → "th", "th"+"e" → "the", ...
 `<|endoftext|>` token: 256 + 50,000 + 1 = 50,257 tokens. Ember pads the vocabulary to 50,304
 (= 393 × 128). The extra rows are never used as targets, but matrix dimensions that are multiples of
 64/128 run faster on GPUs. On average a GPT-2 token covers roughly 4 characters of English text.
-`ferrite-tok` will train BPE itself and can also load GPT-2's published vocabulary, which is required
-to compare against GPT-2.
+`ferrite-tok` trains BPE itself and also loads GPT-2's published vocabulary, which is required to
+compare against GPT-2. With that vocabulary it produces the same ids as OpenAI's `tiktoken`.
 
 ### Milestones
 
-| Stage | Deliverable | Done when |
+The current, dependency-ordered plan is [DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_ROADMAP.md). In short:
+
+| Stage | Deliverable | Status |
 |---|---|---|
-| Ferrite week 1 | tensors, autograd, all ops in the golden list | every golden and finite-difference test passes |
-| Ferrite week 2 | GPT model, AdamW, training loop, sampler with KV cache | a ~1–5M model writes coherent short stories (TinyStories) on a laptop CPU |
-| Ferrite week 3 | BPE trainer, GPT-2 vocab loader, GPT-2 124M weight loader | logits match Hugging Face GPT-2 to ~1e-4 |
-| Ferrite week 4 | CUDA backend, fp16 mixed precision, loss scaling | one GPU training step matches the CPU step; tokens/s measured on T4 |
-| Ember | 100M-token smoke run → 1B → 2.5B tokens | val loss and HellaSwag reported next to GPT-2 124M on the same data |
+| Engine | tensors, autograd, every op verified against PyTorch and finite differences | done (M1–M2) |
+| Model | GPT-2 and Llama-style variants on a module system, AdamW, checkpoints, KV cache | done (M3) |
+| GPT-2 parity | BPE tokenizer, GPT-2 vocabulary and 124M weight loader | done: logits match Hugging Face to 3.929e-4, 16/16 greedy tokens |
+| Training infrastructure | token shards, resumable sampler, training CLI, gradient accumulation | planned (M4) |
+| GPU | CUDA backend, then fp16 mixed precision with loss scaling | planned (M7–M8); one GPU training step must match the CPU step |
+| Ember | 100M-token smoke run → 1B → 2.5B tokens | planned; val loss and HellaSwag to be reported next to GPT-2 124M on the same data |
 
 ## 4. What success looks like (and what it does not)
 
@@ -213,7 +222,7 @@ the Rust result.
 | **safetensors** | A simple, safe file format for tensors (a JSON header followed by raw bytes). |
 | **Softmax** | It turns a vector of scores into probabilities: $e^{z_i}/\sum_j e^{z_j}$. |
 | **Stride** | How many elements to skip in memory to move one step along a dimension. |
-| **Tape** | The recorded list of operations from the forward pass, replayed in reverse for backward. |
+| **Tape** | The recorded list of operations from the forward pass, replayed in reverse for backward. (Ferrite has no separate tape: the graph is stored in the tensors themselves; ch. 2 §6.) |
 | **Token** | A unit of text (often part of a word) with an integer id. |
 | **Weight tying** | Using the same matrix for the input embedding and the output projection. |
 

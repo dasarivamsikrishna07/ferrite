@@ -13,28 +13,31 @@ Then practise the follow-up, which is usually "show me the derivation" or "how d
 ### Project overview
 
 **1. Walk me through the project in two minutes.**
-I wrote a deep-learning engine from scratch in Rust, called Ferrite. It has tensors, define-by-run reverse-mode
-autograd with hand-derived backward passes, the GPT-2 building blocks, AdamW and a byte-level BPE
-tokenizer. Every op's output and gradient is checked against PyTorch golden files and finite differences,
-and I verify the full architecture by loading OpenAI's GPT-2 124M weights and matching Hugging Face's logits.
-Then I use it to train Ember, a GPT-2-small-shaped 124M model (≈85M non-embedding), on FineWeb-Edu,
-using free Kaggle T4s with fp16 mixed precision, two-GPU data parallelism and checkpoint/resume across
-12-hour sessions. I evaluate on held-out val loss and HellaSwag against GPT-2 124M on the same data. (Ch. 0)
+I wrote a deep-learning engine from scratch in Rust, called Ferrite. It has tensors with NumPy
+broadcasting, define-by-run reverse-mode autograd with hand-derived backward passes, a module system
+with parameter freezing, GPT-2 and Llama-style transformer layers, AdamW and a byte-level BPE tokenizer.
+Every op's output and gradient is checked against PyTorch golden files (134 op cases) and finite
+differences, and I verified the full architecture by loading OpenAI's GPT-2 124M weights: the logits match
+Hugging Face's to 3.929e-4 and the 16-token greedy continuation is identical. I also used it for a
+controlled ablation of modern upgrades (Experiment 01). The next step is Ember, a GPT-2-small-shaped model
+trained on free Kaggle T4s, which first needs the data pipeline and the CUDA backend. (Ch. 0)
 
 **2. Why build your own engine instead of using PyTorch?**
 To show I understand what PyTorch does, not to replace it. Writing the backward passes, the
 numerics and the kernels forces you to understand gradient flow, numerical stability and memory/compute
-trade-offs, the things that matter when debugging real training runs. Matmuls still use cuBLAS on the GPU,
+trade-offs, the things that matter when debugging real training runs. On the GPU, matmuls will still use cuBLAS,
 because that is the right engineering choice. (Ch. 0, 7)
 
 ### Autograd
 
 **3. How does your autograd work, and how is it different from PyTorch's?**
-Define-by-run: each op appends an entry to a tape with its inputs, its output and whatever its backward
-needs. Backward walks the tape in reverse, which is a valid reverse topological order, and *accumulates*
-gradients into the inputs. Compared with PyTorch: a small fixed op set (13 ops plus composition tests),
-first-order only, no in-place ops (so no version counters), contiguous tensors only (transpose copies), and
-a CPU engine that serves as the reference oracle for the GPU kernels. (Ch. 2 §6, §10)
+Define-by-run, with no separate tape: each op's output tensor records the op, its input tensors and
+whatever its backward needs, so the graph is the tensors themselves. Backward sorts that graph
+topologically with an explicit stack (no recursion, so very deep graphs work), walks it in reverse and
+*accumulates* gradients into the inputs. Compared with PyTorch: a fixed set of a few dozen ops, each with a
+hand-written backward; first-order only; no in-place ops in the graph, but in-place writes to parameters
+bump a version counter, and backward refuses to run if a saved tensor changed; contiguous tensors only
+(transpose copies); and a CPU engine meant to be the reference oracle for future GPU kernels. (Ch. 2 §6, §9, §10)
 
 **4. Why reverse mode and not forward mode?**
 The loss is one scalar and there are ~124M parameters. Reverse mode gets all 124M partial derivatives in
@@ -107,12 +110,15 @@ covers. (Ch. 4 §6)
 **16. Explain the KV cache and its memory cost.**
 Keys and values of past positions never change under causal attention, so you cache them per layer and
 compute $q,k,v$ only for the new token. That makes each decode step $O(T)$ instead of recomputing everything.
-Memory is $2\cdot L\cdot T\cdot C$ values per sequence: 18.9M values ≈ 75 MB in f32 at $T = 1024$. (Ch. 4 §12)
+Memory is $2\cdot L\cdot T\cdot C$ values per sequence: 18.9M values ≈ 75 MB in f32 at $T = 1024$.
+Grouped-query attention divides that by $H/KV$, which is the main reason it exists. My cached logits are
+bit-identical to the full forward. (Ch. 4 §12)
 
 **17. How do temperature and top-k work?**
 Temperature divides the logits by $\tau$ before softmax. $\tau<1$ sharpens (safer, more repetitive), $\tau>1$
 flattens (more diverse, more errors). Top-k keeps the $k$ most likely tokens and renormalises, which cuts the
-long tail of unlikely tokens that produces incoherent text. Greedy decoding tends to loop. (Ch. 4 §13)
+long tail of unlikely tokens that produces incoherent text. Greedy decoding tends to loop. In Ferrite,
+`top_k = 0` means no filter, as in Hugging Face. (Ch. 4 §13)
 
 ### Training and numerics
 
@@ -132,7 +138,9 @@ from the low-LR tail. The total schedule length has to be fixed up front. (Ch. 5
 **20. What is gradient clipping, and why use it?**
 Compute the global L2 norm over all gradients. If it is above 1.0, scale every gradient down to norm 1.0.
 The direction is preserved and only the step length is capped. It protects against rare huge-gradient
-batches, and the logged norm is an early-warning signal of instability. (Ch. 5 §5)
+batches, and the logged norm is an early-warning signal of instability. If the norm is NaN or infinite,
+my `clip_grad_norm` returns an error instead of scaling, and the step is skipped, so one bad batch can't
+write NaN into the weights and Adam moments. (Ch. 5 §5)
 
 **21. What breaks in fp16, and how do you fix it?**
 Three things. (a) *Underflow:* gradients below ~6e-8 become zero, and below ~6e-5 lose precision. Fix with
@@ -157,19 +165,21 @@ Chinchilla optimises training compute only. Models meant for deployment are trai
 ### Verification
 
 **24. How do you know your gradients are correct?**
-Five independent layers. (1) Golden tests: PyTorch writes inputs, outputs, a *random* upstream gradient and
-the input gradients for every op, and Ferrite must match within tolerance. (2) Central finite differences in f64.
-(3) Overfit one batch to ~0 loss before every long run. (4) Load real GPT-2 weights and match Hugging Face
-logits to ~1e-4. (5) Every CUDA kernel is tested against the CPU engine. Golden tests check against another
-implementation, finite differences check against mathematics, and the GPT-2 test checks against a trained
-model's realistic value ranges. (Ch. 6)
+Independent layers. (1) Golden tests: PyTorch writes inputs, outputs, a *random* upstream gradient and
+the input gradients for 134 op cases, and Ferrite must match within a tolerance derived from PyTorch's own
+f32-vs-f64 error; a manifest makes a skipped case a failure. (2) Central finite differences on every op.
+(3) Overfit one batch. (4) Load real GPT-2 weights and match Hugging Face logits: 3.929e-4 max error,
+16/16 greedy tokens. (5) Planned: every CUDA kernel tested against the CPU engine. Golden tests check
+against another implementation, finite differences check against mathematics, and the GPT-2 test checks
+against a trained model's realistic value ranges. (Ch. 6)
 
 **25. Why f64 for gradient checks, and why not a `grad_out` of all ones?**
 A finite difference subtracts two nearly equal numbers, so rounding error ≈ $\varepsilon/h$ grows as $h$
 shrinks, while truncation error ≈ $h^2$ shrinks. In f32 the best you can get is ~1e-4 to 1e-5 relative error,
-which is too loose to separate bugs from noise. In f64 it is ~1e-10. A random upstream gradient matters
-because many wrong backward rules happen to be correct for all-ones. Softmax's backward is identically
-zero for constant $g$. (Ch. 6 §1–2)
+which is too loose to separate bugs from noise. In f64 it is ~1e-10. (Honest caveat: Ferrite's gradchecks
+currently run in f32 with a loose 2e-2 threshold, and the golden tests provide the tight check; an f64 path
+is planned.) A random upstream gradient matters because many wrong backward rules happen to be correct for
+all-ones. Softmax's backward is identically zero for constant $g$. (Ch. 6 §1–2)
 
 **26. Why don't your outputs match PyTorch bit for bit?**
 Floating-point addition isn't associative, so different summation orders (blocked vs BLAS vs cuBLAS),
@@ -198,7 +208,8 @@ cores, rather than trying to out-tune NVIDIA. (Ch. 7 §3–5)
 **29. How does training survive 12-hour Kaggle sessions, and how does 2-GPU data parallelism work?**
 A checkpoint about every 30 minutes holds f32 weights, Adam $m$ and $v$ (~1.5 GB), the step, the loss scale,
 the RNG and the data cursor. It is written atomically and pushed to a private Hugging Face repo, and the
-next session resumes from it exactly. I test that $k$ steps + resume + $k$ steps matches $2k$ straight steps.
+next session resumes from it exactly. On the CPU I already test that $k$ steps + resume + $k$ steps matches
+$2k$ straight steps bit for bit.
 For data parallelism, each GPU holds a full replica, processes different micro-batches and accumulates
 gradients. Once per optimiser step they all-reduce (average) gradients, about 0.5 GB, and apply identical
 AdamW steps, so the replicas stay in sync. (Ch. 5 §8–9)
@@ -210,8 +221,9 @@ gradients (ZeRO / FSDP), use activation checkpointing (recompute in backward), a
 parallelism on bigger hardware. *Precision:* bf16 on A100/H100, with no loss scaling. *Attention:*
 FlashAttention to avoid materialising `[T,T]`. *Compute:* Chinchilla suggests ~24B tokens for 1.2B parameters, so
 $6ND\approx1.7\times10^{20}$ FLOPs, about 15 hours on 8×H100 SXM at 40% MFU (989 TF dense bf16 each). That is out of
-reach of free T4s, and I would say so. *Architecture:* adopt the measured modern upgrades (RoPE, GQA,
-SwiGLU, RMSNorm, possibly the Muon optimiser), each as a controlled ablation. The verification stack
+reach of free T4s, and I would say so. *Architecture:* adopt the modern upgrades (RoPE, GQA, SwiGLU,
+RMSNorm, possibly the Muon optimiser), each as a controlled ablation; Ferrite already has the first four
+and my small-scale Experiment 01 measured them. The verification stack
 (golden tests, gradient checks, CPU oracle) carries over unchanged, and at that scale it matters even more.
 (Ch. 5 §8, Ch. 4 end)
 

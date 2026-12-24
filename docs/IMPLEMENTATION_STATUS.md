@@ -17,10 +17,10 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Tensor | add, mul (trailing-dim broadcasting) | Verified | golden + gradcheck |
 | Tensor | full NumPy broadcasting (add/sub/mul/div), sum/mean/max/argmax over a dim, exp/log/relu/sigmoid/tanh/neg/sqrt, concat, index_select, gather, `matmul_t` | **Verified** (M2, 2026-12-24) | `tests/tensor_engine.rs`, 72 goldens |
 | Tensor | empty tensors, checked `numel` | **Verified** (M1) | `tests/edge_cases.rs` |
-| Autograd | reverse mode, hand-written backward for 16 ops | Verified | 45 golden cases vs PyTorch; finite differences, worst rel. error 4.84e-5 |
+| Autograd | reverse mode, hand-written backward for every op (M2 ops included) | Verified | 134 golden op cases vs PyTorch (`MANIFEST.txt`); finite-difference gradchecks (worst rel. error 4.84e-5 was measured on the original ops in the audit, not re-measured since M2) |
 | Autograd | version counters (stale saved tensors) | **Verified** (M1) | `tests/inplace.rs` |
 | NN | GPT-2 (pre-LN, tied head, learned positions) | Verified | `gpt_tiny` golden; GPT-2 124M vs Hugging Face max abs. error 3.929e-4 |
-| NN | RMSNorm, RoPE, SiLU/SwiGLU, GQA, no-bias (`Arch`) | Verified, **uncommitted** | `llama_tiny` golden (loss 5.617758 matches PyTorch, worst grad error 1.13e-6) |
+| NN | RMSNorm, RoPE, SiLU/SwiGLU, GQA, no-bias (`Arch`) | Verified (committed in `f5f68b3`) | `llama_tiny` golden (loss 5.617758 matches PyTorch, worst grad error 1.13e-6) |
 | NN | Module trait (dotted names), Linear / Embedding / LayerNorm / RMSNorm / GELU and SwiGLU MLP / attention layers, freezing (`freeze`/`unfreeze` by prefix), per-parameter AdamW steps | **Verified** (M3, 2026-12-24) | `tests/modules.rs`, `ferrite-core/tests/freeze.rs` |
 | NN | shape-checked weight loading | **Verified** (M1) | `tests/robustness.rs` |
 | Training | AdamW, cosine LR with warmup, global-norm clipping | Verified (finite gradients) | AdamW equals `torch.optim.AdamW` after 3 steps (audit probe) |
@@ -43,7 +43,11 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Date | Checkout | Command | Result |
 |---|---|---|---|
 | 2026-12-24 | audited commit `5e6cc92` (clean worktree) | `cargo test --workspace --release --locked --offline` | 47 passed, 0 failed |
-| 2026-12-24 | main checkout (with uncommitted Llama work) | `cargo test --workspace --release --locked --offline` | **60 passed, 0 failed**; fmt and clippy `-D warnings` clean |
+| 2026-12-24 | main checkout (with uncommitted Llama work) | `cargo test --workspace --release --locked --offline` | 60 passed, 0 failed; fmt and clippy `-D warnings` clean |
+| 2026-12-24 | M1, committed as `f5f68b3` | same, plus rustdoc `-D warnings` | 104 passed, 1 ignored (GPT-2 weights; passes with `--ignored`) |
+| 2026-12-24 | Kaggle T4 machine, `f5f68b3` | same | 104 passed, 1 ignored |
+| 2026-12-24 | M2, committed as `9c30e47` | same | 138 passed, 1 ignored |
+| 2026-12-25 | M3, committed as `7e59cfd` | same | **160 passed, 1 ignored** |
 
 ## Completed tasks
 

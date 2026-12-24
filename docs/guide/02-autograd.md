@@ -126,7 +126,7 @@ There are two styles of building the graph:
 - **Define-by-run** (dynamic graph; the PyTorch style): ordinary code runs the forward pass, and
   each operation **records itself** on a *tape* as it executes. Loops, `if`s and varying shapes just work.
 
-Ferrite uses **define-by-run** (per `DESIGN.md`). Conceptually, each tape entry holds:
+Ferrite uses **define-by-run**. Conceptually, each tape entry holds:
 
 ```
 TapeEntry {
@@ -145,11 +145,21 @@ During the forward pass, entries are appended in execution order. During `backwa
    backward rule, and **add** the results into its inputs' gradients.
 3. Parameters (leaf tensors that require grad) end up holding $\partial L/\partial\theta$.
 
-A common way to build this in Rust, and the reason it suits the language, is to keep nodes in an
-arena (a `Vec`) and refer to them by integer index. That avoids reference-counted cycles and
-borrow-checker fights over shared mutable graph nodes. The final structure will be documented here.
+A common way to build this in Rust is to keep nodes in an arena (a `Vec`) and refer to them by
+integer index. **Ferrite does something simpler** ([`ferrite-core/src/tensor.rs`](../../ferrite-core/src/tensor.rs)):
+there is no separate tape object, the graph *is* the tensors.
 
-> [code reference: filled in after implementation — how the tape, node ids and gradient storage are represented in ferrite-core]
+- A `Tensor` is an `Rc` handle to a node with its data, a gradient slot and, if an op produced it,
+  an `Op` value (an enum in [`ops.rs`](../../ferrite-core/src/ops.rs)) that holds the input tensors
+  and whatever the backward rule saved. A graph cannot contain a cycle, because a node can only point
+  at tensors that existed before it, so reference counting frees it correctly.
+- An op records its `Op` only when gradients are enabled and at least one input is tracked;
+  otherwise the output is a plain leaf. `no_grad(|| …)` switches recording off.
+- Each node has a unique id, used to mark nodes visited during the topological sort (§7).
+- Leaves keep their gradient after backward; an intermediate's gradient is freed as soon as its op
+  has consumed it.
+- Dropping the last handle to a very deep graph would recurse once per node and overflow the stack,
+  so the drop is written as a loop.
 
 ## 7. Topological order
 
@@ -172,7 +182,9 @@ def topo(node, visited, order):
 # backward visits reversed(order)
 ```
 
-With a tape, the order comes for free.
+With a tape, the order comes for free. Ferrite has no tape, so `backward()` runs this depth-first
+search with an explicit stack instead of recursion (a GPT graph is deep enough to overflow the call
+stack; a test builds a 20,000-op chain).
 
 ## 8. Two meanings of "gradient accumulation"
 
@@ -201,16 +213,27 @@ With a tape, the order comes for free.
   implements `cross_entropy` as one op with its own backward rule rather than composing it from
   primitives.
 
+- **In-place writes and version counters.** The optimiser and the weight loader write into
+  parameters in place (`update_data`). If that happened between a forward pass and its backward, the
+  backward rules would read the *new* values and compute wrong gradients without any error. So every
+  write bumps the tensor's **version**, each op records the versions of the tensors it saved, and
+  `backward` checks them all before running anything. A mismatch is an
+  `AutogradError::ModifiedInPlace` from `try_backward()` (and a panic with the same message from
+  `backward()`), and no gradient is written.
+- **Freezing.** `Tensor::set_requires_grad(false)` on a parameter turns tracking off for every clone
+  of its handle: graphs built afterwards have no path to it, so it gets no gradient and its
+  weight-gradient matmul is skipped.
+
 ## 10. How Ferrite's autograd differs from PyTorch's
 
-| Feature | PyTorch | Ferrite (planned) |
+| Feature | PyTorch | Ferrite |
 |---|---|---|
 | Graph style | define-by-run | define-by-run |
-| Granularity | hundreds of primitive ops, many fused | a small fixed set (the golden list: add, mul, matmul, transpose, reshape, sum, mean, softmax, gelu, layernorm, embedding, cross_entropy, causal_attention) |
+| Granularity | hundreds of primitive ops, many fused | a fixed set of a few dozen ops, each with a hand-written backward (listed in [the architecture overview](../architecture/README.md#5-autograd)), including fused ones such as `cross_entropy` and `causal_softmax` |
 | Higher-order gradients | yes (gradients of gradients) | no, first order only (all training needs) |
-| In-place ops | allowed, with version counters to detect misuse | avoided, which removes a whole class of bugs |
+| In-place ops | allowed on tensors, with version counters to detect misuse | no in-place ops in the graph; in-place writes to parameters are checked with version counters |
 | Strided views | general | contiguous only; transpose copies |
-| Backends | many devices, dispatched per op | CPU reference, then one CUDA backend tested against it |
+| Backends | many devices, dispatched per op | CPU only today; a CUDA backend tested against it is planned |
 
 A small op set is a deliberate engineering choice. Every op has a hand-derived backward rule
 (chapter 3), and every rule is checked against PyTorch and against finite differences (chapter 6).
