@@ -7,14 +7,15 @@
 use std::rc::Rc;
 
 use ferrite_cuda::CudaError;
-use ferrite_cuda::gemm::RowMajorGemm;
+use ferrite_cuda::gemm::{RowMajorGemm, RowMajorGemmAt};
 use ferrite_cuda::geom::Geom;
 use ferrite_cuda::ops::{BinaryOp, SliceCopy, Targets, UnaryOp, sum_scratch_len};
 
-use super::{CudaBuf, Runtime, dbuf, gpu, last_dim, ok, split_dims};
+use super::{CudaBuf, HalfBuf, Runtime, dbuf, gpu, last_dim, ok, split_dims};
 use crate::device::Storage;
 use crate::ops::Op;
 use crate::ops_ext::UnaryKind;
+use crate::precision::{MatmulPrecision, matmul_precision};
 use crate::tensor::{Tensor, numel};
 
 fn out(buf: CudaBuf, shape: Vec<usize>, op: Op) -> Tensor {
@@ -74,14 +75,72 @@ pub(crate) fn unary_buf(rt: &Rc<Runtime>, op: UnaryOp, x: &CudaBuf) -> Result<Cu
     Ok(o)
 }
 
+/// `a · op(b)` into a new f32 buffer, in this thread's [`matmul_precision`]: `cublasSgemm`, or
+/// for [`MatmulPrecision::F16`] both operands converted to fp16 and multiplied with f32
+/// accumulation on the tensor cores.
 pub(crate) fn gemm(
     rt: &Rc<Runtime>,
     g: &RowMajorGemm,
     a: &CudaBuf,
     b: &CudaBuf,
 ) -> Result<CudaBuf, CudaError> {
+    if fp16_gemms() {
+        return gemm_h(rt, g, &half(rt, a)?, &half(rt, b)?);
+    }
     let mut o = rt.alloc(g.c_len()?)?;
     rt.blas.gemm(g, a.buf(), b.buf(), o.buf_mut())?;
+    Ok(o)
+}
+
+/// `aᵀ · b` into a new f32 buffer (weight gradients), in this thread's [`matmul_precision`].
+pub(crate) fn gemm_at(
+    rt: &Rc<Runtime>,
+    g: &RowMajorGemmAt,
+    a: &CudaBuf,
+    b: &CudaBuf,
+) -> Result<CudaBuf, CudaError> {
+    if fp16_gemms() {
+        return gemm_at_h(rt, g, &half(rt, a)?, &half(rt, b)?);
+    }
+    let mut o = rt.alloc(g.c_len()?)?;
+    rt.blas.gemm_at(g, a.buf(), b.buf(), o.buf_mut())?;
+    Ok(o)
+}
+
+/// Whether GEMMs on this thread run with fp16 operands (`crate::precision`).
+pub(crate) fn fp16_gemms() -> bool {
+    matmul_precision() == MatmulPrecision::F16
+}
+
+/// An fp16 copy of `x` (round to nearest even, overflow to ±infinity): a GEMM operand.
+pub(crate) fn half(rt: &Rc<Runtime>, x: &CudaBuf) -> Result<HalfBuf, CudaError> {
+    let mut h = rt.alloc_half(x.len())?;
+    rt.kernels.to_f16(&rt.stream, x.buf(), h.buf_mut())?;
+    Ok(h)
+}
+
+/// [`gemm`] on operands already converted to fp16 (the backward converts the output gradient
+/// once for both of its GEMMs).
+pub(crate) fn gemm_h(
+    rt: &Rc<Runtime>,
+    g: &RowMajorGemm,
+    a: &HalfBuf,
+    b: &HalfBuf,
+) -> Result<CudaBuf, CudaError> {
+    let mut o = rt.alloc(g.c_len()?)?;
+    rt.blas.gemm_f16(g, a.buf(), b.buf(), o.buf_mut())?;
+    Ok(o)
+}
+
+/// [`gemm_at`] on operands already converted to fp16.
+pub(crate) fn gemm_at_h(
+    rt: &Rc<Runtime>,
+    g: &RowMajorGemmAt,
+    a: &HalfBuf,
+    b: &HalfBuf,
+) -> Result<CudaBuf, CudaError> {
+    let mut o = rt.alloc(g.c_len()?)?;
+    rt.blas.gemm_at_f16(g, a.buf(), b.buf(), o.buf_mut())?;
     Ok(o)
 }
 

@@ -697,3 +697,156 @@ fn train_tokenizer_extra_special_tokens() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// The `loss_scale` column of every log row (fp16 runs).
+fn scale_column(dir: &Path) -> Vec<String> {
+    fs::read_to_string(dir.join("log.csv"))
+        .unwrap()
+        .lines()
+        .map(|l| l.split(',').nth(7).unwrap_or("").to_string())
+        .collect()
+}
+
+/// `precision = fp16` bookkeeping, on any device (on the CPU the matmuls stay f32 and only the
+/// loss scaling runs): a poisoned gradient counts as an fp16 overflow (the step is skipped and
+/// the scale halves, without counting toward `max_skips`), the scale grows after
+/// `loss_scale_growth` clean steps, the scale is logged, and a run killed and resumed is
+/// bit-identical to one that never stopped because the checkpoint holds the scaler state.
+/// Switching an fp32 run to fp16 is refused.
+fn fp16_bookkeeping(device: &str) {
+    let dir = tmp(&format!("fp16-{}", device.replace(':', "")));
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let args = |out: &Path, extra: &[&str]| {
+        let mut a: Vec<String> = train_args(ds, out.to_str().unwrap())
+            .into_iter()
+            .map(String::from)
+            .collect();
+        for s in [
+            "--device",
+            device,
+            "--precision",
+            "fp16",
+            "--loss-scale-init",
+            "1024",
+            "--loss-scale-growth",
+            "3",
+            "--debug-nan-at",
+            "2,7",
+            "--max-skips",
+            "1",
+        ]
+        .iter()
+        .chain(extra)
+        {
+            a.push(s.to_string());
+        }
+        a
+    };
+    let run_s = |a: &[String]| ok(&a.iter().map(String::as_str).collect::<Vec<_>>());
+    let (full, cut) = (dir.join("full"), dir.join("cut"));
+    let out = run_s(&args(&full, &[]));
+    assert!(out.contains("precision fp16"), "{out}");
+    assert!(
+        out.contains("step 2: skipped, fp16 overflow at loss scale 1024")
+            && out.contains("loss scale now 512"),
+        "{out}"
+    );
+    assert!(out.contains("[2, 7]"), "{out}");
+    assert!(out.contains("fp16: final loss scale"), "{out}");
+    // the scale after each logged step (rows at steps 0, 2, 4, ..., 12): 1024 at the start;
+    // 512 after the overflow at step 2; still 512 at 4 (steps 3, 4 clean); 1024 at 6 (grew
+    // after the third clean step, 5); 512 at 8 (overflow at 7); 1024 at 10 (8, 9, 10 clean);
+    // 1024 at 12
+    let scales = scale_column(&full);
+    assert_eq!(scales[0], "loss_scale", "{scales:?}");
+    assert_eq!(
+        &scales[1..],
+        &["1024", "512", "512", "1024", "512", "1024", "1024"],
+        "{scales:?}"
+    );
+    let mut a = args(&cut, &["--stop-after", "6"]);
+    run_s(&a);
+    a = args(&cut, &[]);
+    let out = run_s(&a);
+    assert!(
+        out.contains("resumed from") && out.contains("at step 4"),
+        "{out}"
+    );
+    for f in ["ckpt.safetensors", "best.safetensors"] {
+        assert!(
+            fs::read(full.join(f)).unwrap() == fs::read(cut.join(f)).unwrap(),
+            "{f} differs between the uninterrupted and the resumed fp16 run"
+        );
+    }
+    assert_eq!(deterministic_log(&full), deterministic_log(&cut));
+    assert_eq!(scale_column(&full), scale_column(&cut));
+    let lf = deterministic_log(&full);
+    let val = |l: &str| l.split(',').nth(3).unwrap().parse::<f32>().unwrap();
+    assert!(val(&lf[1]) > val(&lf[7]) + 0.2, "{lf:?}");
+
+    // an fp32 checkpoint does not continue as fp16
+    let f32_run = dir.join("f32");
+    let mut a = train_args(ds, f32_run.to_str().unwrap());
+    a.extend(["--device", device, "--stop-after", "4"]);
+    ok(&a);
+    let mut a = train_args(ds, f32_run.to_str().unwrap());
+    a.extend(["--device", device, "--precision", "fp16"]);
+    let e = fails(&a);
+    assert!(e.contains("precision"), "{e}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fp16_loss_scaling_bookkeeping_and_resume_on_the_cpu() {
+    fp16_bookkeeping("cpu");
+}
+
+#[test]
+fn finetune_refuses_fp16() {
+    let e = fails(&[
+        "finetune",
+        "--base",
+        "b.safetensors",
+        "--sft-data",
+        "d.jsonl",
+        "--precision",
+        "fp16",
+    ]);
+    assert!(e.contains("fp32 only"), "{e}");
+}
+
+/// `precision = fp16` on the GPU (fp16 GEMMs on the tensor cores): the same bookkeeping and
+/// bit-identical resume, and the fp16 run's validation losses stay within 0.05 of the fp32 GPU
+/// run's at every evaluation (the two runs skip the same poisoned steps).
+#[cfg(feature = "cuda")]
+#[test]
+fn cli_gpu_fp16_training_resumes_bit_identically_and_tracks_fp32() {
+    fp16_bookkeeping("cuda");
+    let dir = tmp("fp16-vs-fp32");
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let run = |out: &Path, fp16: bool| {
+        let mut a = train_args(ds, out.to_str().unwrap());
+        a.extend(["--device", "cuda", "--steps", "24", "--eval-interval", "4"]);
+        if fp16 {
+            a.extend(["--precision", "fp16"]);
+        }
+        ok(&a);
+        let vals: Vec<f32> = deterministic_log(out)
+            .iter()
+            .skip(1)
+            .filter_map(|l| l.split(',').nth(3).and_then(|v| v.parse().ok()))
+            .collect();
+        vals
+    };
+    let v32 = run(&dir.join("fp32"), false);
+    let v16 = run(&dir.join("fp16"), true);
+    eprintln!("validation losses fp32 {v32:?}\nvalidation losses fp16 {v16:?}");
+    assert_eq!(v32.len(), v16.len());
+    for (a, b) in v32.iter().zip(&v16) {
+        assert!((a - b).abs() < 0.05, "fp32 {v32:?} vs fp16 {v16:?}");
+    }
+    assert!(v16.last().unwrap() < &(v16[0] - 0.3), "{v16:?}");
+    let _ = fs::remove_dir_all(&dir);
+}

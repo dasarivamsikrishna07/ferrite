@@ -17,7 +17,9 @@
 //! dispatches on its operands' device at the kernel boundary. Operands on different devices are a
 //! panic, never an implicit copy. Every op has a GPU implementation. [`optim`] holds the
 //! optimizer primitives (fused AdamW, per-tensor gradient norms, gradient scaling) that let
-//! ferrite-nn's optimizer run on the device too.
+//! ferrite-nn's optimizer run on the device too. [`precision`] switches GPU matrix products to
+//! fp16 operands with f32 accumulation (tensor cores; mixed precision, M8) while every tensor
+//! stays f32.
 //!
 //! In-place safety: [`Tensor::update_data`] bumps a per-tensor version counter. Ops record the
 //! versions of the tensors their backward reads, and backward fails with
@@ -40,10 +42,14 @@ pub mod kernels;
 mod ops;
 mod ops_ext;
 pub mod optim;
+pub mod precision;
 pub mod safetensors;
 mod tensor;
 
 pub use device::{Device, cuda_memory_info, cuda_synchronize};
 pub use error::{AutogradError, DeviceError, ShapeError};
 pub use optim::{AdamWHyper, grad_squared_norms};
+pub use precision::{
+    MatmulPrecision, matmul_precision, set_matmul_precision, with_matmul_precision,
+};
 pub use tensor::{Tensor, checked_numel, is_grad_enabled, no_grad};

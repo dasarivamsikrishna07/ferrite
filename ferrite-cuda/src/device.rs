@@ -18,6 +18,7 @@ use std::rc::Rc;
 
 use crate::error::{CudaError, Result};
 use crate::ffi::{self, CUcontext, CUdevice, CUdeviceptr, CUevent, CUresult, CUstream};
+use crate::half::F16;
 
 /// Turn a `CUresult` into `Ok(())` or a [`CudaError::Driver`] with the driver's name and
 /// description of the code.
@@ -262,15 +263,19 @@ mod sealed {
     impl Sealed for f32 {}
     impl Sealed for u32 {}
     impl Sealed for i32 {}
+    impl Sealed for crate::half::F16 {}
 }
 
-/// Element types a [`DeviceBuffer`] can hold: plain 4-byte values for which every bit pattern is
-/// valid, so copying raw device memory into them is always sound. Sealed.
+/// Element types a [`DeviceBuffer`] can hold: plain 4-byte values (`f32`, `u32`, `i32`) or
+/// 2-byte fp16 values ([`F16`]), for which every bit pattern is valid, so copying raw device
+/// memory into them is always sound. Sealed.
 pub trait DeviceCopy: sealed::Sealed + Copy + Default + 'static {}
 const _: () = assert!(size_of::<f32>() == 4 && size_of::<u32>() == 4 && size_of::<i32>() == 4);
+const _: () = assert!(size_of::<F16>() == 2);
 impl DeviceCopy for f32 {}
 impl DeviceCopy for u32 {}
 impl DeviceCopy for i32 {}
+impl DeviceCopy for F16 {}
 
 /// An owned, typed allocation in device memory (`len` elements of `T`), freed on drop.
 ///
@@ -327,7 +332,15 @@ impl<T: DeviceCopy> DeviceBuffer<T> {
             return Ok(());
         }
         self.ctx.bind()?;
-        // SAFETY: `len` 4-byte words (every DeviceCopy type is 4 bytes) inside the allocation.
+        if size_of::<T>() == 2 {
+            // SAFETY: `len` 2-byte words inside the allocation (an F16 buffer).
+            return check(
+                unsafe { ffi::cuMemsetD16Async(self.ptr, 0, self.len, stream.raw()) },
+                "cuMemsetD16Async",
+            );
+        }
+        // SAFETY: `len` 4-byte words inside the allocation (every other DeviceCopy type is 4
+        // bytes).
         check(
             unsafe { ffi::cuMemsetD32Async(self.ptr, 0, self.len, stream.raw()) },
             "cuMemsetD32Async",

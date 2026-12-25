@@ -9,7 +9,9 @@ use ferrite_cuda::gemm::{RowMajorGemm, RowMajorGemmAt};
 use ferrite_cuda::geom::ReduceGeom;
 use ferrite_cuda::ops::{BinaryOp, EmbeddingGroups, SliceCopy, Targets, UnaryOp};
 
-use super::ops::{bin, gemm, permute_buf, scale_buf, unary_op};
+use super::ops::{
+    bin, fp16_gemms, gemm, gemm_at, gemm_at_h, gemm_h, half, permute_buf, scale_buf, unary_op,
+};
 use super::{CudaBuf, Runtime, accumulate, accumulate_ref, dbuf, last_dim, ok, saved, split_dims};
 use crate::device::Storage;
 use crate::kernels;
@@ -134,72 +136,95 @@ pub(crate) fn run(op: &Op, out: &Tensor, g: &CudaBuf) {
             b_batched,
         } => {
             let (batch, m, k, n, b_batched) = (*batch, *m, *k, *n, *b_batched);
-            if a.is_tracked() {
-                // dA = dC · Bᵀ, B as stored ([K, N] or [batch, K, N]) read transposed
-                let ga = RowMajorGemm {
+            // dA = dC · Bᵀ, B as stored ([K, N] or [batch, K, N]) read transposed
+            let ga = RowMajorGemm {
+                batch,
+                m,
+                n: k,
+                k: n,
+                trans_b: true,
+                b_batched,
+            };
+            // dB = Aᵀ · dC per batch entry, or summed over the batch for a shared B (the batch
+            // folds into the contraction: [batch·M, K]ᵀ · [batch·M, N])
+            let gb = if b_batched {
+                RowMajorGemmAt {
                     batch,
-                    m,
-                    n: k,
-                    k: n,
-                    trans_b: true,
-                    b_batched,
-                };
-                accumulate(a, ok(gemm(&rt, &ga, g, &dbuf(b)), what));
-            }
-            if b.is_tracked() {
-                // dB = Aᵀ · dC per batch entry, or summed over the batch for a shared B (the
-                // batch folds into the contraction: [batch·M, K]ᵀ · [batch·M, N])
-                let gb = if b_batched {
-                    RowMajorGemmAt {
-                        batch,
-                        m: k,
-                        n,
-                        k: m,
-                    }
-                } else {
-                    RowMajorGemmAt {
-                        batch: 1,
-                        m: k,
-                        n,
-                        k: batch * m,
-                    }
-                };
-                let run = || -> Result<CudaBuf, CudaError> {
-                    let mut o = rt.alloc(gb.c_len()?)?;
-                    rt.blas.gemm_at(&gb, dbuf(a).buf(), g.buf(), o.buf_mut())?;
-                    Ok(o)
-                };
-                accumulate(b, ok(run(), what));
+                    m: k,
+                    n,
+                    k: m,
+                }
+            } else {
+                RowMajorGemmAt {
+                    batch: 1,
+                    m: k,
+                    n,
+                    k: batch * m,
+                }
+            };
+            if fp16_gemms() {
+                // mixed precision: the output gradient is converted to fp16 once for both GEMMs
+                let gh = ok(half(&rt, g), what);
+                if a.is_tracked() {
+                    let run = || -> Result<CudaBuf, CudaError> {
+                        gemm_h(&rt, &ga, &gh, &half(&rt, &dbuf(b))?)
+                    };
+                    accumulate(a, ok(run(), what));
+                }
+                if b.is_tracked() {
+                    let run = || -> Result<CudaBuf, CudaError> {
+                        gemm_at_h(&rt, &gb, &half(&rt, &dbuf(a))?, &gh)
+                    };
+                    accumulate(b, ok(run(), what));
+                }
+            } else {
+                if a.is_tracked() {
+                    accumulate(a, ok(gemm(&rt, &ga, g, &dbuf(b)), what));
+                }
+                if b.is_tracked() {
+                    accumulate(b, ok(gemm_at(&rt, &gb, &dbuf(a), g), what));
+                }
             }
         }
         Op::MatMulT { a, b, rows, k, n } => {
             let (rows, k, n) = (*rows, *k, *n);
-            if a.is_tracked() {
-                // out = a · bᵀ:  da = g · b (b is [n, k]: a plain product)
-                let ga = RowMajorGemm {
-                    batch: 1,
-                    m: rows,
-                    n: k,
-                    k: n,
-                    trans_b: false,
-                    b_batched: false,
-                };
-                accumulate(a, ok(gemm(&rt, &ga, g, &dbuf(b)), what));
-            }
-            if b.is_tracked() {
-                // db = gᵀ · a: [rows, n]ᵀ · [rows, k]
-                let gb = RowMajorGemmAt {
-                    batch: 1,
-                    m: n,
-                    n: k,
-                    k: rows,
-                };
-                let run = || -> Result<CudaBuf, CudaError> {
-                    let mut o = rt.alloc(gb.c_len()?)?;
-                    rt.blas.gemm_at(&gb, g.buf(), dbuf(a).buf(), o.buf_mut())?;
-                    Ok(o)
-                };
-                accumulate(b, ok(run(), what));
+            // out = a · bᵀ:  da = g · b (b is [n, k]: a plain product)
+            let ga = RowMajorGemm {
+                batch: 1,
+                m: rows,
+                n: k,
+                k: n,
+                trans_b: false,
+                b_batched: false,
+            };
+            // db = gᵀ · a: [rows, n]ᵀ · [rows, k]
+            let gb = RowMajorGemmAt {
+                batch: 1,
+                m: n,
+                n: k,
+                k: rows,
+            };
+            if fp16_gemms() {
+                let gh = ok(half(&rt, g), what);
+                if a.is_tracked() {
+                    let run = || -> Result<CudaBuf, CudaError> {
+                        gemm_h(&rt, &ga, &gh, &half(&rt, &dbuf(b))?)
+                    };
+                    accumulate(a, ok(run(), what));
+                }
+                if b.is_tracked() {
+                    let run = || -> Result<CudaBuf, CudaError> {
+                        gemm_at_h(&rt, &gb, &gh, &half(&rt, &dbuf(a))?)
+                    };
+                    accumulate(b, ok(run(), what));
+                }
+            } else {
+                if a.is_tracked() {
+                    accumulate(a, ok(gemm(&rt, &ga, g, &dbuf(b)), what));
+                }
+                if b.is_tracked() {
+                    accumulate(b, ok(gemm_at(&rt, &gb, g, &dbuf(a)), what));
+                }
             }
         }
         Op::Permute { a, perm } => {

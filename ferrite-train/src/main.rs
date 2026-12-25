@@ -367,6 +367,9 @@ fn report(s: &ferrite_train::Summary, out: &str, what: &str) {
             s.skipped
         );
     }
+    if let Some(scale) = s.loss_scale {
+        println!("fp16: final loss scale {scale}");
+    }
 }
 
 fn cmd_merge(args: &[String]) -> Result<(), String> {

@@ -456,6 +456,7 @@ pub fn finetune(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary,
         params: model.trainable_parameter_count(),
         tokens_per_s: tps,
         stopped,
+        loss_scale: None,
     };
     if start >= cfg.steps {
         say(&format!(

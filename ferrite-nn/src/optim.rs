@@ -442,6 +442,66 @@ fn clip_on_device(params: &[Tensor], max_norm: f32) -> Result<f32, NonFiniteGrad
     Ok(norm)
 }
 
+/// [`clip_grad_norm`] for gradients of a loss that was multiplied by `loss_scale` (dynamic loss
+/// scaling, see [`crate::amp`]): unscale, then clip, in one pass over the gradients.
+///
+/// The norm of the *scaled* gradients is computed exactly as [`clip_grad_norm`] computes it
+/// (on the device for GPU parameters); the true norm is that divided by `loss_scale`. If it is
+/// not finite (a gradient holds a NaN or an infinity: with fp16 GEMMs, usually an fp16 overflow
+/// caused by too large a scale) the gradients are **left untouched** and [`NonFiniteGrad`] is
+/// returned, so the caller skips the step and lowers the scale. Otherwise every gradient is
+/// multiplied once by `(1 / loss_scale) · c`, where `c = max_norm / (norm + 1e-6)` if the true
+/// norm exceeds `max_norm` and 1 otherwise: the same as unscaling first and then calling
+/// [`clip_grad_norm`], up to f32 rounding. Returns the true (unscaled) norm before clipping.
+///
+/// With `loss_scale == 1` this is [`clip_grad_norm`], bit for bit.
+///
+/// # Panics
+/// If `loss_scale` is not a positive finite number, or computing the norm on a GPU fails.
+pub fn clip_grad_norm_scaled(
+    params: &[Tensor],
+    max_norm: f32,
+    loss_scale: f32,
+) -> Result<f32, NonFiniteGrad> {
+    assert!(
+        loss_scale.is_finite() && loss_scale > 0.0,
+        "clip_grad_norm_scaled: loss scale {loss_scale} must be positive and finite"
+    );
+    if loss_scale == 1.0 {
+        return clip_grad_norm(params, max_norm);
+    }
+    // per-parameter sums of squares of the scaled gradients (device or host, as clip_grad_norm)
+    let sq: Vec<Option<f64>> = if any_on_gpu(params) {
+        live_squared_norms(params)
+    } else {
+        params
+            .iter()
+            .map(|p| live_grad(p).map(|g| g.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>()))
+            .collect()
+    };
+    let (scaled, mut bad) = norm_from_squares(&sq);
+    let norm = scaled / loss_scale;
+    if !scaled.is_finite() {
+        if bad.is_empty() {
+            // every value is finite but the scaled norm overflowed f32: report every parameter
+            bad = (0..params.len()).filter(|&i| sq[i].is_some()).collect();
+        }
+        return Err(NonFiniteGrad { norm, params: bad });
+    }
+    let clip = if norm > max_norm {
+        max_norm / (norm + 1e-6)
+    } else {
+        1.0
+    };
+    let factor = clip / loss_scale;
+    for (p, q) in params.iter().zip(&sq) {
+        if q.is_some() {
+            p.scale_grad(factor);
+        }
+    }
+    Ok(norm)
+}
+
 /// Linear warmup to `max_lr`, then cosine decay to `min_lr` at `total_steps`.
 pub fn cosine_lr(step: u64, warmup: u64, total_steps: u64, max_lr: f32, min_lr: f32) -> f32 {
     if step < warmup {

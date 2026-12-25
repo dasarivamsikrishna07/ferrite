@@ -21,3 +21,7 @@ ferrite-core = { path = "../ferrite-core" }
 [[example]]
 name = "bench_cuda"
 required-features = ["cuda"]
+
+[[example]]
+name = "bench_gemm_f16"
+required-features = ["cuda"]

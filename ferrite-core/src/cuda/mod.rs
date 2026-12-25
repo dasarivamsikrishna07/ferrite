@@ -11,6 +11,8 @@
 //!   slow and synchronising). Reuse is safe because all work is on one stream: a later kernel
 //!   that writes a recycled buffer runs after every earlier kernel that read it. On an
 //!   out-of-memory error the free lists are released (after a sync) and the allocation retried.
+//! - **fp16 operands** of the mixed-precision GEMMs ([`HalfBuf`], `crate::precision`) are
+//!   short-lived conversions with their own free lists, recycled the same way.
 //! - **Index buffers** (token ids, cross-entropy targets, embedding groups) are `u32` buffers
 //!   outside the free lists. They are kept alive until the next synchronisation instead of being
 //!   freed while a queued kernel may still read them.
@@ -27,7 +29,7 @@ use std::cell::{Ref, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use ferrite_cuda::{Blas, Context, CudaError, DeviceBuffer, Kernels, Stream};
+use ferrite_cuda::{Blas, Context, CudaError, DeviceBuffer, F16, Kernels, Stream};
 
 use crate::device::{Device, Storage};
 use crate::error::DeviceError;
@@ -45,6 +47,8 @@ pub(crate) struct Runtime {
     pub(crate) kernels: Kernels,
     /// Free device allocations by element count.
     pool: RefCell<HashMap<usize, Vec<DeviceBuffer<f32>>>>,
+    /// Free fp16 allocations by element count (GEMM operand conversions).
+    half_pool: RefCell<HashMap<usize, Vec<DeviceBuffer<F16>>>>,
     /// Objects owning device memory that queued kernels may still read (see the module docs).
     retired: RefCell<Vec<Box<dyn Any>>>,
     ctx: Rc<Context>,
@@ -72,6 +76,7 @@ pub(crate) fn runtime(ordinal: usize) -> Result<Rc<Runtime>, CudaError> {
             blas,
             kernels,
             pool: RefCell::new(HashMap::new()),
+            half_pool: RefCell::new(HashMap::new()),
             retired: RefCell::new(Vec::new()),
             ctx,
         });
@@ -108,6 +113,29 @@ impl Runtime {
             },
         };
         Ok(CudaBuf {
+            buf,
+            rt: Rc::clone(self),
+        })
+    }
+
+    /// `n` fp16 values of uninitialised device memory (a recycled allocation when one fits),
+    /// with the same out-of-memory retry as [`Runtime::alloc`].
+    pub(crate) fn alloc_half(self: &Rc<Self>, n: usize) -> Result<HalfBuf, CudaError> {
+        let reused = self.half_pool.borrow_mut().get_mut(&n).and_then(Vec::pop);
+        let buf = match reused {
+            Some(b) => b,
+            None => match DeviceBuffer::uninit(&self.ctx, n) {
+                Ok(b) => b,
+                Err(e) if is_out_of_memory(&e) => {
+                    self.release_cached()?;
+                    // the request in f32 words, for the message
+                    DeviceBuffer::uninit(&self.ctx, n)
+                        .map_err(|e| self.describe_out_of_memory(e, n.div_ceil(2)))?
+                }
+                Err(e) => return Err(e),
+            },
+        };
+        Ok(HalfBuf {
             buf,
             rt: Rc::clone(self),
         })
@@ -198,6 +226,7 @@ impl Runtime {
         self.stream.synchronize()?;
         self.synchronized();
         self.pool.borrow_mut().clear();
+        self.half_pool.borrow_mut().clear();
         Ok(())
     }
 
@@ -209,6 +238,19 @@ impl Runtime {
             Ok(mut pool) => pool.entry(b.len()).or_default().push(b),
             // only possible while `alloc` holds the pool, which never drops a CudaBuf; freeing
             // directly is the fallback (cuMemFree), after draining the stream
+            Err(_) => {
+                let _ = self.stream.synchronize();
+                drop(b);
+            }
+        }
+    }
+
+    fn recycle_half(&self, b: DeviceBuffer<F16>) {
+        if b.is_empty() {
+            return;
+        }
+        match self.half_pool.try_borrow_mut() {
+            Ok(mut pool) => pool.entry(b.len()).or_default().push(b),
             Err(_) => {
                 let _ = self.stream.synchronize();
                 drop(b);
@@ -279,6 +321,32 @@ impl Drop for CudaBuf {
         if let Ok(empty) = DeviceBuffer::uninit(self.buf.context(), 0) {
             let b = std::mem::replace(&mut self.buf, empty);
             self.rt.recycle(b);
+        }
+    }
+}
+
+/// fp16 device memory: one operand of a mixed-precision GEMM, converted from an f32 tensor.
+/// Dropping it returns the allocation to the runtime's fp16 free list (see the module docs).
+pub(crate) struct HalfBuf {
+    buf: DeviceBuffer<F16>,
+    rt: Rc<Runtime>,
+}
+
+impl HalfBuf {
+    pub(crate) fn buf(&self) -> &DeviceBuffer<F16> {
+        &self.buf
+    }
+
+    pub(crate) fn buf_mut(&mut self) -> &mut DeviceBuffer<F16> {
+        &mut self.buf
+    }
+}
+
+impl Drop for HalfBuf {
+    fn drop(&mut self) {
+        if let Ok(empty) = DeviceBuffer::uninit(self.buf.context(), 0) {
+            let b = std::mem::replace(&mut self.buf, empty);
+            self.rt.recycle_half(b);
         }
     }
 }

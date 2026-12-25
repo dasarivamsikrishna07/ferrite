@@ -19,8 +19,9 @@ pub const KERNEL_NAMES: [&str; 8] = [
 ];
 
 /// The `extern "C"` kernels of `ops.cu` (M7 steps 2 and 3: what ferrite-core's device tensors and
-/// ferrite-nn's device optimizer need), in the order `ops.rs` indexes them.
-pub const OP_KERNEL_NAMES: [&str; 30] = [
+/// ferrite-nn's device optimizer need; M8: the fp16 conversions), in the order `ops.rs` indexes
+/// them.
+pub const OP_KERNEL_NAMES: [&str; 32] = [
     "ferrite_binary",
     "ferrite_reduce_bcast",
     "ferrite_unary",
@@ -51,6 +52,8 @@ pub const OP_KERNEL_NAMES: [&str; 30] = [
     "ferrite_sum_finish_f64",
     "ferrite_scale_inplace",
     "ferrite_max_dim",
+    "ferrite_to_f16",
+    "ferrite_f16_to_f32",
 ];
 
 /// Threads per block for elementwise kernels.

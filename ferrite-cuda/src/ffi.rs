@@ -8,7 +8,7 @@
 
 #![allow(non_camel_case_types)] // keep the C type names
 
-use std::ffi::{c_char, c_int, c_uint, c_void};
+use std::ffi::{c_char, c_int, c_uint, c_ushort, c_void};
 
 pub type CUresult = c_int;
 pub type CUdevice = c_int;
@@ -67,6 +67,12 @@ unsafe extern "C" {
         bytes: usize,
         stream: CUstream,
     ) -> CUresult;
+    pub fn cuMemsetD16Async(
+        dst: CUdeviceptr,
+        value: c_ushort,
+        n: usize,
+        stream: CUstream,
+    ) -> CUresult;
     pub fn cuMemsetD32Async(
         dst: CUdeviceptr,
         value: c_uint,
@@ -108,6 +114,18 @@ unsafe extern "C" {
 pub type cublasStatus_t = c_int;
 pub type cublasHandle_t = *mut c_void;
 pub const CUBLAS_STATUS_SUCCESS: cublasStatus_t = 0;
+
+/// `cudaDataType_t` (library_types.h).
+pub type cudaDataType_t = c_int;
+pub const CUDA_R_32F: cudaDataType_t = 0;
+pub const CUDA_R_16F: cudaDataType_t = 2;
+/// `cublasComputeType_t` (cublas_api.h).
+pub type cublasComputeType_t = c_int;
+/// f32 accumulation (and f32 `alpha` / `beta`), whatever the input type.
+pub const CUBLAS_COMPUTE_32F: cublasComputeType_t = 68;
+/// `cublasGemmAlgo_t`: let cuBLAS choose (tensor cores for fp16 inputs where it can).
+pub type cublasGemmAlgo_t = c_int;
+pub const CUBLAS_GEMM_DEFAULT: cublasGemmAlgo_t = -1;
 
 unsafe extern "C" {
     pub fn cublasCreate_v2(handle: *mut cublasHandle_t) -> cublasStatus_t;
@@ -152,6 +170,54 @@ unsafe extern "C" {
         ldc: c_int,
         stride_c: i64,
         batch_count: c_int,
+    ) -> cublasStatus_t;
+    #[allow(clippy::too_many_arguments)]
+    pub fn cublasGemmEx(
+        handle: cublasHandle_t,
+        transa: c_int,
+        transb: c_int,
+        m: c_int,
+        n: c_int,
+        k: c_int,
+        alpha: *const c_void,
+        a: *const c_void,
+        a_type: cudaDataType_t,
+        lda: c_int,
+        b: *const c_void,
+        b_type: cudaDataType_t,
+        ldb: c_int,
+        beta: *const c_void,
+        c: *mut c_void,
+        c_type: cudaDataType_t,
+        ldc: c_int,
+        compute_type: cublasComputeType_t,
+        algo: cublasGemmAlgo_t,
+    ) -> cublasStatus_t;
+    #[allow(clippy::too_many_arguments)]
+    pub fn cublasGemmStridedBatchedEx(
+        handle: cublasHandle_t,
+        transa: c_int,
+        transb: c_int,
+        m: c_int,
+        n: c_int,
+        k: c_int,
+        alpha: *const c_void,
+        a: *const c_void,
+        a_type: cudaDataType_t,
+        lda: c_int,
+        stride_a: i64,
+        b: *const c_void,
+        b_type: cudaDataType_t,
+        ldb: c_int,
+        stride_b: i64,
+        beta: *const c_void,
+        c: *mut c_void,
+        c_type: cudaDataType_t,
+        ldc: c_int,
+        stride_c: i64,
+        batch_count: c_int,
+        compute_type: cublasComputeType_t,
+        algo: cublasGemmAlgo_t,
     ) -> cublasStatus_t;
 }
 

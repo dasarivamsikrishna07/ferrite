@@ -19,7 +19,7 @@ use ferrite_nn::{Gpt, SamplingConfig};
 use ferrite_tok::Tokenizer;
 
 pub use config::TrainConfig;
-pub use trainer::{Summary, accumulate, train};
+pub use trainer::{Summary, accumulate, accumulate_scaled, train};
 
 /// Load a tokenizer: a directory holding GPT-2's `vocab.json` + `merges.txt`, or a ferrite-tok
 /// JSON file.

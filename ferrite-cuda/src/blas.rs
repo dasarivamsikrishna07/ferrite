@@ -1,13 +1,17 @@
-//! cuBLAS SGEMM for row-major Ferrite matrices. The layout mapping (why the operands swap and
-//! nothing is transposed in memory) is in [`crate::gemm`] and is tested on the CPU.
+//! cuBLAS GEMMs for row-major Ferrite matrices: SGEMM (f32 everywhere) and, for mixed precision
+//! (M8), `cublasGemmEx` with fp16 operands, f32 accumulation (`CUBLAS_COMPUTE_32F`) and an f32
+//! result, which runs on the tensor cores of Volta and later GPUs (the T4 is Turing, sm_75). The
+//! layout mapping (why the operands swap and nothing is transposed in memory) is in
+//! [`crate::gemm`] and is tested on the CPU; it is the same for both element types.
 
-use std::ffi::{CStr, c_int};
+use std::ffi::{CStr, c_int, c_void};
 use std::rc::Rc;
 
-use crate::device::{DeviceBuffer, Stream};
+use crate::device::{Context, DeviceBuffer, Stream};
 use crate::error::{CudaError, Result};
 use crate::ffi::{self, cublasHandle_t, cublasStatus_t};
 use crate::gemm::{CublasGemm, RowMajorGemm, RowMajorGemmAt};
+use crate::half::F16;
 
 fn blas_check(code: cublasStatus_t, call: &'static str) -> Result<()> {
     if code == ffi::CUBLAS_STATUS_SUCCESS {
@@ -110,7 +114,7 @@ impl<'s> Blas<'s> {
                 )));
             }
         }
-        self.check_ctx(&[a, b, &*c])?;
+        self.check_ctx(&[a.context(), b.context(), c.context()])?;
         if c.is_empty() {
             return Ok(()); // batch, M or N is 0
         }
@@ -120,6 +124,59 @@ impl<'s> Blas<'s> {
         }
         // cuBLAS's first operand is our B, its second is our A (crate::gemm explains why)
         self.run(&g.cublas_call()?, b, a, c)
+    }
+
+    /// [`Blas::gemm`] with fp16 operands: `c = a · op(b)` with `a` and `b` in fp16, products and
+    /// sums in f32 (`CUBLAS_COMPUTE_32F`), `c` written in f32. cuBLAS uses tensor cores for it.
+    /// Each output differs from the f32 GEMM of the *rounded* operands only by summation order;
+    /// the rounding of the operands to fp16 (relative 2⁻¹¹ each) is the caller's.
+    /// Errors as [`Blas::gemm`].
+    pub fn gemm_f16(
+        &self,
+        g: &RowMajorGemm,
+        a: &DeviceBuffer<F16>,
+        b: &DeviceBuffer<F16>,
+        c: &mut DeviceBuffer<f32>,
+    ) -> Result<()> {
+        check_lens(
+            "gemm_f16",
+            g,
+            [a.len(), b.len(), c.len()],
+            [g.a_len()?, g.b_len()?, g.c_len()?],
+        )?;
+        self.check_ctx(&[a.context(), b.context(), c.context()])?;
+        if c.is_empty() {
+            return Ok(());
+        }
+        if g.k == 0 {
+            return c.fill_zero(self.stream());
+        }
+        self.run_f16(&g.cublas_call()?, b, a, c)
+    }
+
+    /// [`Blas::gemm_at`] with fp16 operands, f32 accumulation and an f32 result (see
+    /// [`Blas::gemm_f16`]).
+    pub fn gemm_at_f16(
+        &self,
+        g: &RowMajorGemmAt,
+        a: &DeviceBuffer<F16>,
+        b: &DeviceBuffer<F16>,
+        c: &mut DeviceBuffer<f32>,
+    ) -> Result<()> {
+        check_lens(
+            "gemm_at_f16",
+            g,
+            [a.len(), b.len(), c.len()],
+            [g.a_len()?, g.b_len()?, g.c_len()?],
+        )?;
+        self.check_ctx(&[a.context(), b.context(), c.context()])?;
+        if c.is_empty() {
+            return Ok(());
+        }
+        if g.k == 0 {
+            return c.fill_zero(self.stream());
+        }
+        self.run_f16(&g.cublas_call()?, b, a, c)
     }
 
     /// `c = aᵀ · b` in row-major layout, shapes per `g` (see [`RowMajorGemmAt`]): the weight
@@ -142,7 +199,7 @@ impl<'s> Blas<'s> {
                 )));
             }
         }
-        self.check_ctx(&[a, b, &*c])?;
+        self.check_ctx(&[a.context(), b.context(), c.context()])?;
         if c.is_empty() {
             return Ok(());
         }
@@ -152,13 +209,98 @@ impl<'s> Blas<'s> {
         self.run(&g.cublas_call()?, b, a, c)
     }
 
-    fn check_ctx(&self, bufs: &[&DeviceBuffer<f32>]) -> Result<()> {
-        for buf in bufs {
-            if !Rc::ptr_eq(buf.context(), self.stream().context()) {
+    fn check_ctx(&self, ctxs: &[&Rc<Context>]) -> Result<()> {
+        for ctx in ctxs {
+            if !Rc::ptr_eq(ctx, self.stream().context()) {
                 return Err(CudaError::invalid("gemm: buffer from another context"));
             }
         }
         Ok(())
+    }
+
+    /// [`Blas::run`] through `cublasGemmEx` / `cublasGemmStridedBatchedEx`: fp16 operands, f32
+    /// compute type and f32 result.
+    fn run_f16(
+        &self,
+        call: &CublasGemm,
+        first: &DeviceBuffer<F16>,
+        second: &DeviceBuffer<F16>,
+        c: &mut DeviceBuffer<f32>,
+    ) -> Result<()> {
+        // CUBLAS_COMPUTE_32F takes f32 alpha and beta
+        let (alpha, beta) = (1.0f32, 0.0f32);
+        let (pa, pb, pc) = (
+            first.device_ptr() as *const c_void,
+            second.device_ptr() as *const c_void,
+            c.device_ptr() as *mut c_void,
+        );
+        let (pal, pbe) = (
+            &alpha as *const f32 as *const c_void,
+            &beta as *const f32 as *const c_void,
+        );
+        self.stream().context().bind()?;
+        if call.batch == 1 {
+            // SAFETY: live device allocations of the lengths the public wrappers checked against
+            // `call` (fp16 operands, an f32 result), which is exactly what (m, n, k, ld*) address.
+            blas_check(
+                unsafe {
+                    ffi::cublasGemmEx(
+                        self.handle,
+                        call.transa.raw(),
+                        call.transb.raw(),
+                        call.m,
+                        call.n,
+                        call.k,
+                        pal,
+                        pa,
+                        ffi::CUDA_R_16F,
+                        call.lda,
+                        pb,
+                        ffi::CUDA_R_16F,
+                        call.ldb,
+                        pbe,
+                        pc,
+                        ffi::CUDA_R_32F,
+                        call.ldc,
+                        ffi::CUBLAS_COMPUTE_32F,
+                        ffi::CUBLAS_GEMM_DEFAULT,
+                    )
+                },
+                "cublasGemmEx",
+            )
+        } else {
+            // SAFETY: as above, with `batch` matrices at the given strides (in elements).
+            blas_check(
+                unsafe {
+                    ffi::cublasGemmStridedBatchedEx(
+                        self.handle,
+                        call.transa.raw(),
+                        call.transb.raw(),
+                        call.m,
+                        call.n,
+                        call.k,
+                        pal,
+                        pa,
+                        ffi::CUDA_R_16F,
+                        call.lda,
+                        call.stride_a,
+                        pb,
+                        ffi::CUDA_R_16F,
+                        call.ldb,
+                        call.stride_b,
+                        pbe,
+                        pc,
+                        ffi::CUDA_R_32F,
+                        call.ldc,
+                        call.stride_c,
+                        call.batch,
+                        ffi::CUBLAS_COMPUTE_32F,
+                        ffi::CUBLAS_GEMM_DEFAULT,
+                    )
+                },
+                "cublasGemmStridedBatchedEx",
+            )
+        }
     }
 
     /// Run `call` with cuBLAS operands `first`, `second` into `c` (lengths already validated
@@ -230,6 +372,23 @@ impl<'s> Blas<'s> {
             )
         }
     }
+}
+
+/// Error unless each buffer has the element count the GEMM shape needs (`a`, `b`, `c`).
+fn check_lens(
+    what: &str,
+    g: &impl std::fmt::Debug,
+    got: [usize; 3],
+    want: [usize; 3],
+) -> Result<()> {
+    for ((buf, want), name) in got.into_iter().zip(want).zip(["a", "b", "c"]) {
+        if buf != want {
+            return Err(CudaError::invalid(format!(
+                "{what} {g:?}: `{name}` has {buf} elements, expected {want}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 impl Blas<'static> {

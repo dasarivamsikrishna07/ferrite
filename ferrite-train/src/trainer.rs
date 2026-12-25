@@ -14,13 +14,14 @@
 //! # Resume
 //!
 //! If `ckpt.safetensors` exists the run continues from it. It must have been written with the
-//! same trajectory settings ([`crate::config::TRAJECTORY_KEYS`]) and the same dataset (manifest
+//! same trajectory settings ([`crate::config::TRAJECTORY_KEYS`], plus the precision keys of an
+//! fp16 run: [`TrainConfig::trajectory`]) and the same dataset (manifest
 //! fingerprint); otherwise the command fails with the differing values. Because the sampler is a
 //! pure function of `(data_seed, step, row)` and the checkpoint holds the weights, both AdamW
-//! moments, the Adam step counters, the skipped steps, the best validation loss and the partial
-//! log-window sums, a run killed at any point and resumed produces the same weights and the
-//! same logged losses as one that never stopped (the `resume_is_bit_identical` test compares
-//! the checkpoint files byte for byte). `tokens_per_s` and `elapsed_s` are wall-clock and differ.
+//! moments, the Adam step counters, the skipped steps, the loss scaler (fp16), the best
+//! validation loss and the partial log-window sums, a run killed at any point and resumed
+//! produces the same weights and the same logged losses as one that never stopped (the
+//! `resume_is_bit_identical` test compares the checkpoint files byte for byte). `tokens_per_s` and `elapsed_s` are wall-clock and differ.
 //!
 //! # Gradient accumulation
 //!
@@ -41,18 +42,43 @@
 //! device resumes on the other (`device` is not a trajectory key; resuming on the same device
 //! is bit-identical, on the other it continues within rounding). Samples are generated on the
 //! CPU (the KV cache is CPU-only): the model is copied to the host for the sample and back.
+//!
+//! # Precision
+//!
+//! `precision = fp16` (milestone M8) runs every GPU matmul with fp16 operands and f32
+//! accumulation on the tensor cores (`ferrite_core::precision`, set for the whole run including
+//! evaluation); parameters, gradients, the AdamW moments and activations stay f32. Each step:
+//!
+//! 1. the micro-batch losses are multiplied by the dynamic loss scale `S` (and `1 / grad_accum`)
+//!    before `backward`, so small gradients survive their rounding to fp16;
+//! 2. [`ferrite_nn::clip_grad_norm_scaled`] computes the norm of the scaled gradients; if it is
+//!    finite it unscales (`1 / S`) and clips them in one pass and AdamW steps;
+//! 3. otherwise the step is **skipped** (nothing changes, as for any non-finite step) and `S`
+//!    halves; after `loss_scale_growth` finite steps in a row `S` doubles
+//!    ([`ferrite_nn::LossScaler`]).
+//!
+//! An overflow skip is recorded in the skipped-step list but does not count toward `max_skips`
+//! unless `S` is already at its floor of 1 (then the non-finite gradient is not an fp16 overflow
+//! the scaler can fix). `log.csv` gains a `loss_scale` column (the scale after the row's step),
+//! and the checkpoint stores the scaler state, so an fp16 run resumes bit-identically. `precision`
+//! and the two loss-scale keys are part of an fp16 run's trajectory
+//! ([`TrainConfig::trajectory`]): an fp32 checkpoint does not resume as fp16 or the reverse. On
+//! the CPU the matmuls stay f32 and only the loss scaling runs (useful for testing the
+//! bookkeeping).
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ferrite_core::{Device, DeviceError, Tensor, no_grad};
+use ferrite_core::{Device, DeviceError, MatmulPrecision, Tensor, no_grad, set_matmul_precision};
 use ferrite_data::sampler::splitmix64;
 use ferrite_data::{Dataset, Sampler, SamplerState, Which};
-use ferrite_nn::{AdamW, Gpt, Module, checkpoint, clip_grad_norm, cosine_lr};
+use ferrite_nn::{
+    AdamW, Gpt, LossScaler, Module, ScaleChange, checkpoint, clip_grad_norm_scaled, cosine_lr,
+};
 
-use crate::config::{MODEL_KEYS, TRAJECTORY_KEYS, TrainConfig};
+use crate::config::{MODEL_KEYS, TrainConfig};
 
 /// Metadata keys written into checkpoints and best.safetensors.
 pub mod meta {
@@ -68,6 +94,8 @@ pub mod meta {
     pub const WINDOW: &str = "ferrite_train.log_window";
     pub const STEP: &str = "ferrite_train.step";
     pub const VAL_LOSS: &str = "ferrite_train.val_loss";
+    /// fp16 runs: the dynamic loss scaler's state ([`ferrite_nn::LossScaler::encode`]).
+    pub const LOSS_SCALER: &str = "ferrite_train.loss_scaler";
 }
 
 pub const LOG_HEADER: &str = "step,lr,train_loss,val_loss,grad_norm,tokens_per_s,elapsed_s";
@@ -86,6 +114,8 @@ pub struct Summary {
     pub tokens_per_s: f64,
     /// `true` if `stop_after` ended the run early.
     pub stopped: bool,
+    /// fp16 runs: the loss scale at the end.
+    pub loss_scale: Option<f32>,
 }
 
 /// One optimizer step's forward/backward over `micro` micro-batches, gradients accumulated in
@@ -98,6 +128,20 @@ pub struct Summary {
 /// order) and read back once, so the host never waits for a forward pass before queueing the
 /// next micro-batch.
 pub fn accumulate(model: &Gpt, micro: &[(Vec<usize>, Vec<usize>)], b: usize, t: usize) -> f32 {
+    accumulate_scaled(model, micro, b, t, 1.0)
+}
+
+/// [`accumulate`] with each micro-batch loss also multiplied by `loss_scale` before backward
+/// (dynamic loss scaling for fp16 GEMMs): the accumulated gradients are `loss_scale` times the
+/// gradient of the mean loss. The returned mean loss is unscaled. `loss_scale = 1` is
+/// [`accumulate`], bit for bit.
+pub fn accumulate_scaled(
+    model: &Gpt,
+    micro: &[(Vec<usize>, Vec<usize>)],
+    b: usize,
+    t: usize,
+    loss_scale: f32,
+) -> f32 {
     let n = micro.len();
     let mut sum = 0.0f32;
     let mut on_gpu: Option<Tensor> = None;
@@ -111,7 +155,9 @@ pub fn accumulate(model: &Gpt, micro: &[(Vec<usize>, Vec<usize>)], b: usize, t: 
         } else {
             sum += loss.item();
         }
-        if n == 1 {
+        if loss_scale != 1.0 {
+            loss.scale(loss_scale / n as f32).backward();
+        } else if n == 1 {
             loss.backward();
         } else {
             loss.scale(1.0 / n as f32).backward();
@@ -168,10 +214,22 @@ impl RunFiles {
     }
 }
 
+/// Restores this thread's matmul precision when dropped (the run sets it for its duration).
+struct PrecisionScope(MatmulPrecision);
+
+impl Drop for PrecisionScope {
+    fn drop(&mut self) {
+        set_matmul_precision(self.0);
+    }
+}
+
 /// Train according to `cfg` (resuming from `cfg.out/ckpt.safetensors` if present).
 /// `say` receives console lines.
 pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, String> {
     cfg.validate_training()?;
+    let fp16 = cfg.precision == MatmulPrecision::F16;
+    let mut scaler: Option<LossScaler> = if fp16 { Some(cfg.loss_scaler()?) } else { None };
+    let _precision = PrecisionScope(set_matmul_precision(cfg.precision));
     let ds = Dataset::open(&cfg.data).map_err(|e| e.0)?;
     if cfg.verify_data {
         let t = Instant::now();
@@ -212,7 +270,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     let params: Vec<Tensor> = model.parameters().into_iter().map(|(_, p)| p).collect();
     let mut opt = AdamW::new(&params, cfg.weight_decay);
 
-    let trajectory = cfg.render(TRAJECTORY_KEYS);
+    let trajectory = cfg.trajectory();
     let model_spec = cfg.render(MODEL_KEYS);
     let dataset_fp = ds.manifest.fingerprint();
     let data_dir = fs::canonicalize(&cfg.data)
@@ -284,6 +342,10 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
                 c.parse().unwrap_or(0),
             );
         }
+        if let Some(sc) = scaler.as_mut() {
+            sc.restore(&m(meta::LOSS_SCALER))
+                .map_err(|e| format!("{ckpt_path}: {e}"))?;
+        }
         start = r.step;
         say(&format!("resumed from {ckpt_path} at step {start}"));
     }
@@ -300,14 +362,25 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             params: model.num_params(),
             tokens_per_s: 0.0,
             stopped: false,
+            loss_scale: scaler.as_ref().map(LossScaler::scale),
         });
     }
 
     // ---- log files ----
     let log_path = files.path("log.csv");
     let samples_path = files.path("samples.txt");
+    let header = if fp16 {
+        format!("{LOG_HEADER},loss_scale")
+    } else {
+        LOG_HEADER.to_string()
+    };
+    // the loss-scale column of an fp16 row (nothing for fp32)
+    let scale_col = |sc: &Option<LossScaler>| match sc {
+        Some(s) => format!(",{}", s.scale()),
+        None => String::new(),
+    };
     if start == 0 {
-        fs::write(&log_path, format!("{LOG_HEADER}\n")).map_err(err(&log_path))?;
+        fs::write(&log_path, format!("{header}\n")).map_err(err(&log_path))?;
         fs::write(&samples_path, "").map_err(err(&samples_path))?;
         let run = format!(
             "# ferrite-train run: the resolved config (a valid config file)\n{}\n# params: {}\n# model: {}\n# dataset: {} ({} train / {} val tokens, vocab {vocab}, fingerprint {dataset_fp})\n# effective batch: {} rows x {t} tokens = {} tokens/step\n",
@@ -323,7 +396,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         fs::write(files.path("run.txt"), run).map_err(err("run.txt"))?;
     } else {
         // keep rows up to the checkpoint step; later rows are recomputed
-        let old = fs::read_to_string(&log_path).unwrap_or_else(|_| format!("{LOG_HEADER}\n"));
+        let old = fs::read_to_string(&log_path).unwrap_or_else(|_| format!("{header}\n"));
         let mut kept = String::new();
         for (i, l) in old.lines().enumerate() {
             let step = l.split(',').next().and_then(|s| s.parse::<u64>().ok());
@@ -403,14 +476,27 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     };
 
     say(&format!(
-        "model {:.3}M params ({}), vocab {vocab}; batch {b} x {accum} accum x {t} ctx = {} tokens/step; {} train / {} val tokens; on {}, {} threads",
+        "model {:.3}M params ({}), vocab {vocab}; batch {b} x {accum} accum x {t} ctx = {} tokens/step; {} train / {} val tokens; on {}, {} threads{}",
         model.num_params() as f64 / 1e6,
         mcfg.describe(),
         b * accum * t,
         ds.manifest.train.tokens,
         ds.manifest.val.tokens,
         cfg.device,
-        rayon::current_num_threads()
+        rayon::current_num_threads(),
+        match &scaler {
+            Some(sc) => format!(
+                "; precision fp16 (fp16 GEMM operands, f32 accumulation{}), loss scale {} growing every {} steps",
+                if cfg.device.is_cuda() {
+                    ""
+                } else {
+                    "; on the CPU the matmuls stay f32"
+                },
+                sc.scale(),
+                sc.growth_interval()
+            ),
+            None => String::new(),
+        }
     ));
 
     let t0 = Instant::now();
@@ -437,8 +523,14 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
 
     if start == 0 {
         let v = eval();
-        writeln!(log, "0,{:.4e},,{v:.5},,,{:.1}", lr_at(0), elapsed(&t0))
-            .map_err(err("log.csv"))?;
+        writeln!(
+            log,
+            "0,{:.4e},,{v:.5},,,{:.1}{}",
+            lr_at(0),
+            elapsed(&t0),
+            scale_col(&scaler)
+        )
+        .map_err(err("log.csv"))?;
         log.flush().map_err(err("log.csv"))?;
         say(&format!("step     0/{}  val {v:.4}", cfg.steps));
         if v < best_val {
@@ -457,7 +549,8 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             .map(|m| train_sampler.batch(train_data, step, m * b as u64, b))
             .collect::<Result<_, _>>()
             .map_err(|e| e.0)?;
-        let loss = accumulate(&model, &micro, b, t);
+        let loss_scale = scaler.as_ref().map_or(1.0, LossScaler::scale);
+        let loss = accumulate_scaled(&model, &micro, b, t, loss_scale);
         if cfg.debug_nan_at.contains(&(step + 1))
             && let Some(mut g) = params[0].grad()
         {
@@ -469,29 +562,44 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         } else {
             f32::INFINITY
         };
-        match clip_grad_norm(&params, max_norm) {
+        match clip_grad_norm_scaled(&params, max_norm, loss_scale) {
             Ok(n) => {
                 gnorm = n;
                 opt.step(&params, lr);
                 consecutive = 0;
                 win = (win.0 + loss, win.1 + 1);
+                if let Some(sc) = scaler.as_mut() {
+                    sc.update(true);
+                }
             }
             Err(e) => {
                 skipped.push(step + 1);
-                consecutive += 1;
-                say(&format!(
-                    "step {}: skipped, {e} (loss {loss}); {} skipped so far",
-                    step + 1,
-                    skipped.len()
-                ));
-                if cfg.max_skips > 0 && consecutive >= cfg.max_skips {
-                    return Err(format!(
-                        "aborting: {consecutive} consecutive steps had non-finite gradients \
-                         (max_skips {}); skipped steps: {}. The last checkpoint is still the \
-                         last good state.",
-                        cfg.max_skips,
-                        join_u64(&skipped)
+                // fp16: halve the scale; a halving means the overflow was the scale's doing
+                let change = scaler.as_mut().map(|sc| sc.update(false));
+                if change == Some(ScaleChange::Halved) {
+                    say(&format!(
+                        "step {}: skipped, fp16 overflow at loss scale {loss_scale} ({e}); loss \
+                         scale now {}; {} skipped so far",
+                        step + 1,
+                        scaler.as_ref().map_or(1.0, LossScaler::scale),
+                        skipped.len()
                     ));
+                } else {
+                    consecutive += 1;
+                    say(&format!(
+                        "step {}: skipped, {e} (loss {loss}); {} skipped so far",
+                        step + 1,
+                        skipped.len()
+                    ));
+                    if cfg.max_skips > 0 && consecutive >= cfg.max_skips {
+                        return Err(format!(
+                            "aborting: {consecutive} consecutive steps had non-finite gradients \
+                             (max_skips {}); skipped steps: {}. The last checkpoint is still the \
+                             last good state.",
+                            cfg.max_skips,
+                            join_u64(&skipped)
+                        ));
+                    }
                 }
             }
         }
@@ -511,15 +619,20 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             let val_s = val.map(|v| format!("{v:.5}")).unwrap_or_default();
             writeln!(
                 log,
-                "{done},{lr:.4e},{train_loss:.5},{val_s},{gnorm:.4},{tok_s:.1},{:.1}",
-                elapsed(&t0)
+                "{done},{lr:.4e},{train_loss:.5},{val_s},{gnorm:.4},{tok_s:.1},{:.1}{}",
+                elapsed(&t0),
+                scale_col(&scaler)
             )
             .map_err(err("log.csv"))?;
             log.flush().map_err(err("log.csv"))?;
             say(&format!(
-                "step {done:>5}/{}  train {train_loss:.4}{}  lr {lr:.2e}  |g| {gnorm:.2}  {tok_s:.0} tok/s",
+                "step {done:>5}/{}  train {train_loss:.4}{}  lr {lr:.2e}  |g| {gnorm:.2}  {tok_s:.0} tok/s{}",
                 cfg.steps,
-                val.map(|v| format!("  val {v:.4}")).unwrap_or_default()
+                val.map(|v| format!("  val {v:.4}")).unwrap_or_default(),
+                scaler
+                    .as_ref()
+                    .map(|sc| format!("  scale {}", sc.scale()))
+                    .unwrap_or_default()
             ));
             if let Some(v) = val
                 && v < best_val
@@ -529,7 +642,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             }
         }
         if done % cfg.ckpt_interval == 0 || done == cfg.steps {
-            let extra_vals = [
+            let mut extra_vals = vec![
                 (meta::TRAJECTORY, trajectory.clone()),
                 (meta::MODEL, model_spec.clone()),
                 (meta::VOCAB, vocab_s.clone()),
@@ -548,6 +661,9 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
                 (meta::SKIPPED, join_u64(&skipped)),
                 (meta::WINDOW, format!("{}:{}", win.0.to_bits(), win.1)),
             ];
+            if let Some(sc) = &scaler {
+                extra_vals.push((meta::LOSS_SCALER, sc.encode()));
+            }
             let extra: Vec<(&str, &str)> =
                 extra_vals.iter().map(|(k, v)| (*k, v.as_str())).collect();
             checkpoint::save(&ckpt_path, &model, &opt, done, cfg.data_seed, &extra)
@@ -577,5 +693,6 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         params: model.num_params(),
         tokens_per_s: ((end - start) as usize * b * accum * t) as f64 / secs.max(1e-9),
         stopped,
+        loss_scale: scaler.as_ref().map(LossScaler::scale),
     })
 }

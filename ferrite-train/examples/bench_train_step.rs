@@ -6,8 +6,15 @@
 //!
 //! ```text
 //! cargo run -p ferrite-train --release --features cuda --example bench_train_step -- \
-//!     --preset m5 --device cuda [--batch 8] [--accum 4] [--steps 10] [--warmup 3]
+//!     --preset m5 --device cuda [--batch 8] [--accum 4] [--steps 10] [--warmup 3] \
+//!     [--precision fp32|fp16]
 //! ```
+//!
+//! `--precision fp16` (M8) runs the step as `ferrite-train train --precision fp16` does: fp16
+//! GEMM operands with f32 accumulation on the tensor cores, the loss multiplied by the dynamic
+//! loss scale (initial 2¹⁶) before backward, and [`ferrite_nn::clip_grad_norm_scaled`] (unscale
+//! and clip in one pass); a step whose gradients overflow is skipped and halves the scale, as in
+//! the trainer, and is still timed (it costs the same forward and backward).
 //!
 //! Presets (all Llama-style: RMSNorm, RoPE, SwiGLU, no biases):
 //!
@@ -22,12 +29,20 @@
 //! and on a GPU the device memory in use (`total − free` after the run: Ferrite caches freed
 //! buffers, so this is the run's high-water mark plus the CUDA context). A configuration that
 //! does not fit fails with a CUDA out-of-memory panic, and the process exits non-zero.
+//!
+//! Achieved FLOP/s are model FLOPs per second at the median step time:
+//! `tflops_6n` counts `6 · params` FLOPs per token (the usual estimate, attention scores not
+//! counted), `tflops_attn` adds the attention score and value products, `12 · layers · ctx ·
+//! width` per token (PaLM appendix B). Neither counts recomputation (there is none) or the
+//! optimizer.
 
 use std::time::Instant;
 
-use ferrite_core::{Device, cuda_memory_info, cuda_synchronize};
-use ferrite_nn::{AdamW, Arch, Config, Gpt, Module, clip_grad_norm, cosine_lr};
-use ferrite_train::accumulate;
+use ferrite_core::{
+    Device, MatmulPrecision, cuda_memory_info, cuda_synchronize, set_matmul_precision,
+};
+use ferrite_nn::{AdamW, Arch, Config, Gpt, LossScaler, Module, clip_grad_norm_scaled, cosine_lr};
+use ferrite_train::accumulate_scaled;
 
 struct Args {
     cfg: Config,
@@ -37,6 +52,7 @@ struct Args {
     warmup: usize,
     device: Device,
     preset: String,
+    precision: MatmulPrecision,
 }
 
 fn parse() -> Result<Args, String> {
@@ -76,7 +92,13 @@ fn parse() -> Result<Args, String> {
         Some("cpu") => Device::Cpu,
         Some(o) => return Err(format!("--device {o:?} (cpu or cuda)")),
     };
+    let precision = match get("--precision").as_deref() {
+        None | Some("fp32") => MatmulPrecision::F32,
+        Some("fp16") => MatmulPrecision::F16,
+        Some(o) => return Err(format!("--precision {o:?} (fp32 or fp16)")),
+    };
     Ok(Args {
+        precision,
         cfg,
         batch: num("--batch", p.6)?,
         accum: num("--accum", p.7)?,
@@ -132,13 +154,32 @@ fn main() {
     let mut times = Vec::new();
     let mut first_loss = f32::NAN;
     let mut last_loss = f32::NAN;
+    let fp16 = a.precision == MatmulPrecision::F16;
+    set_matmul_precision(a.precision);
+    let mut scaler = LossScaler::new(
+        LossScaler::DEFAULT_INIT,
+        LossScaler::DEFAULT_GROWTH_INTERVAL,
+    )
+    .unwrap_or_else(|e| panic!("loss scaler: {e}"));
+    let mut overflows = 0usize;
     sync(a.device);
     for step in 0..total {
         let batches = micro(step, cfg.vocab_size, b, t, accum);
         let t0 = Instant::now();
-        let loss = accumulate(&model, &batches, b, t);
-        clip_grad_norm(&params, 1.0).expect("finite gradients");
-        opt.step(&params, cosine_lr(step as u64, 2, total as u64, 1e-3, 1e-4));
+        let s = if fp16 { scaler.scale() } else { 1.0 };
+        let loss = accumulate_scaled(&model, &batches, b, t, s);
+        match clip_grad_norm_scaled(&params, 1.0, s) {
+            Ok(_) => {
+                opt.step(&params, cosine_lr(step as u64, 2, total as u64, 1e-3, 1e-4));
+                scaler.update(true);
+            }
+            Err(e) if fp16 => {
+                overflows += 1;
+                scaler.update(false);
+                eprintln!("step {step}: fp16 overflow at loss scale {s} ({e}), step skipped");
+            }
+            Err(e) => panic!("non-finite gradients in f32: {e}"),
+        }
         params.iter().for_each(|p| p.zero_grad());
         sync(a.device);
         let dt = t0.elapsed().as_secs_f64();
@@ -154,6 +195,14 @@ fn main() {
     times.sort_by(f64::total_cmp);
     let median = times.get(times.len() / 2).copied().unwrap_or(f64::NAN);
     let tokens = (b * accum * t) as f64;
+    let flops_6n = 6.0 * model.num_params() as f64 * tokens;
+    let flops_attn = 12.0 * (cfg.n_layer * cfg.ctx_len * cfg.n_embd) as f64 * tokens;
+    let tflops = |f: f64| f / median / 1e12;
+    let amp = if fp16 {
+        format!(" loss_scale={} overflow_steps={overflows}", scaler.scale())
+    } else {
+        String::new()
+    };
     let mem = match a.device {
         Device::Cuda(i) => cuda_memory_info(i)
             .map(|(free, total)| format!(" gpu_mem_used_mib={}", (total - free) >> 20))
@@ -161,9 +210,10 @@ fn main() {
         Device::Cpu => String::new(),
     };
     println!(
-        "BENCH preset={} device={} params={} layers={} width={} heads={} kv_heads={} ctx={t} vocab={} batch={b} accum={accum} tokens_per_step={} first_loss={first_loss:.4} last_loss={last_loss:.4} step_ms_median={:.1} step_ms_mean={:.1} tokens_per_s={:.0}{mem}",
+        "BENCH preset={} device={} precision={} params={} layers={} width={} heads={} kv_heads={} ctx={t} vocab={} batch={b} accum={accum} tokens_per_step={} first_loss={first_loss:.4} last_loss={last_loss:.4} step_ms_median={:.1} step_ms_mean={:.1} tokens_per_s={:.0} tflops_6n={:.2} tflops_attn={:.2}{mem}{amp}",
         a.preset,
         a.device,
+        a.precision,
         model.num_params(),
         cfg.n_layer,
         cfg.n_embd,
@@ -173,6 +223,8 @@ fn main() {
         tokens,
         median * 1e3,
         mean * 1e3,
-        tokens / median
+        tokens / median,
+        tflops(flops_6n),
+        tflops(flops_6n + flops_attn)
     );
 }

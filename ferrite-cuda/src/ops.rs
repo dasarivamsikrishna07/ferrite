@@ -13,6 +13,7 @@ use std::rc::Rc;
 use crate::device::{Context, DeviceBuffer, Stream};
 use crate::error::{CudaError, Result};
 use crate::geom::{Geom, ReduceGeom};
+use crate::half::F16;
 use crate::kernels::Kernels;
 use crate::source::{ELEMENTWISE_BLOCK, OP_KERNEL_NAMES, elementwise_grid, row_block};
 
@@ -49,9 +50,11 @@ pub(crate) enum OpK {
     SumFinishF64,
     ScaleInplace,
     MaxDim,
+    ToF16,
+    F16ToF32,
 }
 
-const _: () = assert!(OpK::MaxDim as usize + 1 == OP_KERNEL_NAMES.len());
+const _: () = assert!(OpK::F16ToF32 as usize + 1 == OP_KERNEL_NAMES.len());
 
 /// One kernel parameter. The driver reads each parameter through a pointer, as many bytes as the
 /// C type has, from offset 0 of the slot: every field of the union starts there.
@@ -1513,6 +1516,76 @@ impl Kernels {
                 elementwise_grid(m),
                 ELEMENTWISE_BLOCK,
                 &mut s,
+                None,
+            )
+        }
+    }
+}
+
+impl Kernels {
+    /// `y = fp16(x)` elementwise: round to nearest even, overflow to ±infinity (bit-identical to
+    /// [`F16::from_f32`] for every finite and infinite input; NaN stays NaN). The operand
+    /// conversion of the mixed-precision GEMMs.
+    pub fn to_f16(
+        &self,
+        stream: &Stream,
+        x: &DeviceBuffer<f32>,
+        y: &mut DeviceBuffer<F16>,
+    ) -> Result<()> {
+        self.ctx_check(stream, &[x.context(), y.context()])?;
+        if x.len() != y.len() {
+            return Err(bad(format!(
+                "to_f16: {} floats into {} halves",
+                x.len(),
+                y.len()
+            )));
+        }
+        if x.is_empty() {
+            return Ok(());
+        }
+        let n = x.len();
+        let mut sl = [p(x), pm(y), i(n)?];
+        // SAFETY: (const float*, unsigned short*, long long); both buffers hold n elements.
+        unsafe {
+            self.go(
+                OpK::ToF16,
+                stream,
+                elementwise_grid(n),
+                ELEMENTWISE_BLOCK,
+                &mut sl,
+                None,
+            )
+        }
+    }
+
+    /// `y = f32(x)` elementwise (exact).
+    pub fn f16_to_f32(
+        &self,
+        stream: &Stream,
+        x: &DeviceBuffer<F16>,
+        y: &mut DeviceBuffer<f32>,
+    ) -> Result<()> {
+        self.ctx_check(stream, &[x.context(), y.context()])?;
+        if x.len() != y.len() {
+            return Err(bad(format!(
+                "f16_to_f32: {} halves into {} floats",
+                x.len(),
+                y.len()
+            )));
+        }
+        if x.is_empty() {
+            return Ok(());
+        }
+        let n = x.len();
+        let mut sl = [p(x), pm(y), i(n)?];
+        // SAFETY: (const unsigned short*, float*, long long); both buffers hold n elements.
+        unsafe {
+            self.go(
+                OpK::F16ToF32,
+                stream,
+                elementwise_grid(n),
+                ELEMENTWISE_BLOCK,
+                &mut sl,
                 None,
             )
         }

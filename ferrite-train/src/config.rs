@@ -12,7 +12,7 @@
 //! keys mean what they mean for `train`, `ctx_len` is the length of each prompt+response row, and
 //! the `sft_*` / `lora_*` keys configure the data and the adapters.
 
-use ferrite_core::Device;
+use ferrite_core::{Device, MatmulPrecision};
 use ferrite_nn::{Arch, Config, Mlp, Norm, Pos};
 
 /// (key, default, help)
@@ -124,6 +124,21 @@ pub const KEYS: &[(&str, &str, &str)] = &[
         "device",
         "cpu",
         "cpu | cuda | cuda:N: where the model, gradients, optimizer state and batches live (cuda needs a build with --features cuda); checkpoints resume on either",
+    ),
+    (
+        "precision",
+        "fp32",
+        "fp32 | fp16: fp16 runs the GPU matmuls with fp16 operands and f32 accumulation (tensor cores) plus dynamic loss scaling; weights, optimizer state and activations stay f32 (train only; on the CPU the matmuls stay f32)",
+    ),
+    (
+        "loss_scale_init",
+        "65536",
+        "fp16: initial loss scale (a power of two in [1, 2^24])",
+    ),
+    (
+        "loss_scale_growth",
+        "2000",
+        "fp16: double the loss scale after this many consecutive finite steps (it halves, and the step is skipped, on an overflow)",
     ),
     (
         "verify_data",
@@ -258,6 +273,9 @@ pub struct TrainConfig {
     pub sample_tokens: usize,
     pub threads: usize,
     pub device: Device,
+    pub precision: MatmulPrecision,
+    pub loss_scale_init: f32,
+    pub loss_scale_growth: u64,
     pub verify_data: bool,
     pub stop_after: u64,
     pub debug_nan_at: Vec<u64>,
@@ -307,6 +325,9 @@ impl Default for TrainConfig {
             sample_tokens: 0,
             threads: 0,
             device: Device::Cpu,
+            precision: MatmulPrecision::F32,
+            loss_scale_init: 0.0,
+            loss_scale_growth: 0,
             verify_data: true,
             stop_after: 0,
             debug_nan_at: Vec::new(),
@@ -421,6 +442,15 @@ impl TrainConfig {
             "sample_tokens" => self.sample_tokens = num(&key, v)?,
             "threads" => self.threads = num(&key, v)?,
             "device" => self.device = parse_device(v)?,
+            "precision" => {
+                self.precision = match v {
+                    "fp32" | "f32" => MatmulPrecision::F32,
+                    "fp16" | "f16" => MatmulPrecision::F16,
+                    o => return Err(format!("precision = {o:?}: expected fp32 or fp16")),
+                }
+            }
+            "loss_scale_init" => self.loss_scale_init = num(&key, v)?,
+            "loss_scale_growth" => self.loss_scale_growth = num(&key, v)?,
             "verify_data" => {
                 self.verify_data = parse_bool(v).map_err(|e| format!("verify_data: {e}"))?
             }
@@ -501,6 +531,9 @@ impl TrainConfig {
             "sample_tokens" => self.sample_tokens.to_string(),
             "threads" => self.threads.to_string(),
             "device" => self.device.to_string(),
+            "precision" => self.precision.to_string(),
+            "loss_scale_init" => format!("{:?}", self.loss_scale_init),
+            "loss_scale_growth" => self.loss_scale_growth.to_string(),
             "verify_data" => self.verify_data.to_string(),
             "stop_after" => self.stop_after.to_string(),
             "debug_nan_at" => self
@@ -679,7 +712,28 @@ impl TrainConfig {
         if self.data.is_empty() {
             return Err("no dataset: set data = <dir> (built by `ferrite-train tokenize`)".into());
         }
+        if self.precision == MatmulPrecision::F16 {
+            self.loss_scaler()?;
+        }
         self.validate_optimization()
+    }
+
+    /// The dynamic loss scaler of an fp16 run (`loss_scale_init`, `loss_scale_growth`).
+    pub fn loss_scaler(&self) -> Result<ferrite_nn::LossScaler, String> {
+        ferrite_nn::LossScaler::new(self.loss_scale_init, self.loss_scale_growth)
+            .map_err(|e| format!("loss_scale_init / loss_scale_growth: {e}"))
+    }
+
+    /// The trajectory identity of a `train` run: [`TRAJECTORY_KEYS`], plus `precision` and the
+    /// loss-scaling keys for an fp16 run. An fp32 run renders exactly as before these keys
+    /// existed, so checkpoints written before M8 still resume; switching a run between fp32
+    /// and fp16 is refused like any other trajectory change.
+    pub fn trajectory(&self) -> String {
+        let mut t = self.render(TRAJECTORY_KEYS);
+        if self.precision == MatmulPrecision::F16 {
+            t.push_str(&self.render(&["precision", "loss_scale_init", "loss_scale_growth"]));
+        }
+        t
     }
 
     /// Checks of the `finetune` settings: base model, examples, the LoRA keys and the shared
@@ -695,6 +749,12 @@ impl TrainConfig {
             return Err("ctx_len (the row length) must be at least 1".into());
         }
         self.lora_config().validate()?;
+        if self.precision != MatmulPrecision::F32 {
+            return Err(format!(
+                "precision = {}: finetune runs in fp32 only (mixed precision is implemented for                  `train`)",
+                self.precision
+            ));
+        }
         self.validate_optimization()
     }
 
@@ -852,6 +912,58 @@ mod tests {
         // the device is not part of a run's identity: a checkpoint resumes on either
         assert!(!TRAJECTORY_KEYS.contains(&"device"));
         assert!(!MODEL_KEYS.contains(&"device"));
+    }
+
+    #[test]
+    fn precision_keys() {
+        let mut c = TrainConfig::default();
+        assert_eq!(c.precision, MatmulPrecision::F32);
+        assert_eq!((c.loss_scale_init, c.loss_scale_growth), (65536.0, 2000));
+        let fp32_trajectory = c.trajectory();
+        assert_eq!(
+            fp32_trajectory,
+            c.render(TRAJECTORY_KEYS),
+            "fp32 renders as before M8"
+        );
+        assert!(!fp32_trajectory.contains("precision"));
+        c.apply_flags(&["--precision".into(), "fp16".into()])
+            .unwrap();
+        assert_eq!(c.precision, MatmulPrecision::F16);
+        assert_eq!(c.get("precision"), "fp16");
+        let t = c.trajectory();
+        assert!(t.contains("precision=fp16\n"), "{t}");
+        assert!(t.contains("loss_scale_init=65536.0\n"), "{t}");
+        c.set("precision", "f32").unwrap();
+        assert_eq!(c.precision, MatmulPrecision::F32);
+        assert!(
+            c.set("precision", "bf16")
+                .unwrap_err()
+                .contains("fp32 or fp16")
+        );
+        // an invalid scale is refused when the run would use it
+        c.data = "d".into();
+        c.precision = MatmulPrecision::F16;
+        c.loss_scale_init = 3.0;
+        assert!(c.validate_training().unwrap_err().contains("power of two"));
+        c.loss_scale_init = 1024.0;
+        c.loss_scale_growth = 0;
+        assert!(c.validate_training().unwrap_err().contains("at least 1"));
+        c.loss_scale_growth = 10;
+        assert!(c.validate_training().is_ok());
+        assert_eq!(c.loss_scaler().unwrap().scale(), 1024.0);
+        // fp32 ignores the scaler keys
+        c.precision = MatmulPrecision::F32;
+        c.loss_scale_init = 3.0;
+        assert!(c.validate_training().is_ok());
+        // finetune refuses fp16
+        c.base = "b".into();
+        c.sft_data = "s".into();
+        c.precision = MatmulPrecision::F16;
+        assert!(c.validate_finetune().unwrap_err().contains("fp32 only"));
+        // not trajectory or model keys by themselves (see `trajectory`)
+        for k in ["precision", "loss_scale_init", "loss_scale_growth"] {
+            assert!(!TRAJECTORY_KEYS.contains(&k) && !MODEL_KEYS.contains(&k));
+        }
     }
 
     #[test]

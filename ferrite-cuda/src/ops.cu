@@ -554,3 +554,25 @@ extern "C" __global__ void ferrite_max_dim(const float* x, float* vals, unsigned
         idx[p] = (unsigned int)bj;
     }
 }
+
+// ---- M8: fp16 conversions for the mixed-precision GEMMs ----------------------------------------
+// f32 -> fp16 with PTX `cvt.rn.f16.f32`: round to nearest even; a magnitude that rounds above
+// 65504 becomes +-inf (dynamic loss scaling relies on that), tiny values become subnormals or +-0.
+// Inline PTX instead of cuda_fp16.h keeps the NVRTC compile free of toolkit headers. The fp16
+// values are carried as their bits in an unsigned short (ferrite_cuda::F16 on the host).
+extern "C" __global__ void ferrite_to_f16(const float* x, unsigned short* y, long long n) {
+    FERRITE_GRID_STRIDE(i, n) {
+        unsigned short h;
+        asm("cvt.rn.f16.f32 %0, %1;" : "=h"(h) : "f"(x[i]));
+        y[i] = h;
+    }
+}
+
+// fp16 -> f32, exact.
+extern "C" __global__ void ferrite_f16_to_f32(const unsigned short* x, float* y, long long n) {
+    FERRITE_GRID_STRIDE(i, n) {
+        float f;
+        asm("cvt.f32.f16 %0, %1;" : "=f"(f) : "h"(x[i]));
+        y[i] = f;
+    }
+}

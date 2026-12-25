@@ -13,7 +13,11 @@
 //! Parameter-efficient fine-tuning: [`lora`] attaches LoRA / RSLoRA adapters to chosen layers of a
 //! [`Gpt`] ([`Gpt::add_lora`]), merges them back and saves adapter-only files; [`sft`] builds
 //! loss-masked prompt/response examples for supervised fine-tuning ([`Gpt::loss_masked`]).
+//!
+//! Mixed precision (fp16 GEMMs on a GPU, `ferrite_core::precision`): [`amp`] holds the dynamic
+//! [`LossScaler`]; [`clip_grad_norm_scaled`] unscales and clips the gradients in one pass.
 
+pub mod amp;
 pub mod checkpoint;
 pub mod generation;
 pub mod gpt;
@@ -26,6 +30,7 @@ pub mod optim;
 pub mod sampling;
 pub mod sft;
 
+pub use amp::{LossScaler, ScaleChange};
 pub use generation::{BatchStream, FinishReason, GenerateError, Generation, TokenStream};
 pub use gpt::{Arch, Block, Config, Gpt, Mlp, Norm, Pos, ROPE_BASE};
 pub use kv_cache::{BatchKvCache, KvCache};
@@ -35,6 +40,6 @@ pub use layers::{
 };
 pub use lora::{LoraAdapter, LoraConfig, LoraTarget};
 pub use module::Module;
-pub use optim::{AdamW, NonFiniteGrad, clip_grad_norm, cosine_lr};
+pub use optim::{AdamW, NonFiniteGrad, clip_grad_norm, clip_grad_norm_scaled, cosine_lr};
 pub use sampling::{SampleRng, SamplingConfig};
 pub use sft::IGNORE_INDEX;
