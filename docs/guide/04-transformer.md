@@ -300,8 +300,8 @@ The KV cache is an inference-only path: no tape and no gradients.
 - `KvCache` holds, per layer, one `Vec<f32>` of keys and one of values laid out `[position, KV·D]`
   (key/value head `g` of position `j` is the slice `j·W + g·D .. j·W + (g+1)·D`, with `W = KV·D`;
   `KV = H` unless grouped-query attention is on), preallocated to the context length, plus the number
-  of cached positions. Batch size is 1: one cache per sequence. With RoPE the cached keys are stored
-  already rotated, since a key's rotation never changes.
+  of cached positions. One `KvCache` holds one sequence (batches: see below). With RoPE the cached
+  keys are stored already rotated, since a key's rotation never changes.
 - `Gpt::forward_cached(ids, &mut cache)` runs only the new positions: embeddings at positions
   `cache.len() ..`, then per layer the norm → one qkv matmul for the new rows → append their k, v
   to the cache → each new query attends to cached keys `0..=its own position` → output projection →
@@ -316,6 +316,20 @@ The KV cache is an inference-only path: no tape and no gradients.
   cache is cleared and the last `ctx_len` tokens are re-prefilled each step. That is exactly what the
   uncached loop computes, and the test checks both return identical tokens (greedy and sampled).
   `Gpt::generate_uncached` keeps the old full-recompute loop as the reference.
+- **Batched generation** ([`kv_cache/batch.rs`](../../ferrite-nn/src/kv_cache/batch.rs)):
+  `BatchKvCache` is one `KvCache` per row, each with its own length, i.e. *ragged* rather than
+  padded. `Gpt::batch_next_logits(&[(row, new_ids), …], &mut cache)` stacks the new tokens of all
+  rows into one `[Σ mᵣ, C]` matrix for every position-wise step (embeddings, norms, the qkv, output
+  and MLP matmuls, the output head), so each weight matrix is read once per step for the whole
+  batch, and runs attention per row against that row's own keys. The usual alternative pads
+  prompts to a common length (left-padding, for decoder-only models) and then needs an attention
+  mask that hides pad keys plus per-row position ids that skip the pads; a mistake in either
+  silently leaks one sequence into another or shifts positions. Ragged rows have no pads, so there
+  is nothing to mask. One call can mix a prefill for one row with decode steps for others, and a
+  finished row is simply left out of later calls. Because the arithmetic per element is the same,
+  a row's logits are identical to running it alone (`ferrite-nn/tests/generation.rs` checks this
+  against `next_logits` and the full forward, and that every row of `generate_batch` equals a
+  single `generate_with` call).
 
 `cargo run -p ferrite-nn --release --example bench_generate` measures both (greedy, random weights,
 asserting identical tokens). Measured on the i5-1235U while another training job was using most of
@@ -331,7 +345,7 @@ cached one's barely does. At GPT-2 size a decode step is bound by reading the we
 token in f32), so the next speed-ups are lower precision and batching several sequences per step, not
 more cache.
 
-## 13. Sampling: temperature and top-k
+## 13. Sampling: temperature, top-k, top-p, repetition penalty
 
 The model outputs a probability distribution, and a sampler picks a token from it.
 
@@ -343,10 +357,33 @@ The model outputs a probability distribution, and a sampler picks a token from i
   temperature ≤ 0 means greedy whatever `top_k` is. This cuts off the long tail of unlikely tokens, each individually rare but together often
   several percent of the probability mass, which is where incoherent text comes from.
 - **Top-p (nucleus)** ([Holtzman et al., 2019](https://arxiv.org/abs/1904.09751)): keep the smallest set
-  of tokens whose cumulative probability is ≥ p. It adapts to how confident the model is. Ferrite does
-  not implement it yet (roadmap M10).
+  of tokens whose cumulative probability is ≥ p. It adapts to how confident the model is: a
+  confident step keeps one or two tokens, an uncertain one keeps many.
+- **Repetition penalty** ([CTRL, Keskar et al., 2019](https://arxiv.org/abs/1909.05858)): before
+  anything else, the logit $z$ of every token already in the sequence becomes $z/\theta$ if $z>0$
+  and $z\cdot\theta$ otherwise ($\theta > 1$ discourages repeats). It is a blunt tool: it also
+  penalises tokens that *should* repeat (names, punctuation).
 
-For reproducible sample galleries, the sampler takes a fixed RNG seed.
+**In Ferrite** ([`sampling.rs`](../../ferrite-nn/src/sampling.rs),
+[`generation.rs`](../../ferrite-nn/src/generation.rs)): a `SamplingConfig` holds `temperature`,
+`top_k`, `top_p`, `repetition_penalty`, `max_new_tokens`, `stop_tokens` and `seed`, applied in
+Hugging Face's order: penalty → (greedy if τ ≤ 0) → top-k → temperature → top-p → draw. Top-p keeps
+the shortest descending prefix whose mass reaches p, at least one token. Candidates are ordered by
+logit and then by index, so every filter is deterministic, and the RNG is a fixed xorshift64
+stream, so a seed reproduces its text on any machine. With `top_p = 1` and no penalty it is exactly
+the earlier temperature + top-k sampler, so old seeds still give the same text.
+
+- `Gpt::generate_with(prompt, &cfg)` returns the new tokens and a `FinishReason` (`Stop(token)`,
+  the stop token not included, or `Length`).
+- `Gpt::stream(prompt, &cfg)` is an iterator that runs one decode step per `next()`;
+  `generate_streaming` takes a callback instead. `ferrite-train generate --stream` prints tokens as
+  they arrive (holding back a token that ends inside a multi-byte UTF-8 character until it is
+  complete).
+- `Gpt::generate_batch(&prompts, &cfg)` / `stream_batch` decode prompts of different lengths
+  together on a `BatchKvCache` with per-row finished flags; row `r` samples with seed `seed + r`
+  and returns exactly what `generate_with` returns for it. `ferrite-train generate --prompt-file`
+  uses it (one prompt per line).
+- `Gpt::generate_uncached_with` is the full-recompute reference; the tests check it matches.
 
 ## What GPT-2 does *not* have (and modern small models do)
 
