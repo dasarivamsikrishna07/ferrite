@@ -3,6 +3,7 @@
 //! ```text
 //! ferrite-train train-tokenizer --input FILE --vocab-size N --out tokenizer.json
 //!                               [--sample-mb 100] [--separator S | --no-separator]
+//!                               [--special-tokens A,B,...]
 //! ferrite-train tokenize --tokenizer FILE|GPT2_DIR --input FILE --out DIR
 //!                        [--val-input FILE] [--val-every N] [--separator S | --no-separator]
 //!                        [--eos S | --no-eos] [--shard-tokens N] [--block-mb N] [--force]
@@ -30,7 +31,9 @@ use ferrite_train::{
 
 const USAGE: &str = "usage:
   ferrite-train train-tokenizer --input FILE --vocab-size N --out tokenizer.json [--sample-mb 100]
-                                [--separator S | --no-separator]
+                                [--separator S | --no-separator] [--special-tokens A,B,...]
+      <|endoftext|> is always the first special token; --special-tokens appends more (for
+      example FIM markers), in order, after it
   ferrite-train tokenize --tokenizer FILE|GPT2_DIR --input FILE --out DIR [--val-input FILE]
                          [--val-every N] [--separator S | --no-separator] [--eos S | --no-eos]
                          [--shard-tokens N] [--block-mb N] [--force]
@@ -131,6 +134,22 @@ fn separator(f: &Flags) -> Option<String> {
     }
 }
 
+/// The special tokens for `train-tokenizer`: `<|endoftext|>` first, then the comma-separated
+/// `--special-tokens` list in order. Empty items and duplicates are errors.
+fn special_tokens(list: Option<&str>) -> Result<Vec<&str>, String> {
+    let mut out = vec![ferrite_tok::io::GPT2_ENDOFTEXT];
+    for t in list.into_iter().flat_map(|l| l.split(',')) {
+        if t.is_empty() {
+            return Err("--special-tokens: empty token in the list".to_string());
+        }
+        if out.contains(&t) {
+            return Err(format!("--special-tokens: {t:?} is listed twice"));
+        }
+        out.push(t);
+    }
+    Ok(out)
+}
+
 fn cmd_train_tokenizer(args: &[String]) -> Result<(), String> {
     let f = Flags::parse(args, &["no-separator"])?;
     f.check_known(&[
@@ -140,6 +159,7 @@ fn cmd_train_tokenizer(args: &[String]) -> Result<(), String> {
         "sample-mb",
         "separator",
         "no-separator",
+        "special-tokens",
     ])?;
     let input = f.need("input")?;
     let out = f.need("out")?;
@@ -149,6 +169,7 @@ fn cmd_train_tokenizer(args: &[String]) -> Result<(), String> {
     }
     let sample_mb: f64 = f.num("sample-mb", 100.0)?;
     let sep = separator(&f);
+    let specials = special_tokens(f.get("special-tokens"))?;
     let t0 = Instant::now();
     let docs =
         ferrite_data::sample_documents(Path::new(input), sep.as_deref(), (sample_mb * 1e6) as u64)
@@ -160,9 +181,8 @@ fn cmd_train_tokenizer(args: &[String]) -> Result<(), String> {
         docs.len(),
         bytes as f64 / 1e6
     );
-    let (tok, stats) =
-        ferrite_tok::train_with_stats(&docs, vocab, &[ferrite_tok::io::GPT2_ENDOFTEXT])
-            .map_err(|e| format!("training the tokenizer: {e}"))?;
+    let (tok, stats) = ferrite_tok::train_with_stats(&docs, vocab, &specials)
+        .map_err(|e| format!("training the tokenizer: {e}"))?;
     tok.save(out).map_err(|e| format!("{out}: {e}"))?;
     println!(
         "trained vocab {} ({} merges): counting {:.1}s ({:.1} MB/s), merging {:.1}s ({:.0} merges/s); total {:.1}s",
