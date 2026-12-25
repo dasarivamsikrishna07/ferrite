@@ -252,16 +252,16 @@ fn softmax_and_norms() {
     parity("softmax", std::slice::from_ref(&x), 1e-7, 1e-5, &|t| {
         t[0].softmax()
     });
-    // GPT-2's vocabulary width: the CPU's serial f32 sums over 50,304 terms are the less exact
-    // of the two (docs/guide/07-gpu.md §7.1), hence the wider tolerance. The gradient
-    // s ⊙ (g − Σ g s) cancels to ~1e-7 in places, so its error is held to an absolute 1e-8
-    // (the first T4 run measured 1.3e-9 against a 1.1e-9 bound there).
+    // GPT-2's vocabulary width. Here the CPU kernel is the less exact side: it sums 50,304 terms
+    // in one serial f32 loop (error bound ~ n·2⁻²⁴ ≈ 3e-3 relative), the GPU in a tree. So the
+    // CPU comparison gets a loose relative bound (the first T4 runs measured up to 3.7e-4) and
+    // `wide_softmax_matches_an_f64_reference` holds the GPU to a tight one.
     let wide = map(&randn(&[4, 50304], 32), |v| 3.0 * v);
     parity(
         "softmax [4, 50304]",
         std::slice::from_ref(&wide),
         1e-8,
-        3e-4,
+        1e-3,
         &|t| t[0].softmax(),
     );
     let att = randn(&[2, 3, 9, 9], 33);
@@ -293,6 +293,47 @@ fn softmax_and_norms() {
             &|t| t[0].rmsnorm(&t[1], 1e-5),
         );
     }
+}
+
+/// Softmax over the GPT-2 vocabulary width on the GPU, output and gradient, against the same
+/// computation in f64 on the host (§7.1 of docs/guide/07-gpu.md found the CPU's serial sum to be
+/// the inexact side at this width).
+#[test]
+fn wide_softmax_matches_an_f64_reference() {
+    let (rows, cols) = (4, 50304);
+    let x = map(&randn(&[rows, cols], 32), |v| 3.0 * v);
+    let r = randn(&[rows, cols], 7);
+    let xg = leaf_on(&x, GPU);
+    let y = xg.softmax();
+    y.mul(&r.to(GPU)).sum().backward();
+    let (xv, rv) = (x.to_vec(), r.to_vec());
+    let (mut want_y, mut want_g) = (Vec::new(), Vec::new());
+    for row in 0..rows {
+        let xs = &xv[row * cols..(row + 1) * cols];
+        let rs = &rv[row * cols..(row + 1) * cols];
+        let m = xs
+            .iter()
+            .fold(f64::NEG_INFINITY, |m, &v| m.max(f64::from(v)));
+        let e: Vec<f64> = xs.iter().map(|&v| (f64::from(v) - m).exp()).collect();
+        let z: f64 = e.iter().sum();
+        let s: Vec<f64> = e.iter().map(|v| v / z).collect();
+        let dot: f64 = s.iter().zip(rs).map(|(s, &r)| s * f64::from(r)).sum();
+        want_y.extend(s.iter().map(|&v| v as f32));
+        want_g.extend(
+            s.iter()
+                .zip(rs)
+                .map(|(s, &r)| (s * (f64::from(r) - dot)) as f32),
+        );
+    }
+    let wy = close("wide softmax vs f64", &y.to_vec(), &want_y, 1e-9, 1e-5);
+    let wg = close(
+        "wide softmax grad vs f64",
+        &xg.grad().unwrap(),
+        &want_g,
+        5e-8,
+        1e-5,
+    );
+    eprintln!("wide softmax vs f64: worst error / allowed: out {wy:.3}, grad {wg:.3}");
 }
 
 #[test]

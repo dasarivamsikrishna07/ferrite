@@ -372,7 +372,9 @@ Generation with the KV cache, checkpoint save/load and the training CLI are CPU-
   model on the GPU: loss 5.185013 and 5.617758, equal to PyTorch to the printed digits, worst gradient
   error 9.1e-7 and 8.5e-7 relative to each tensor's largest value (the CPU tests hold 1e-4);
 - `ferrite-core/tests/cuda.rs`: every GPU op's output, loss and input gradients against the CPU path on
-  random inputs (odd and broadcast shapes, a [64,128,96] bias add, a 1M-element sum, [4, 50304] softmax,
+  random inputs (odd and broadcast shapes, a [64,128,96] bias add, a 1M-element sum, [4, 50304] softmax
+  (also against an f64 reference: as in §7.1, the CPU's serial sum is the less exact side at that width,
+  and its gradient differed from the GPU's by up to 3.7e-4 relative),
   [4, 50257] cross-entropy, attention and GQA compositions, a tied embedding/head), plus transfers,
   mixed CPU/GPU graphs, accumulation over two backward passes, in-place detection, `no_grad`, empty
   tensors and the error paths;
