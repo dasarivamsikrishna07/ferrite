@@ -1,6 +1,7 @@
 //! CPU kernels, parallel with rayon. These are the reference implementations every faster backend
-//! is tested against. The matmuls share one packed, cache-blocked GEMM (`kernels/gemm.rs`) with an
-//! AVX micro-kernel chosen at run time and a portable fallback that computes identical bits.
+//! is tested against. The matmuls share one packed, cache-blocked GEMM (`kernels/gemm.rs`) with a
+//! micro-kernel chosen at run time: AVX2/FMA where the CPU has it, otherwise AVX or portable code
+//! (those two compute identical bits). See [`fused_multiply_add`].
 
 use rayon::prelude::*;
 
@@ -130,12 +131,50 @@ pub fn rope_rotate(x: &mut [f32], cos: &[f32], sin: &[f32], inverse: bool) {
     }
 }
 
+/// Whether the matmul kernels (and [`dot`], [`axpy`], [`dot_rows`]) fuse each multiply-add into
+/// one FMA (one rounding) on this CPU: true on x86-64 with AVX and FMA, false elsewhere, where
+/// each step is a separately rounded multiply then add. Fixed for the life of the process, so all
+/// of a run's results are computed one way; results can differ in the last bits between CPUs
+/// that differ here.
+pub fn fused_multiply_add() -> bool {
+    gemm::uses_fma()
+}
+
+/// Σ_i `a[i]` · `b[i]` accumulated from 0.0 in i order with the matmul kernels' per-step
+/// arithmetic, so it is bit-identical to the matching element of a [`matmul`]. `a` and `b` must
+/// have the same length.
+pub fn dot(a: &[f32], b: &[f32]) -> f32 {
+    assert_eq!(a.len(), b.len(), "dot: lengths differ");
+    gemm::dot(a, b)
+}
+
+/// `y[j] ← y[j] + alpha · x[j]` with the matmul kernels' per-step arithmetic: applying it for
+/// kk = 0, 1, … to a zeroed `y` with `alpha = a[i, kk]`, `x = w[kk, ..]` reproduces row i of
+/// [`matmul`] bit for bit. `y` and `x` must have the same length.
+pub fn axpy(y: &mut [f32], alpha: f32, x: &[f32]) {
+    assert_eq!(y.len(), x.len(), "axpy: lengths differ");
+    gemm::axpy(y, alpha, x);
+}
+
+/// `out[r]` = [`dot`]`(x, rows[r·k .. (r+1)·k])` for every row r, k = `x.len()`: one row of
+/// [`matmul_bt`] without packing `rows` (a decode step's output head), several dot products in
+/// flight at once.
+pub fn dot_rows(x: &[f32], rows: &[f32], out: &mut [f32]) {
+    assert_eq!(
+        rows.len(),
+        x.len() * out.len(),
+        "dot_rows: rows is not out.len() × x.len()"
+    );
+    gemm::dot_rows(x, rows, out);
+}
+
 /// `out[b] = a[b] @ w[b or shared]`: a is [batch, m, k], w is [batch?, k, n], out is [batch, m, n].
 ///
-/// Every output element is Σ_kk `a[i,kk]` · `w[kk,j]` accumulated from 0.0 in kk order, multiply
-/// and add rounded separately, whatever the shapes and thread count (see the private `gemm`
-/// module): the KV-cache decoder relies on that to match a full forward pass bit for bit. A shared `w` makes the whole
-/// batch one [batch·m, k] @ [k, n] product. A batched `w` runs one product per batch, in parallel
+/// Every output element is Σ_kk `a[i,kk]` · `w[kk,j]` accumulated from 0.0 in kk order, one
+/// multiply-add per step (fused or not, see [`fused_multiply_add`]), whatever the shapes and
+/// thread count (see the private `gemm` module): the KV-cache decoder relies on that to match a
+/// full forward pass bit for bit. A shared `w` makes the whole batch one [batch·m, k] @ [k, n]
+/// product. A batched `w` runs one product per batch, in parallel
 /// over the batch when there are at least as many batches as threads.
 pub fn matmul(
     a: &[f32],

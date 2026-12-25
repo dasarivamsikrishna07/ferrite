@@ -3,23 +3,24 @@
 //!
 //! # Numerics: why every caller gets bit-identical results
 //!
-//! Each output element is computed as `c = c + a[i,p] · b[p,j]` for p = 0, 1, …, k−1 in that
-//! order, the product and the sum each rounded separately (no fused multiply-add), starting from
-//! whatever `c` holds (the callers pass zeros). Blocking, packing, threads and SIMD width only
-//! decide *which* elements are computed together, never the sequence of operations applied to one
-//! element:
+//! Each output element is computed as `c ← madd(c, a[i,p], b[p,j])` for p = 0, 1, …, k−1 in that
+//! order, starting from whatever `c` holds (the callers pass zeros). `madd` is one fused
+//! multiply-add (`fma(a, b, c)`, one rounding) on x86-64 CPUs with AVX and FMA, and a separately
+//! rounded multiply then add everywhere else ([`uses_fma`] decides, once per process, from the
+//! hardware). Blocking, packing, threads and SIMD width only decide *which* elements are computed
+//! together, never the sequence of operations applied to one element:
 //!
 //! - k is split into KC-long blocks in increasing order and the running value of each element is
 //!   stored to C and reloaded between blocks; storing an f32 and loading it back is exact;
 //! - an edge tile (fewer than MR rows or NR columns left) runs the same micro-kernel on a
 //!   zero-padded copy of A, B and its C tile, and only the valid part is written back;
-//! - the AVX micro-kernel (`vmulps` then `vaddps`, one lane per element) and the portable one
-//!   (`acc += a * b` on f32 arrays) perform the same two IEEE operations per step.
+//! - without FMA, the AVX micro-kernel (`vmulps` then `vaddps`) and the portable one
+//!   (`acc += a * b`) perform the same two IEEE operations per step.
 //!
 //! So an element's value depends only on its row of A, its column of B and k, not on m, on where
-//! the row sits in a block, on the thread count or on the CPU's SIMD support. This is the exact
-//! arithmetic of the simple loops these kernels replaced, which the KV-cache decoder in ferrite-nn
-//! still uses for single rows, so cached and uncached logits stay bit-identical.
+//! the row sits in a block or on the thread count. [`dot`], [`axpy`] and [`dot_rows`] apply the
+//! same `madd` in the same order, for the KV-cache decoder in ferrite-nn, so cached and uncached
+//! logits stay bit-identical.
 //!
 //! # Structure (Goto / BLIS)
 //!
@@ -130,53 +131,41 @@ unsafe fn kernel_portable(kc: usize, a: *const f32, b: *const f32, c: *mut f32, 
     }
 }
 
-/// The AVX micro-kernel: 6×16 tile in twelve 8-lane accumulators, per step two loads of B, six
-/// broadcasts of A, and a `vmulps` + `vaddps` per accumulator (the separately rounded multiply and
-/// add of [`kernel_portable`], not an FMA).
-///
-/// # Safety
-/// See [`Kernel`]; additionally the CPU must support AVX (checked by [`select_kernel`]).
+/// The body of the AVX micro-kernels: a 6×16 tile in twelve 8-lane accumulators, per step two
+/// loads of B, six broadcasts of A and one multiply-add (`$madd`) per accumulator.
 #[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx")]
-unsafe fn kernel_avx(kc: usize, a: *const f32, b: *const f32, c: *mut f32, ldc: usize) {
-    use std::arch::x86_64::*;
-    macro_rules! madd {
-        ($acc:expr, $a:expr, $b:expr) => {
-            $acc = _mm256_add_ps($acc, _mm256_mul_ps($a, $b))
-        };
-    }
-    // SAFETY: every pointer offset stays inside the extents the caller guarantees (`Kernel`):
-    // C rows i < 6 at columns 0..16, A at p·6 + i < kc·6, B at p·16 + 0..16 < kc·16.
-    unsafe {
-        let r = |i: usize| c.add(i * ldc);
+macro_rules! avx_tile {
+    ($kc:ident, $a:ident, $b:ident, $c:ident, $ldc:ident, $madd:ident) => {{
+        use std::arch::x86_64::*;
+        let r = |i: usize| $c.add(i * $ldc);
         let (mut c00, mut c01) = (_mm256_loadu_ps(r(0)), _mm256_loadu_ps(r(0).add(8)));
         let (mut c10, mut c11) = (_mm256_loadu_ps(r(1)), _mm256_loadu_ps(r(1).add(8)));
         let (mut c20, mut c21) = (_mm256_loadu_ps(r(2)), _mm256_loadu_ps(r(2).add(8)));
         let (mut c30, mut c31) = (_mm256_loadu_ps(r(3)), _mm256_loadu_ps(r(3).add(8)));
         let (mut c40, mut c41) = (_mm256_loadu_ps(r(4)), _mm256_loadu_ps(r(4).add(8)));
         let (mut c50, mut c51) = (_mm256_loadu_ps(r(5)), _mm256_loadu_ps(r(5).add(8)));
-        for p in 0..kc {
-            let bp = b.add(p * NR);
+        for p in 0..$kc {
+            let bp = $b.add(p * NR);
             let (b0, b1) = (_mm256_loadu_ps(bp), _mm256_loadu_ps(bp.add(8)));
-            let ap = a.add(p * MR);
+            let ap = $a.add(p * MR);
             let x = _mm256_broadcast_ss(&*ap);
-            madd!(c00, x, b0);
-            madd!(c01, x, b1);
+            $madd!(c00, x, b0);
+            $madd!(c01, x, b1);
             let x = _mm256_broadcast_ss(&*ap.add(1));
-            madd!(c10, x, b0);
-            madd!(c11, x, b1);
+            $madd!(c10, x, b0);
+            $madd!(c11, x, b1);
             let x = _mm256_broadcast_ss(&*ap.add(2));
-            madd!(c20, x, b0);
-            madd!(c21, x, b1);
+            $madd!(c20, x, b0);
+            $madd!(c21, x, b1);
             let x = _mm256_broadcast_ss(&*ap.add(3));
-            madd!(c30, x, b0);
-            madd!(c31, x, b1);
+            $madd!(c30, x, b0);
+            $madd!(c31, x, b1);
             let x = _mm256_broadcast_ss(&*ap.add(4));
-            madd!(c40, x, b0);
-            madd!(c41, x, b1);
+            $madd!(c40, x, b0);
+            $madd!(c41, x, b1);
             let x = _mm256_broadcast_ss(&*ap.add(5));
-            madd!(c50, x, b0);
-            madd!(c51, x, b1);
+            $madd!(c50, x, b0);
+            $madd!(c51, x, b1);
         }
         _mm256_storeu_ps(r(0), c00);
         _mm256_storeu_ps(r(0).add(8), c01);
@@ -190,18 +179,177 @@ unsafe fn kernel_avx(kc: usize, a: *const f32, b: *const f32, c: *mut f32, ldc: 
         _mm256_storeu_ps(r(4).add(8), c41);
         _mm256_storeu_ps(r(5), c50);
         _mm256_storeu_ps(r(5).add(8), c51);
+    }};
+}
+
+/// `acc ← acc + x·y` lane by lane, multiply and add rounded separately.
+#[cfg(target_arch = "x86_64")]
+macro_rules! mul_then_add {
+    ($acc:ident, $x:ident, $y:ident) => {
+        $acc = _mm256_add_ps($acc, _mm256_mul_ps($x, $y))
+    };
+}
+
+/// `acc ← fma(x, y, acc)` lane by lane: one rounding.
+#[cfg(target_arch = "x86_64")]
+macro_rules! fused {
+    ($acc:ident, $x:ident, $y:ident) => {
+        $acc = _mm256_fmadd_ps($x, $y, $acc)
+    };
+}
+
+/// The AVX micro-kernel without FMA: `vmulps` + `vaddps`, the arithmetic of [`kernel_portable`].
+///
+/// # Safety
+/// See [`Kernel`]; additionally the CPU must support AVX (checked by [`select_kernel`]).
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx")]
+unsafe fn kernel_avx(kc: usize, a: *const f32, b: *const f32, c: *mut f32, ldc: usize) {
+    // SAFETY: every pointer offset stays inside the extents the caller guarantees (`Kernel`):
+    // C rows i < 6 at columns 0..16, A at p·6 + i < kc·6, B at p·16 + 0..16 < kc·16.
+    unsafe { avx_tile!(kc, a, b, c, ldc, mul_then_add) }
+}
+
+/// The AVX2/FMA micro-kernel: one `vfmadd` per accumulator and step (one rounding per step).
+///
+/// # Safety
+/// See [`Kernel`]; additionally the CPU must support AVX and FMA (checked by [`uses_fma`]).
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx,fma")]
+unsafe fn kernel_fma(kc: usize, a: *const f32, b: *const f32, c: *mut f32, ldc: usize) {
+    // SAFETY: as in `kernel_avx`
+    unsafe { avx_tile!(kc, a, b, c, ldc, fused) }
+}
+
+/// Whether this CPU runs the fused micro-kernel (x86-64 with AVX and FMA). Decided once per
+/// process by the hardware, so every product in a run uses the same per-step arithmetic.
+pub(super) fn uses_fma() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        std::is_x86_feature_detected!("avx") && std::is_x86_feature_detected!("fma")
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        false
     }
 }
 
-/// The fastest micro-kernel this CPU supports (both give identical results).
+/// The micro-kernel for this CPU: FMA when [`uses_fma`], else AVX, else portable (the last two
+/// give identical results).
 fn select_kernel() -> Kernel {
     #[cfg(target_arch = "x86_64")]
     {
+        if uses_fma() {
+            return kernel_fma;
+        }
         if std::is_x86_feature_detected!("avx") {
             return kernel_avx;
         }
     }
     kernel_portable
+}
+
+/// `acc + a·b`, rounded twice (the non-FMA arithmetic).
+#[inline(always)]
+fn sep(acc: f32, a: f32, b: f32) -> f32 {
+    acc + a * b
+}
+
+/// `fma(a, b, acc)`, rounded once. Only called from FMA-enabled functions, where it is one
+/// instruction (elsewhere `mul_add` would be a slow library call).
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+fn fused_scalar(acc: f32, a: f32, b: f32) -> f32 {
+    a.mul_add(b, acc)
+}
+
+#[inline(always)]
+fn dot_body(a: &[f32], b: &[f32], madd: impl Fn(f32, f32, f32) -> f32) -> f32 {
+    a.iter().zip(b).fold(0.0f32, |s, (&x, &y)| madd(s, x, y))
+}
+
+#[inline(always)]
+fn axpy_body(y: &mut [f32], alpha: f32, x: &[f32], madd: impl Fn(f32, f32, f32) -> f32) {
+    for (yv, &xv) in y.iter_mut().zip(x) {
+        *yv = madd(*yv, alpha, xv);
+    }
+}
+
+#[inline(always)]
+fn dot_rows_body(x: &[f32], rows: &[f32], out: &mut [f32], madd: impl Fn(f32, f32, f32) -> f32) {
+    const R: usize = 8; // independent chains in flight (one dot product is latency-bound)
+    let k = x.len();
+    let (full, rest) = out.as_chunks_mut::<R>();
+    let done = full.len() * R;
+    for (blk, ob) in full.iter_mut().enumerate() {
+        let w = &rows[blk * R * k..(blk + 1) * R * k];
+        let wr: [&[f32]; R] = std::array::from_fn(|r| &w[r * k..(r + 1) * k]);
+        let mut s = [0.0f32; R];
+        for (cc, &a) in x.iter().enumerate() {
+            for r in 0..R {
+                s[r] = madd(s[r], a, wr[r][cc]);
+            }
+        }
+        *ob = s;
+    }
+    for (r, o) in rest.iter_mut().enumerate() {
+        let row = &rows[(done + r) * k..(done + r + 1) * k];
+        *o = dot_body(x, row, &madd);
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx,fma")]
+unsafe fn dot_fma(a: &[f32], b: &[f32]) -> f32 {
+    dot_body(a, b, fused_scalar)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx,fma")]
+unsafe fn axpy_fma(y: &mut [f32], alpha: f32, x: &[f32]) {
+    axpy_body(y, alpha, x, fused_scalar)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx,fma")]
+unsafe fn dot_rows_fma(x: &[f32], rows: &[f32], out: &mut [f32]) {
+    dot_rows_body(x, rows, out, fused_scalar)
+}
+
+/// Σ a[i]·b[i] from 0.0 in order, each step the GEMM's multiply-add.
+pub(super) fn dot(a: &[f32], b: &[f32]) -> f32 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        if uses_fma() {
+            // SAFETY: the CPU supports AVX and FMA (just checked)
+            return unsafe { dot_fma(a, b) };
+        }
+    }
+    dot_body(a, b, sep)
+}
+
+/// y[j] ← y[j] + alpha·x[j], each the GEMM's multiply-add.
+pub(super) fn axpy(y: &mut [f32], alpha: f32, x: &[f32]) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        if uses_fma() {
+            // SAFETY: the CPU supports AVX and FMA (just checked)
+            return unsafe { axpy_fma(y, alpha, x) };
+        }
+    }
+    axpy_body(y, alpha, x, sep)
+}
+
+/// out[r] = dot(x, rows[r·k .. (r+1)·k]) with k = x.len(), several rows at a time.
+pub(super) fn dot_rows(x: &[f32], rows: &[f32], out: &mut [f32]) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        if uses_fma() {
+            // SAFETY: the CPU supports AVX and FMA (just checked)
+            return unsafe { dot_rows_fma(x, rows, out) };
+        }
+    }
+    dot_rows_body(x, rows, out, sep)
 }
 
 /// Pack rows `i0 .. i0 + mc` and columns `p0 .. p0 + kc` of `a` into MR-tall slivers:
@@ -426,14 +574,19 @@ mod tests {
             .collect()
     }
 
-    /// The defining loop: each element summed from 0.0 in k order, multiply and add rounded apart.
-    fn naive(m: usize, k: usize, n: usize, a: View, b: View) -> Vec<f32> {
+    /// The defining loop: each element summed from 0.0 in k order, each step fused (`mul_add`,
+    /// a correctly rounded library call here) or multiply then add.
+    fn naive(m: usize, k: usize, n: usize, a: View, b: View, fused: bool) -> Vec<f32> {
         let mut c = vec![0.0f32; m * n];
         for i in 0..m {
             for j in 0..n {
                 let mut s = 0.0f32;
                 for p in 0..k {
-                    s += a.at(i, p) * b.at(p, j);
+                    s = if fused {
+                        a.at(i, p).mul_add(b.at(p, j), s)
+                    } else {
+                        s + a.at(i, p) * b.at(p, j)
+                    };
                 }
                 c[i * n + j] = s;
             }
@@ -488,16 +641,25 @@ mod tests {
                         cs: 1,
                     }
                 };
-                let want = bits(&naive(m, k, n, a, b));
-                #[allow(unused_mut)] // only x86_64 adds the AVX kernel
-                let mut kernels: Vec<(&str, Kernel)> = vec![("portable", kernel_portable)];
+                let sep = bits(&naive(m, k, n, a, b, false));
+                #[allow(unused_mut)] // only x86_64 adds the AVX kernels
+                let mut kernels: Vec<(&str, Kernel, bool)> =
+                    vec![("portable", kernel_portable, false)];
                 #[cfg(target_arch = "x86_64")]
                 {
                     if std::is_x86_feature_detected!("avx") {
-                        kernels.push(("avx", kernel_avx as Kernel));
+                        kernels.push(("avx", kernel_avx as Kernel, false));
+                    }
+                    if uses_fma() {
+                        kernels.push(("fma", kernel_fma as Kernel, true));
                     }
                 }
-                for (name, kern) in kernels {
+                for (name, kern, fused) in kernels {
+                    let want = if fused {
+                        bits(&naive(m, k, n, a, b, true))
+                    } else {
+                        sep.clone()
+                    };
                     for par in [false, true] {
                         let mut c = vec![0.0f32; m * n];
                         gemm_with(kern, m, k, n, a, b, &mut c, par);
@@ -572,5 +734,38 @@ mod tests {
             true,
         );
         assert_eq!(z, [0.0; 6]);
+    }
+
+    #[test]
+    fn dot_axpy_and_dot_rows_match_the_gemm() {
+        let (k, n) = (77, 21);
+        let x = data(k, 5);
+        let w = data(k * n, 6); // [k, n]
+        let wt: Vec<f32> = (0..n * k).map(|i| w[(i % k) * n + i / k]).collect(); // [n, k]
+        let mut c = vec![0.0f32; n];
+        gemm(
+            1,
+            k,
+            n,
+            View::row_major(&x, k),
+            View::row_major(&w, n),
+            &mut c,
+            false,
+        );
+        let mut rows = vec![0.0f32; n];
+        dot_rows(&x, &wt, &mut rows);
+        let mut y = vec![0.0f32; n];
+        for (kk, &xv) in x.iter().enumerate() {
+            axpy(&mut y, xv, &w[kk * n..(kk + 1) * n]);
+        }
+        for j in 0..n {
+            assert_eq!(
+                dot(&x, &wt[j * k..(j + 1) * k]).to_bits(),
+                c[j].to_bits(),
+                "dot {j}"
+            );
+            assert_eq!(rows[j].to_bits(), c[j].to_bits(), "dot_rows {j}");
+            assert_eq!(y[j].to_bits(), c[j].to_bits(), "axpy {j}");
+        }
     }
 }

@@ -11,9 +11,10 @@
 //! the cache shrinks by n_head / n_kv_head: that memory saving is the reason GQA exists.
 //!
 //! The arithmetic is deliberately the same as the training path in `gpt.rs`, operation for
-//! operation and in the same summation order (shared kernels from `ferrite_core::kernels`, dot
-//! products accumulated from 0 over the inner dimension in order). In practice the cached logits are
-//! bitwise identical to `Gpt::forward`; `tests/kv_cache.rs` checks them to 1e-5 relative.
+//! operation and in the same summation order (shared kernels from `ferrite_core::kernels`; the
+//! hand-written loops use its `dot` / `axpy` / `dot_rows`, which apply the matmul kernels' exact
+//! multiply-add, fused or not, accumulated from 0 over the inner dimension in order). The cached
+//! logits are bitwise identical to `Gpt::forward`, which `tests/kv_cache.rs` checks.
 
 use std::cell::Ref;
 
@@ -108,9 +109,7 @@ fn linear(x: &[f32], m: usize, w: &[f32], b: &[f32], k: usize, n: usize) -> Vec<
                 let j0 = blk * COLS;
                 for (kk, &a) in xr.iter().enumerate() {
                     let w_row = &w[kk * n + j0..kk * n + j0 + o.len()];
-                    for (oj, &wv) in o.iter_mut().zip(w_row) {
-                        *oj += a * wv;
-                    }
+                    kernels::axpy(o, a, w_row);
                 }
             };
             if k * n >= PAR_MACS {
@@ -284,41 +283,19 @@ impl Gpt {
     /// Tied output head: logits[r, v] = Σ_c x[r, c] · wte[v, c], summed over c in order, which is
     /// what `x.matmul(wteᵀ)` computes.
     ///
-    /// No transposed copy of wte is made: its rows are contiguous. One dot product at a time is a
-    /// serial chain of dependent adds (latency-bound; the head is GPT-2's largest matmul, 50257 ×
-    /// 768), so R rows advance together as R independent chains. Each output still sums over c in
-    /// order. Measured 1.8× faster than one row at a time, single-threaded, on GPT-2's head.
+    /// No transposed copy of wte is made: its rows are contiguous. `kernels::dot_rows` advances
+    /// several rows together as independent chains (one dot product is latency-bound; the head is
+    /// GPT-2's largest matmul, 50257 × 768); each output still sums over c in order with the
+    /// matmul kernels' multiply-add.
     fn lm_head(&self, x: &[f32]) -> Vec<f32> {
-        const R: usize = 8;
-        const PER_TASK: usize = 128 * R; // vocab rows per parallel task
+        const PER_TASK: usize = 1024; // vocab rows per parallel task
         let (c, vocab) = (self.cfg.n_embd, self.cfg.vocab_size);
         let wte = self.wte.weight.data();
         let wte: &[f32] = &wte;
         let rows = x.len() / c;
         let mut out = vec![0.0f32; rows * vocab];
         let task = |xr: &[f32], v0: usize, o: &mut [f32]| {
-            for (b, ob) in o.chunks_mut(R).enumerate() {
-                let first = v0 + b * R;
-                let w = &wte[first * c..(first + ob.len()) * c];
-                if ob.len() == R {
-                    let wr: [&[f32]; R] = std::array::from_fn(|r| &w[r * c..(r + 1) * c]);
-                    let mut s = [0.0f32; R];
-                    for (cc, &a) in xr.iter().enumerate() {
-                        for (sr, row) in s.iter_mut().zip(&wr) {
-                            *sr += a * row[cc];
-                        }
-                    }
-                    ob.copy_from_slice(&s);
-                } else {
-                    for (o, wr) in ob.iter_mut().zip(w.chunks(c)) {
-                        let mut s = 0.0f32;
-                        for (&a, &wv) in xr.iter().zip(wr) {
-                            s += a * wv;
-                        }
-                        *o = s;
-                    }
-                }
-            }
+            kernels::dot_rows(xr, &wte[v0 * c..(v0 + o.len()) * c], o);
         };
         for (xr, orow) in x.chunks(c).zip(out.chunks_mut(vocab)) {
             if vocab * c >= PAR_MACS {
@@ -389,21 +366,11 @@ impl Gpt {
             let q = &q[i * c + hh * d..i * c + (hh + 1) * d];
             let n_keys = pos0 + i + 1; // causal: keys 0..=own position
             let mut p: Vec<f32> = (0..n_keys)
-                .map(|j| {
-                    let kj = &kc[j * kw + g * d..j * kw + (g + 1) * d];
-                    let mut s = 0.0f32;
-                    for (a, b) in q.iter().zip(kj) {
-                        s += a * b;
-                    }
-                    s
-                })
+                .map(|j| kernels::dot(q, &kc[j * kw + g * d..j * kw + (g + 1) * d]))
                 .collect();
             kernels::softmax_scaled(&mut p, scale);
             for (j, &pj) in p.iter().enumerate() {
-                let vj = &vc[j * kw + g * d..j * kw + (g + 1) * d];
-                for (o, &vv) in yo.iter_mut().zip(vj) {
-                    *o += pj * vv;
-                }
+                kernels::axpy(yo, pj, &vc[j * kw + g * d..j * kw + (g + 1) * d]);
             }
         };
         if m * (pos0 + m) * c >= PAR_MACS {

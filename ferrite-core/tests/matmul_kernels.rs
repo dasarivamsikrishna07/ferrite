@@ -1,11 +1,25 @@
 //! The matmul kernels against the defining loops, bit for bit: each output element is the sum over
-//! the reduction index in order, from 0.0, multiply and add rounded separately. Matching that
+//! the reduction index in order, from 0.0, each step the kernels' multiply-add (fused on CPUs with
+//! FMA, see `kernels::fused_multiply_add`, else multiply then add). Matching that
 //! exactly (not within a tolerance) is what makes a row's result independent of how many rows are
 //! computed with it, of its position in the matrix, of the thread count and of the code path (full
 //! or edge tile, AVX or portable micro-kernel), which the KV-cache, batched-generation and
 //! checkpoint-resume tests rely on.
 
-use ferrite_core::kernels::{matmul, matmul_bt, matmul_bt_grad_w, matmul_grad_a, matmul_grad_w};
+use ferrite_core::kernels::{
+    axpy, dot, dot_rows, fused_multiply_add, matmul, matmul_bt, matmul_bt_grad_w, matmul_grad_a,
+    matmul_grad_w,
+};
+
+/// One step of the defining loop: `mul_add` (a correctly rounded library call in this test) when
+/// the kernels fuse, else multiply then add.
+fn madd(s: f32, a: f32, b: f32) -> f32 {
+    if fused_multiply_add() {
+        a.mul_add(b, s)
+    } else {
+        s + a * b
+    }
+}
 
 fn data(len: usize, seed: u64) -> Vec<f32> {
     let mut s = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(7);
@@ -40,7 +54,7 @@ fn ref_matmul(
             for j in 0..n {
                 let mut s = 0.0f32;
                 for kk in 0..k {
-                    s += a[(b * m + i) * k + kk] * w[wo + kk * n + j];
+                    s = madd(s, a[(b * m + i) * k + kk], w[wo + kk * n + j]);
                 }
                 out[(b * m + i) * n + j] = s;
             }
@@ -66,7 +80,7 @@ fn ref_grad_a(
             for kk in 0..k {
                 let mut s = 0.0f32;
                 for j in 0..n {
-                    s += g[(b * m + i) * n + j] * w[wo + kk * n + j];
+                    s = madd(s, g[(b * m + i) * n + j], w[wo + kk * n + j]);
                 }
                 out[(b * m + i) * k + kk] = s;
             }
@@ -92,7 +106,7 @@ fn ref_grad_w(
             for j in 0..n {
                 let mut s = 0.0f32;
                 for r in w * rows..(w + 1) * rows {
-                    s += a[r * k + kk] * g[r * n + j];
+                    s = madd(s, a[r * k + kk], g[r * n + j]);
                 }
                 out[w * k * n + kk * n + j] = s;
             }
@@ -108,7 +122,7 @@ fn ref_bt(a: &[f32], w: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
         for j in 0..n {
             let mut s = 0.0f32;
             for kk in 0..k {
-                s += a[i * k + kk] * w[j * k + kk];
+                s = madd(s, a[i * k + kk], w[j * k + kk]);
             }
             out[i * n + j] = s;
         }
@@ -123,7 +137,7 @@ fn ref_bt_grad_w(a: &[f32], g: &[f32], m: usize, k: usize, n: usize) -> Vec<f32>
         for kk in 0..k {
             let mut s = 0.0f32;
             for r in 0..m {
-                s += g[r * n + j] * a[r * k + kk];
+                s = madd(s, g[r * n + j], a[r * k + kk]);
             }
             out[j * k + kk] = s;
         }
@@ -350,5 +364,27 @@ fn nan_propagates_through_zero_activations_and_stays_in_its_row() {
         for j in 0..n {
             assert_eq!(out[i * n + j].is_nan(), i == 7, "out[{i}, {j}]");
         }
+    }
+}
+
+/// The decoder's helpers apply the same per-step arithmetic as the matmul kernels.
+#[test]
+fn dot_axpy_and_dot_rows_equal_matmul_rows() {
+    for &(k, n) in &[(1, 1), (7, 17), (65, 9), (257, 33)] {
+        let x = data(k, k as u64);
+        let w = data(k * n, n as u64); // [k, n]
+        let wt = data(n * k, 3); // [n, k]
+        let row = matmul(&x, &w, 1, 1, k, n, false);
+        let mut y = vec![0.0f32; n];
+        for kk in 0..k {
+            axpy(&mut y, x[kk], &w[kk * n..(kk + 1) * n]);
+        }
+        assert_eq!(bits(&y), bits(&row), "axpy {k}x{n}");
+        let row_bt = matmul_bt(&x, &wt, 1, k, n);
+        let mut out = vec![0.0f32; n];
+        dot_rows(&x, &wt, &mut out);
+        assert_eq!(bits(&out), bits(&row_bt), "dot_rows {k}x{n}");
+        let dots: Vec<f32> = (0..n).map(|j| dot(&x, &wt[j * k..(j + 1) * k])).collect();
+        assert_eq!(bits(&dots), bits(&row_bt), "dot {k}x{n}");
     }
 }
