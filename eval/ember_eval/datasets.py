@@ -10,7 +10,8 @@ Problem file (JSONL), one object per problem:
     task_id              e.g. "HumanEval/0", "Mbpp/2"
     prompt               the exact text given to the model
     stop                 stop sequences (see stops.py)
-    canonical_completion the reference solution, in completion form (prompt + it = a program)
+    canonical_completion the reference solution, in completion form (prompt + it = a program;
+                         for humaneval-stripped it starts with the stripped trailing newline)
     test_prefix          code placed before prompt + completion when executing (MBPP imports)
     test_suffix          code placed after prompt + completion (the tests)
 """
@@ -82,6 +83,25 @@ def mbpp_problem(row: dict) -> dict:
     }
 
 
+PROMPT_STYLE = {
+    "humaneval": "verbatim (Codex paper)",
+    "mbpp": "zero-shot docstring with the first test (bigcode-evaluation-harness)",
+}
+
+
+def stripped(problem: dict) -> dict:
+    """HumanEval with the prompt's surrounding whitespace removed, as bigcode-evaluation-harness
+    does: models whose tokenizer merges newlines with indentation (StarCoder family) emit
+    end-of-text after a prompt ending in a bare newline. The program is still prompt +
+    completion, so execution sees exactly what the model saw."""
+    p = problem["prompt"]
+    lead = len(p) - len(p.lstrip())
+    core = p.strip()
+    trailing = p[lead + len(core):]  # the whitespace the canonical solution expects first
+    return {**problem, "prompt": core,
+            "canonical_completion": trailing + problem["canonical_completion"]}
+
+
 def fetch(out_dir: str, humaneval_rev: str | None, mbpp_rev: str | None) -> dict:
     import pandas as pd  # Kaggle has pandas + pyarrow
     from huggingface_hub import HfApi, hf_hub_download
@@ -105,19 +125,25 @@ def fetch(out_dir: str, humaneval_rev: str | None, mbpp_rev: str | None) -> dict
             file_hashes[fn] = sha256_file(p)
             rows.extend(pd.read_parquet(p).to_dict("records"))
         problems = [convert(r) for r in rows]
-        path = os.path.join(out_dir, f"{name}.jsonl")
-        write_jsonl(path, problems)
-        manifest[name] = {
-            "repo": repo,
-            "revision": sha,
-            "split": "test",
-            "config": "sanitized" if name == "mbpp" else "openai_humaneval",
-            "files": file_hashes,
-            "problems_file": os.path.basename(path),
-            "problems_sha256": sha256_file(path),
-            "n_problems": len(problems),
-        }
-        print(f"{name}: {repo}@{sha}, {len(problems)} problems -> {path}", flush=True)
+        variants = [(name, problems, PROMPT_STYLE[name])]
+        if name == "humaneval":
+            variants.append(("humaneval-stripped", [stripped(p) for p in problems],
+                             "prompt.strip() (bigcode-evaluation-harness)"))
+        for vname, vprobs, style in variants:
+            path = os.path.join(out_dir, f"{vname}.jsonl")
+            write_jsonl(path, vprobs)
+            manifest[vname] = {
+                "repo": repo,
+                "revision": sha,
+                "split": "test",
+                "config": "sanitized" if name == "mbpp" else "openai_humaneval",
+                "files": file_hashes,
+                "prompt_style": style,
+                "problems_file": os.path.basename(path),
+                "problems_sha256": sha256_file(path),
+                "n_problems": len(vprobs),
+            }
+            print(f"{vname}: {repo}@{sha}, {len(vprobs)} problems -> {path}", flush=True)
     with open(os.path.join(out_dir, "data_manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
     return manifest

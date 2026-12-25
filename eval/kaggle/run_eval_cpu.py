@@ -19,6 +19,9 @@ import subprocess
 import time
 
 T0 = time.time()
+# dataset commits recorded by the first full run (2026-12-25); pinned so every run sees the same data
+PINS = ("--humaneval-revision 7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544 "
+        "--mbpp-revision 4bb6404fdc6cacfda99d4ac4205087b89d32030c")
 W = "/kaggle/working"
 OUT = f"{W}/out"
 B = "/tmp"
@@ -62,7 +65,7 @@ E = f"{B}/ferrite/eval"
 PY = f"cd {E} && EMBER_EVAL_SANDBOX=1 python -m ember_eval"
 
 sh(f"cd {E} && python -m unittest discover -s tests -t . -v 2>&1", "unittest.log")
-sh(f"{PY} fetch --out {OUT}/data 2>&1", "fetch.log", timeout=1800)
+sh(f"{PY} fetch --out {OUT}/data {PINS} 2>&1", "fetch.log", timeout=1800)
 DATA = f"{OUT}/data"
 MAN = f"{DATA}/data_manifest.json"
 

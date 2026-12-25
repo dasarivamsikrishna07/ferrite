@@ -163,7 +163,7 @@ def main(argv=None):
     ap.add_argument("--completions", required=True)
     ap.add_argument("--meta", default=None, help="default: <completions>.meta.json")
     ap.add_argument("--data-manifest", default=None)
-    ap.add_argument("--benchmark", required=True, choices=["humaneval", "mbpp"])
+    ap.add_argument("--benchmark", required=True, choices=["humaneval", "humaneval-stripped", "mbpp"])
     ap.add_argument("--out", required=True)
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--timeout", type=float, default=5.0, help="seconds per program")

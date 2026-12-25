@@ -5,7 +5,8 @@ Hugging Face models via transformers, to validate the harness against published 
   * Salesforce/codegen-350M-mono: greedy HumanEval + MBPP, and HumanEval n=20 at T=0.2, top-p 0.95
     (the CodeGen paper reports pass@1 12.76 / pass@10 23.11 / pass@100 35.19 with n=200, top-p
     0.95, best temperature per k from {0.2, 0.6, 0.8});
-  * bigcode/tiny_starcoder_py: greedy HumanEval + MBPP (card: pass@1 7.84, self-reported);
+  * bigcode/tiny_starcoder_py: greedy HumanEval (verbatim and stripped prompt) + MBPP (card: pass@1
+    7.84, self-reported; StarCoder models need the stripped HumanEval prompt);
   * openai-community/gpt2: greedy HumanEval + MBPP (cross-check of the Ferrite GPT-2 run).
 Four generation processes share the two GPUs (two per GPU); execution runs afterwards on CPU.
 """
@@ -16,6 +17,9 @@ import subprocess
 import time
 
 T0 = time.time()
+# dataset commits recorded by the first full run (2026-12-25); pinned so every run sees the same data
+PINS = ("--humaneval-revision 7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544 "
+        "--mbpp-revision 4bb6404fdc6cacfda99d4ac4205087b89d32030c")
 W = "/kaggle/working"
 OUT = f"{W}/out"
 B = "/tmp"
@@ -58,7 +62,7 @@ E = f"{B}/ferrite/eval"
 PY = f"cd {E} && EMBER_EVAL_SANDBOX=1 python -m ember_eval"
 DATA = f"{OUT}/data"
 MAN = f"{DATA}/data_manifest.json"
-sh(f"{PY} fetch --out {DATA} 2>&1", "fetch.log", timeout=1800)
+sh(f"{PY} fetch --out {DATA} {PINS} 2>&1", "fetch.log", timeout=1800)
 
 CODEGEN, TINY, GPT2 = "Salesforce/codegen-350M-mono", "bigcode/tiny_starcoder_py", "openai-community/gpt2"
 # (run id, model, benchmark, extra args)
@@ -68,6 +72,8 @@ JOBS = {
     "codegen350m-greedy-mbpp": (CODEGEN, "mbpp", ""),
     "tinystarcoder-greedy-humaneval": (TINY, "humaneval", ""),
     "tinystarcoder-greedy-mbpp": (TINY, "mbpp", ""),
+    "tinystarcoder-greedy-humaneval-stripped": (TINY, "humaneval-stripped", ""),
+    "codegen350m-greedy-humaneval-stripped": (CODEGEN, "humaneval-stripped", ""),
     "hf-gpt2-greedy-humaneval": (GPT2, "humaneval", ""),
     "hf-gpt2-greedy-mbpp": (GPT2, "mbpp", ""),
 }
@@ -75,7 +81,8 @@ CHAINS = [  # (gpu, [run ids]) -- two processes per GPU
     (0, ["codegen350m-t0.2-n20-humaneval"]),
     (0, ["hf-gpt2-greedy-humaneval", "hf-gpt2-greedy-mbpp"]),
     (1, ["codegen350m-greedy-humaneval", "codegen350m-greedy-mbpp"]),
-    (1, ["tinystarcoder-greedy-humaneval", "tinystarcoder-greedy-mbpp"]),
+    (1, ["tinystarcoder-greedy-humaneval", "tinystarcoder-greedy-mbpp",
+         "tinystarcoder-greedy-humaneval-stripped", "codegen350m-greedy-humaneval-stripped"]),
 ]
 # smoke mode (a CPU session, no GPU): 3 problems per job, to test the plumbing before using GPU quota
 SMOKE = subprocess.run(["bash", "-lc", "nvidia-smi -L"], capture_output=True).returncode != 0

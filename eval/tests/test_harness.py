@@ -67,6 +67,15 @@ class Programs(unittest.TestCase):
         exec(compile(code, "prog", "exec"), ns)  # trusted literal code, not model output
         self.assertIn("check(f)", code)
 
+    def test_stripped_canonical_still_runs(self):
+        from ember_eval.datasets import stripped
+        p = stripped(humaneval_problem({"task_id": "HumanEval/x", "prompt": "def f(a):\n    \"\"\"doc\"\"\"\n",
+                                        "canonical_solution": "    return a\n",
+                                        "test": "def check(c):\n    assert c(1) == 1\n",
+                                        "entry_point": "f"}))
+        self.assertTrue(p["prompt"].endswith('"""'))
+        exec(compile(program(p, p["canonical_completion"]), "prog", "exec"), {})
+
     def test_mbpp_program(self):
         p = mbpp_problem({"task_id": 7, "prompt": "Add one.", "code": "def inc(x):\n    return x + 1",
                           "test_imports": ["import math"], "test_list": ["assert inc(1) == 2"]})
