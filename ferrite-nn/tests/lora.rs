@@ -575,3 +575,80 @@ fn lora_sft_lowers_the_loss_on_a_toy_task() {
         assert_eq!(now, bits, "base parameter {name} changed");
     }
 }
+
+/// A LoRA-adapted tiny model on the GPU against the same model on the CPU: loss and every
+/// parameter gradient (adapters and base), with column-block adapters (`q,v,o`: the zero-padded
+/// concat path) and full-width ones (`all`), with and without adapter dropout. One GPU model gets
+/// its adapters before the move, one after (`add_adapter` puts them on the layer's device).
+/// Merging on the GPU (a host round trip) must leave the logits as they were.
+#[cfg(feature = "cuda")]
+#[test]
+fn lora_on_gpu_matches_cpu() {
+    use ferrite_core::Device;
+    let gpu = Device::Cuda(0);
+    for arch in [Arch::GPT2, gqa()] {
+        for (targets, dropout) in [("q,v,o", 0.0), ("all", 0.0), ("all", 0.1)] {
+            let lc = LoraConfig {
+                dropout,
+                ..lcfg(targets)
+            };
+            let cpu = {
+                let mut m = Gpt::new(cfg(arch), 1);
+                m.add_lora(&lc).unwrap();
+                randomize_b(&m, 9);
+                m
+            };
+            let early = {
+                let mut m = Gpt::new(cfg(arch), 1);
+                m.add_lora(&lc).unwrap();
+                randomize_b(&m, 9);
+                m.move_to(gpu);
+                m
+            };
+            let late = {
+                let mut m = Gpt::new(cfg(arch), 1);
+                m.move_to(gpu);
+                m.add_lora(&lc).unwrap();
+                randomize_b(&m, 9);
+                m
+            };
+            let (x, y) = (ids(2 * 9, 3), ids(2 * 9, 4));
+            let lc_ = cpu.loss(&x, &y, 2, 9);
+            lc_.backward();
+            for (which, m) in [("lora before move", &early), ("lora after move", &late)] {
+                for (_, p) in m.parameters() {
+                    assert_eq!(p.device(), gpu, "{which}: a parameter stayed on the CPU");
+                }
+                let lg = m.loss(&x, &y, 2, 9);
+                assert_eq!(lg.device(), gpu);
+                lg.backward();
+                let what = format!("{arch:?} {targets} dropout {dropout} {which}");
+                assert!(
+                    (lg.item() - lc_.item()).abs() < 1e-5,
+                    "{what}: loss {} vs {}",
+                    lg.item(),
+                    lc_.item()
+                );
+                let mut worst = 0.0f32;
+                for ((n, pc), (_, pg)) in cpu.parameters().into_iter().zip(m.parameters()) {
+                    let (gc, gg) = (pc.grad().unwrap(), pg.grad().unwrap());
+                    let scale = gc.iter().fold(0.0f32, |s, v| s.max(v.abs())).max(1e-6);
+                    for (a, b) in gg.iter().zip(&gc) {
+                        let e = (a - b).abs() / scale;
+                        worst = worst.max(e);
+                        assert!(e < 1e-4, "{what} {n}: gpu {a} vs cpu {b}");
+                    }
+                }
+                eprintln!("{what}: loss {:.6}, worst grad err {worst:.2e}", lg.item());
+            }
+            // merging folds the adapters into w (on the host for a GPU weight)
+            let before = logits(&early, &x, 2, 9);
+            early.merge_lora();
+            let after = logits(&early, &x, 2, 9);
+            assert!(
+                max_rel(&after, &before) < 1e-4,
+                "{arch:?} {targets}: merge changed logits"
+            );
+        }
+    }
+}

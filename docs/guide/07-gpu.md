@@ -340,7 +340,10 @@ message naming the op. The optimizer and gradient clipping run on the host: `Ada
 GPU tensor is a device-to-host copy, the update on the CPU, and a host-to-device copy. It is correct
 but slow (measured below). A fused AdamW kernel and an f64 sum of squares for the gradient norm exist
 in ferrite-cuda and are tested against the CPU formulas, but they are not wired into ferrite-nn yet.
-Generation with the KV cache, checkpoint save/load and the training CLI are CPU-only.
+Generation with the KV cache (and the batched cache and sampling), checkpoint and adapter-file
+save/load, and the training and fine-tuning CLIs are CPU-only (not ported or tested on the GPU). LoRA adapters (docs/guide/10-peft.md)
+work on the GPU: `Module::move_to` moves them with the model, an adapter attached to a layer on a GPU
+is moved to that GPU, and merging folds the adapter into the weight through a host round trip.
 
 **Design points.**
 
