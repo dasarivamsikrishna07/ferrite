@@ -6,7 +6,8 @@ use std::fmt;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::error::{AutogradError, ShapeError};
+use crate::device::{Device, Storage};
+use crate::error::{AutogradError, DeviceError, ShapeError};
 use crate::ops::Op;
 
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
@@ -35,8 +36,10 @@ pub fn no_grad<R>(f: impl FnOnce() -> R) -> R {
 pub(crate) struct Inner {
     pub(crate) id: usize,
     pub(crate) shape: Vec<usize>,
-    pub(crate) data: RefCell<Vec<f32>>,
-    pub(crate) grad: RefCell<Option<Vec<f32>>>,
+    /// The values, on the tensor's device. Always [`Storage::Cpu`] without the `cuda` feature.
+    pub(crate) data: RefCell<Storage>,
+    /// The accumulated gradient, on the same device as `data`.
+    pub(crate) grad: RefCell<Option<Storage>>,
     /// Whether this tensor takes part in autograd. Fixed for op outputs; for leaves it can be
     /// switched with [`Tensor::set_requires_grad`] (parameter freezing). A `Cell` so the switch is
     /// visible through every clone of the handle, like the data.
@@ -142,13 +145,14 @@ impl Tensor {
         Tensor::from_vec(v, shape)
     }
 
-    /// Mark this leaf as a parameter whose gradient should be accumulated.
+    /// Mark this leaf as a parameter whose gradient should be accumulated. The new tensor is on
+    /// the same device (a copy of the values).
     pub fn requires_grad(self) -> Tensor {
         assert!(
             self.0.op.is_none(),
             "requires_grad() is only for leaf tensors"
         );
-        Tensor::make(self.to_vec(), self.0.shape.clone(), true, None)
+        Tensor::make_storage(self.copy_storage(), self.0.shape.clone(), true, None)
     }
 
     /// Switch gradient tracking of this **leaf** on or off in place, for every clone of the handle
@@ -174,8 +178,26 @@ impl Tensor {
         self.0.requires_grad.set(on);
     }
 
+    /// A copy of the values, on the same device.
+    pub(crate) fn copy_storage(&self) -> Storage {
+        match &*self.0.data.borrow() {
+            Storage::Cpu(v) => Storage::Cpu(v.clone()),
+            #[cfg(feature = "cuda")]
+            Storage::Cuda(b) => Storage::Cuda(crate::cuda::ok(b.duplicate(), "copy")),
+        }
+    }
+
     pub(crate) fn make(
         data: Vec<f32>,
+        shape: Vec<usize>,
+        requires_grad: bool,
+        op: Option<Op>,
+    ) -> Tensor {
+        Tensor::make_storage(Storage::Cpu(data), shape, requires_grad, op)
+    }
+
+    pub(crate) fn make_storage(
+        data: Storage,
         shape: Vec<usize>,
         requires_grad: bool,
         op: Option<Op>,
@@ -208,11 +230,16 @@ impl Tensor {
 
     /// Output of an op: records `op` only when gradients are on and some input needs a gradient.
     pub(crate) fn from_op(data: Vec<f32>, shape: Vec<usize>, op: Op) -> Tensor {
+        Tensor::from_op_storage(Storage::Cpu(data), shape, op)
+    }
+
+    /// [`Tensor::from_op`] for an output on any device.
+    pub(crate) fn from_op_storage(data: Storage, shape: Vec<usize>, op: Op) -> Tensor {
         let track = is_grad_enabled() && op.inputs().iter().any(|t| t.is_tracked());
         if track {
-            Tensor::make(data, shape, true, Some(op))
+            Tensor::make_storage(data, shape, true, Some(op))
         } else {
-            Tensor::make(data, shape, false, None)
+            Tensor::make_storage(data, shape, false, None)
         }
     }
 
@@ -240,13 +267,47 @@ impl Tensor {
     pub fn version(&self) -> u64 {
         self.0.version.get()
     }
+    /// The device the tensor's values (and gradient) live on.
+    pub fn device(&self) -> Device {
+        self.0.data.borrow().device()
+    }
+
+    /// Borrow the values of a CPU tensor.
+    ///
+    /// # Panics
+    /// If the tensor is on a GPU: device memory cannot be borrowed as a host slice. Use
+    /// [`Tensor::to_vec`] (a copy) or move it with [`Tensor::to`] first.
     pub fn data(&self) -> Ref<'_, Vec<f32>> {
-        self.0.data.borrow()
+        Ref::map(self.0.data.borrow(), |s| match s {
+            Storage::Cpu(v) => v,
+            #[cfg(feature = "cuda")]
+            Storage::Cuda(b) => panic!(
+                "data(): the tensor is on {}; copy it with to_vec() or move it with to(Device::Cpu)",
+                b.device()
+            ),
+        })
     }
+
+    /// The values as a host `Vec` (for a GPU tensor: a device-to-host copy, which waits for all
+    /// queued GPU work).
+    ///
+    /// # Panics
+    /// If the copy from the GPU fails (see [`Tensor::try_to_vec`]).
     pub fn to_vec(&self) -> Vec<f32> {
-        self.0.data.borrow().clone()
+        self.try_to_vec().unwrap_or_else(|e| panic!("to_vec: {e}"))
     }
-    /// The scalar value of a one-element tensor (e.g. a loss).
+
+    /// [`Tensor::to_vec`] returning a CUDA failure as an error. Always `Ok` for CPU tensors.
+    pub fn try_to_vec(&self) -> Result<Vec<f32>, DeviceError> {
+        match &*self.0.data.borrow() {
+            Storage::Cpu(v) => Ok(v.clone()),
+            #[cfg(feature = "cuda")]
+            Storage::Cuda(b) => b.to_host().map_err(crate::cuda::device_error),
+        }
+    }
+
+    /// The scalar value of a one-element tensor (e.g. a loss). For a GPU tensor this copies one
+    /// float back, waiting for the queued work that computes it.
     pub fn item(&self) -> f32 {
         assert_eq!(
             self.numel(),
@@ -254,17 +315,40 @@ impl Tensor {
             "item() needs a one-element tensor, got {:?}",
             self.shape()
         );
-        self.0.data.borrow()[0]
+        match &*self.0.data.borrow() {
+            Storage::Cpu(v) => v[0],
+            #[cfg(feature = "cuda")]
+            Storage::Cuda(b) => crate::cuda::ok(b.to_host(), "item")[0],
+        }
     }
+
+    /// The accumulated gradient as a host `Vec` (copied back from the GPU for a GPU tensor).
+    ///
+    /// # Panics
+    /// If the copy from the GPU fails.
     pub fn grad(&self) -> Option<Vec<f32>> {
-        self.0.grad.borrow().clone()
+        match self.0.grad.borrow().as_ref()? {
+            Storage::Cpu(g) => Some(g.clone()),
+            #[cfg(feature = "cuda")]
+            Storage::Cuda(b) => Some(crate::cuda::ok(b.to_host(), "grad")),
+        }
     }
     pub fn zero_grad(&self) {
         *self.0.grad.borrow_mut() = None;
     }
     /// Replace the accumulated gradient (used by gradient clipping and data-parallel all-reduce).
+    /// For a GPU tensor the values are copied to its device.
     pub fn set_grad(&self, g: Vec<f32>) {
         assert_eq!(g.len(), self.numel(), "set_grad: wrong length");
+        #[cfg(feature = "cuda")]
+        let g = match self.device() {
+            Device::Cuda(i) => {
+                Storage::Cuda(crate::cuda::ok(crate::cuda::upload(i, &g), "set_grad"))
+            }
+            Device::Cpu => Storage::Cpu(g),
+        };
+        #[cfg(not(feature = "cuda"))]
+        let g = Storage::Cpu(g);
         *self.0.grad.borrow_mut() = Some(g);
     }
     /// In-place update of a tensor's values (optimizers, weight loading). Not recorded in any
@@ -274,24 +358,112 @@ impl Tensor {
     /// next training step's forward) are unaffected.
     ///
     /// `set_grad`/`zero_grad` do not bump the version: gradients are never saved for backward.
+    ///
+    /// For a GPU tensor the values are copied to the host, `f` runs there, and the result is
+    /// copied back: correct, but two PCIe transfers per call (fine for loading weights; slow for
+    /// a per-step optimizer).
+    ///
+    /// # Panics
+    /// If a GPU copy fails.
     pub fn update_data(&self, f: impl FnOnce(&mut [f32])) {
-        f(&mut self.0.data.borrow_mut());
+        match &mut *self.0.data.borrow_mut() {
+            Storage::Cpu(v) => f(v),
+            #[cfg(feature = "cuda")]
+            Storage::Cuda(b) => crate::cuda::ok(b.update_via_host(f), "update_data"),
+        }
         self.0.version.set(self.0.version.get() + 1);
     }
-    /// A new leaf with the same values and no history.
+    /// A new leaf with the same values and no history, on the same device.
     pub fn detach(&self) -> Tensor {
-        Tensor::from_vec(self.to_vec(), self.shape())
+        Tensor::make_storage(self.copy_storage(), self.shape().to_vec(), false, None)
+    }
+
+    /// A copy of this tensor on `device`. Differentiable: the gradient of the copy flows back to
+    /// `self` on its own device. If `self` is already on `device`, the result is `self` (the
+    /// same tensor, no copy), as in PyTorch.
+    ///
+    /// # Panics
+    /// As [`Tensor::try_to`] would return an error.
+    pub fn to(&self, device: Device) -> Tensor {
+        self.try_to(device)
+            .unwrap_or_else(|e| panic!("to({device}): {e}"))
+    }
+
+    /// [`Tensor::to`] returning an error: a CUDA device without the `cuda` feature, a device
+    /// that does not exist, or a failed transfer.
+    pub fn try_to(&self, device: Device) -> Result<Tensor, DeviceError> {
+        if device == self.device() {
+            return Ok(self.clone());
+        }
+        self.copy_to_device(device)
+    }
+
+    #[cfg(feature = "cuda")]
+    fn copy_to_device(&self, device: Device) -> Result<Tensor, DeviceError> {
+        let data = crate::cuda::transfer(&self.0.data.borrow(), device)?;
+        Ok(Tensor::from_op_storage(
+            data,
+            self.shape().to_vec(),
+            Op::ToDevice { a: self.clone() },
+        ))
+    }
+
+    #[cfg(not(feature = "cuda"))]
+    fn copy_to_device(&self, device: Device) -> Result<Tensor, DeviceError> {
+        Err(DeviceError::NotCompiled { device })
+    }
+
+    /// Move this **leaf** (a parameter or an input) to `device` in place, for every clone of the
+    /// handle: how a model's parameters are put on a GPU. Its gradient, if any, moves too. It
+    /// counts as an in-place update ([`Tensor::version`] is bumped), so a graph built before the
+    /// move that saved this tensor refuses to backpropagate.
+    ///
+    /// # Panics
+    /// As [`Tensor::try_move_to`] would return an error.
+    pub fn move_to(&self, device: Device) {
+        self.try_move_to(device)
+            .unwrap_or_else(|e| panic!("move_to({device}): {e}"));
+    }
+
+    /// [`Tensor::move_to`] returning an error: [`DeviceError::NotLeaf`] for an op output, or as
+    /// [`Tensor::try_to`]. On error nothing has changed.
+    pub fn try_move_to(&self, device: Device) -> Result<(), DeviceError> {
+        if self.0.op.is_some() {
+            return Err(DeviceError::NotLeaf);
+        }
+        if device == self.device() {
+            return Ok(());
+        }
+        self.move_storage(device)
+    }
+
+    #[cfg(feature = "cuda")]
+    fn move_storage(&self, device: Device) -> Result<(), DeviceError> {
+        let data = crate::cuda::transfer(&self.0.data.borrow(), device)?;
+        let grad = match self.0.grad.borrow().as_ref() {
+            Some(g) => Some(crate::cuda::transfer(g, device)?),
+            None => None,
+        };
+        *self.0.data.borrow_mut() = data;
+        *self.0.grad.borrow_mut() = grad;
+        self.0.version.set(self.0.version.get() + 1);
+        Ok(())
+    }
+
+    #[cfg(not(feature = "cuda"))]
+    fn move_storage(&self, device: Device) -> Result<(), DeviceError> {
+        Err(DeviceError::NotCompiled { device })
     }
 
     pub(crate) fn accumulate_grad(&self, g: &[f32]) {
         let mut slot = self.0.grad.borrow_mut();
         match slot.as_mut() {
             Some(acc) => {
-                for (a, b) in acc.iter_mut().zip(g) {
+                for (a, b) in cpu_grad(acc).iter_mut().zip(g) {
                     *a += b;
                 }
             }
-            None => *slot = Some(g.to_vec()),
+            None => *slot = Some(Storage::Cpu(g.to_vec())),
         }
     }
 
@@ -301,11 +473,11 @@ impl Tensor {
         let mut slot = self.0.grad.borrow_mut();
         match slot.as_mut() {
             Some(acc) => {
-                for (a, b) in acc.iter_mut().zip(&g) {
+                for (a, b) in cpu_grad(acc).iter_mut().zip(&g) {
                     *a += b;
                 }
             }
-            None => *slot = Some(g),
+            None => *slot = Some(Storage::Cpu(g)),
         }
     }
 
@@ -325,11 +497,11 @@ impl Tensor {
         let mut slot = self.0.grad.borrow_mut();
         if width == 0 {
             if slot.is_none() {
-                *slot = Some(Vec::new());
+                *slot = Some(Storage::Cpu(Vec::new()));
             }
             return;
         }
-        match slot.as_mut() {
+        match slot.as_mut().map(cpu_grad) {
             None => {
                 let mut acc = vec![0.0f32; self.numel()];
                 for (&r, gr) in rows.iter().zip(g.chunks(width)) {
@@ -337,7 +509,7 @@ impl Tensor {
                         *d += gv;
                     }
                 }
-                *slot = Some(acc);
+                *slot = Some(Storage::Cpu(acc));
             }
             Some(acc) => {
                 // group the occurrences of each row (stable sort: order of appearance is kept)
@@ -413,7 +585,7 @@ impl Tensor {
         for node in &order {
             check_saved_versions(node)?;
         }
-        self.accumulate_grad(grad);
+        self.accumulate_seed(grad);
         for node in order.iter().rev() {
             let Some(op) = node.0.op.as_ref() else {
                 continue;
@@ -425,6 +597,17 @@ impl Tensor {
             op.backward(node, &g);
         }
         Ok(())
+    }
+
+    /// Add the upstream gradient of `backward_with` (host values) on this tensor's device.
+    fn accumulate_seed(&self, grad: &[f32]) {
+        #[cfg(feature = "cuda")]
+        if let Device::Cuda(i) = self.device() {
+            let g = crate::cuda::ok(crate::cuda::upload(i, grad), "backward");
+            crate::cuda::accumulate(self, g);
+            return;
+        }
+        self.accumulate_grad(grad);
     }
 
     /// Nodes reachable from `self`, every node after all of its inputs (iterative DFS: GPT graphs are
@@ -456,7 +639,19 @@ impl Tensor {
 
 impl fmt::Debug for Tensor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let d = self.0.data.borrow();
+        let storage = self.0.data.borrow();
+        // no implicit device-to-host copy (and sync) just to print
+        #[cfg(feature = "cuda")]
+        if let Storage::Cuda(b) = &*storage {
+            return write!(
+                f,
+                "Tensor(shape={:?}, tracked={}, device={})",
+                self.0.shape,
+                self.is_tracked(),
+                b.device()
+            );
+        }
+        let d = storage.host();
         let head: Vec<f32> = d.iter().take(6).copied().collect();
         write!(
             f,
@@ -466,6 +661,19 @@ impl fmt::Debug for Tensor {
             head,
             if d.len() > 6 { ", ..." } else { "" }
         )
+    }
+}
+
+/// The host values of a CPU gradient slot.
+///
+/// # Panics
+/// On a device gradient: the CPU accumulation paths only run for CPU tensors, whose gradients are
+/// always on the CPU (a gradient is created on its tensor's device), so this is an internal bug.
+fn cpu_grad(s: &mut Storage) -> &mut Vec<f32> {
+    match s {
+        Storage::Cpu(v) => v,
+        #[cfg(feature = "cuda")]
+        Storage::Cuda(b) => panic!("internal: CPU gradient accumulation into {}", b.device()),
     }
 }
 

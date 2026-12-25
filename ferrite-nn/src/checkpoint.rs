@@ -53,9 +53,9 @@ pub fn save(
     let params = model.parameters();
     let mut owned: Vec<(String, Tensor)> = params.clone();
     // an unallocated (never-updated frozen) moment is all zeros
-    let moment = |x: &Vec<f32>, p: &Tensor| {
+    let moment = |x: Vec<f32>, p: &Tensor| {
         if x.len() == p.numel() {
-            Tensor::from_vec(x.clone(), p.shape())
+            Tensor::from_vec(x, p.shape())
         } else {
             Tensor::zeros(p.shape())
         }
@@ -116,10 +116,10 @@ pub fn load(path: &str, model: &Gpt, opt: &mut AdamW) -> io::Result<Resume> {
     // Validate everything (moments, metadata) before touching the model or the optimizer, so a
     // bad checkpoint returns Err and leaves both as they were.
     let params = model.parameters();
-    if opt.moments().len() != params.len() {
+    if opt.num_params() != params.len() {
         return Err(bad(format!(
             "the optimizer tracks {} parameters, the model has {}",
-            opt.moments().len(),
+            opt.num_params(),
             params.len()
         )));
     }

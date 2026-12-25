@@ -341,7 +341,8 @@ impl LoraAdapter {
     /// `scaling · a @ b` as a `[in, width]` row-major matrix.
     pub fn delta_weight(&self) -> Vec<f32> {
         let (i, r, w) = (self.in_features(), self.rank(), self.width());
-        let mut d = kernels::matmul(&self.a.data(), &self.b.data(), 1, i, r, w, false);
+        // to_vec, not data(): the adapter may live on a GPU (a host copy either way)
+        let mut d = kernels::matmul(&self.a.to_vec(), &self.b.to_vec(), 1, i, r, w, false);
         d.iter_mut().for_each(|v| *v *= self.scaling);
         d
     }
@@ -365,7 +366,7 @@ impl LoraAdapter {
                 })
                 .collect();
             self.rng.set(s);
-            x.mul(&Tensor::from_vec(mask, x.shape()))
+            x.mul(&Tensor::from_vec(mask, x.shape()).to(x.device()))
         } else {
             x.clone()
         };
@@ -407,7 +408,7 @@ pub(crate) fn adapter_delta(layer: &Linear, x: &Tensor) -> Option<Tensor> {
     let zeros = |n: usize| {
         let mut s = lead.to_vec();
         s.push(n);
-        Tensor::zeros(&s)
+        Tensor::zeros(&s).to(x.device())
     };
     let mut pieces = Vec::with_capacity(2 * active.len() + 1);
     let mut col = 0;
@@ -427,7 +428,8 @@ pub(crate) fn adapter_delta(layer: &Linear, x: &Tensor) -> Option<Tensor> {
 
 impl Linear {
     /// Attach an adapter. Errors if its input size differs from the layer's, its columns fall
-    /// outside the layer, it overlaps an adapter already attached, or its tag is taken.
+    /// outside the layer, it overlaps an adapter already attached, or its tag is taken. The
+    /// adapter's tensors are moved to the layer weight's device (a no-op on the CPU).
     pub fn add_adapter(&mut self, adapter: LoraAdapter) -> Result<(), String> {
         if adapter.in_features() != self.in_features() {
             return Err(format!(
@@ -458,6 +460,11 @@ impl Linear {
                     a.offset + a.width()
                 ));
             }
+        }
+        let device = self.w.device();
+        for t in [&adapter.a, &adapter.b] {
+            t.try_move_to(device)
+                .map_err(|e| format!("adapter to {device}: {e}"))?;
         }
         self.lora.push(adapter);
         Ok(())
@@ -714,19 +721,19 @@ pub fn save_adapters(
     let mut adam = String::new();
     let mut steps = String::new();
     if let Some(opt) = opt {
-        if opt.moments().len() != params.len() {
+        if opt.num_params() != params.len() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!(
                     "the optimizer tracks {} tensors, the model has {} adapter tensors",
-                    opt.moments().len(),
+                    opt.num_params(),
                     params.len()
                 ),
             ));
         }
-        let moment = |x: &Vec<f32>, p: &Tensor| {
+        let moment = |x: Vec<f32>, p: &Tensor| {
             if x.len() == p.numel() {
-                Tensor::from_vec(x.clone(), p.shape())
+                Tensor::from_vec(x, p.shape())
             } else {
                 Tensor::zeros(p.shape())
             }
@@ -818,10 +825,10 @@ fn load_adapters_from(
     }
     let mut adam = None;
     if let Some(o) = &opt {
-        if o.moments().len() != params.len() {
+        if o.num_params() != params.len() {
             problems.push(format!(
                 "the optimizer tracks {} tensors, the model has {} adapter tensors",
-                o.moments().len(),
+                o.num_params(),
                 params.len()
             ));
         }

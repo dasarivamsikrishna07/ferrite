@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
+use ferrite_core::Device;
 use ferrite_core::safetensors::SafeTensors;
-use ferrite_nn::{AdamW, Arch, Config, Gpt, Mlp, Norm, Pos, clip_grad_norm, cosine_lr};
+use ferrite_nn::{AdamW, Arch, Config, Gpt, Mlp, Module, Norm, Pos, clip_grad_norm, cosine_lr};
 
 /// A committed PyTorch golden file. Missing is a failure, not a skip: these files are the
 /// evidence that the model matches PyTorch (regenerate with reference/make_golden.py).
@@ -36,8 +37,9 @@ fn parameter_count_matches_gpt2() {
     assert_eq!(Gpt::new(tiny, 0).num_params(), tiny.num_params());
 }
 
-/// The whole model (forward loss and every parameter gradient) against a PyTorch reference file.
-fn check_against_pytorch(file: &str, cfg: Config) {
+/// The whole model (forward loss and every parameter gradient) against a PyTorch reference file,
+/// with the model's parameters on `device`.
+fn check_against_pytorch(file: &str, cfg: Config, device: Device) {
     let st = golden(file);
     let model = Gpt::new(cfg, 0);
     for (name, t) in model.parameters() {
@@ -53,6 +55,7 @@ fn check_against_pytorch(file: &str, cfg: Config) {
         model.parameters().len(),
         "{file}: parameter sets differ"
     );
+    model.move_to(device);
     let to_ids = |n: &str| {
         st.values(n)
             .unwrap()
@@ -64,6 +67,7 @@ fn check_against_pytorch(file: &str, cfg: Config) {
     let (b, t) = (2, 8);
 
     let loss = model.loss(&ids, &targets, b, t);
+    assert_eq!(loss.device(), device);
     let want = st.values("out").unwrap()[0];
     assert!(
         (loss.item() - want).abs() < 1e-5,
@@ -84,43 +88,55 @@ fn check_against_pytorch(file: &str, cfg: Config) {
         }
     }
     eprintln!(
-        "{file}: loss {:.6} (pytorch {want:.6}), worst grad err {worst:.2e} (relative to tensor max)",
+        "{file} on {device}: loss {:.6} (pytorch {want:.6}), worst grad err {worst:.2e} \
+         (relative to tensor max)",
         loss.item()
     );
 }
 
-#[test]
-fn gpt_tiny_matches_pytorch() {
-    check_against_pytorch(
-        "gpt_tiny.safetensors",
-        Config {
-            vocab_size: 37,
-            ctx_len: 8,
-            n_embd: 16,
-            n_head: 2,
-            n_layer: 2,
-            arch: Arch::GPT2,
-        },
-    );
-}
+const GPT_TINY: Config = Config {
+    vocab_size: 37,
+    ctx_len: 8,
+    n_embd: 16,
+    n_head: 2,
+    n_layer: 2,
+    arch: Arch::GPT2,
+};
 
 /// RMSNorm + RoPE + SwiGLU + grouped-query attention (4 query heads, 2 kv heads) + no biases.
+const LLAMA_TINY: Config = Config {
+    vocab_size: 37,
+    ctx_len: 8,
+    n_embd: 16,
+    n_head: 4,
+    n_layer: 2,
+    arch: Arch {
+        n_kv_head: Some(2),
+        ..Arch::LLAMA
+    },
+};
+
+#[test]
+fn gpt_tiny_matches_pytorch() {
+    check_against_pytorch("gpt_tiny.safetensors", GPT_TINY, Device::Cpu);
+}
+
 #[test]
 fn llama_tiny_matches_pytorch() {
-    check_against_pytorch(
-        "llama_tiny.safetensors",
-        Config {
-            vocab_size: 37,
-            ctx_len: 8,
-            n_embd: 16,
-            n_head: 4,
-            n_layer: 2,
-            arch: Arch {
-                n_kv_head: Some(2),
-                ..Arch::LLAMA
-            },
-        },
-    );
+    check_against_pytorch("llama_tiny.safetensors", LLAMA_TINY, Device::Cpu);
+}
+
+/// The same PyTorch reference with the whole model on the GPU (forward and backward).
+#[cfg(feature = "cuda")]
+#[test]
+fn gpt_tiny_matches_pytorch_on_gpu() {
+    check_against_pytorch("gpt_tiny.safetensors", GPT_TINY, Device::Cuda(0));
+}
+
+#[cfg(feature = "cuda")]
+#[test]
+fn llama_tiny_matches_pytorch_on_gpu() {
+    check_against_pytorch("llama_tiny.safetensors", LLAMA_TINY, Device::Cuda(0));
 }
 
 /// Every combination of the switches: the shape-derived count equals the built model's.

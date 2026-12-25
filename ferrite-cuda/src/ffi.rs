@@ -61,6 +61,12 @@ unsafe extern "C" {
         bytes: usize,
         stream: CUstream,
     ) -> CUresult;
+    pub fn cuMemcpyDtoDAsync_v2(
+        dst: CUdeviceptr,
+        src: CUdeviceptr,
+        bytes: usize,
+        stream: CUstream,
+    ) -> CUresult;
     pub fn cuMemsetD32Async(
         dst: CUdeviceptr,
         value: c_uint,

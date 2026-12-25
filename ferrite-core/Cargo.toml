@@ -6,9 +6,15 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# GPU tensors (Device::Cuda) through ferrite-cuda. Off by default: the default build has no CUDA
+# dependency at all and behaves exactly as before. Needs the CUDA toolkit and driver to link.
+cuda = ["dep:ferrite-cuda", "ferrite-cuda/cuda"]
+
 [dependencies]
 rayon.workspace = true
 serde_json.workspace = true
+ferrite-cuda = { path = "../ferrite-cuda", optional = true }
 
 [dev-dependencies]
 rayon.workspace = true

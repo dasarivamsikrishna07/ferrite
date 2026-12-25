@@ -32,7 +32,7 @@
 //! which keeps base checkpoints loadable and lets `freeze("")` + `unfreeze` of the adapter names
 //! train only the adapter.
 
-use ferrite_core::Tensor;
+use ferrite_core::{Device, DeviceError, Tensor};
 
 /// A layer that owns parameters. See the [module docs](self).
 pub trait Module {
@@ -97,6 +97,30 @@ pub trait Module {
     /// how many parameters matched.
     fn unfreeze(&self, prefix: &str) -> usize {
         set_trainable(self, prefix, true)
+    }
+
+    /// Move every parameter (and its gradient) to `device` in place
+    /// ([`Tensor::move_to`]): every handle to a parameter sees the move, including the list an
+    /// optimizer holds. With the `cuda` feature, `model.move_to(Device::Cuda(0))` runs the
+    /// model's forward and backward on the GPU.
+    ///
+    /// # Panics
+    /// As [`Module::try_move_to`] would return an error.
+    fn move_to(&self, device: Device) {
+        self.try_move_to(device)
+            .unwrap_or_else(|e| panic!("move_to({device}): {e}"));
+    }
+
+    /// [`Module::move_to`] returning the first error (a CUDA device without the `cuda` feature, a
+    /// missing device, a failed copy). Parameters visited before the failure have moved.
+    fn try_move_to(&self, device: Device) -> Result<(), DeviceError> {
+        let mut result = Ok(());
+        self.visit_parameters(&mut |_, t| {
+            if result.is_ok() {
+                result = t.try_move_to(device);
+            }
+        });
+        result
     }
 }
 

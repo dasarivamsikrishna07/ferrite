@@ -118,14 +118,8 @@ fn legacy_checkpoint_without_model_config() {
     let (m, o) = fresh();
     let mut owned: Vec<(String, Tensor)> = m.parameters();
     for ((name, p), (mv, vv)) in m.parameters().iter().zip(o.moments()) {
-        owned.push((
-            format!("opt.m.{name}"),
-            Tensor::from_vec(mv.clone(), p.shape()),
-        ));
-        owned.push((
-            format!("opt.v.{name}"),
-            Tensor::from_vec(vv.clone(), p.shape()),
-        ));
+        owned.push((format!("opt.m.{name}"), Tensor::from_vec(mv, p.shape())));
+        owned.push((format!("opt.v.{name}"), Tensor::from_vec(vv, p.shape())));
     }
     let refs: Vec<(&str, &Tensor)> = owned.iter().map(|(n, t)| (n.as_str(), t)).collect();
     safetensors::save(

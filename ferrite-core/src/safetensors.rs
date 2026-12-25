@@ -121,7 +121,9 @@ impl SafeTensors {
     }
 }
 
-/// Write named tensors (+ string metadata) to `path`.
+/// Write named tensors (+ string metadata) to `path`. Tensors on a GPU are copied to the host
+/// first (a failed copy is returned as an error), so a file never depends on where the tensors
+/// lived: a checkpoint written from a GPU run loads on the CPU and vice versa.
 pub fn save(
     path: impl AsRef<Path>,
     tensors: &[(&str, &Tensor)],
@@ -138,8 +140,14 @@ pub fn save(
     let mut body: Vec<u8> = Vec::new();
     for (name, t) in tensors {
         let start = body.len();
-        for v in t.data().iter() {
-            body.extend_from_slice(&v.to_le_bytes());
+        if t.device().is_cuda() {
+            for v in t.try_to_vec().map_err(io::Error::other)? {
+                body.extend_from_slice(&v.to_le_bytes());
+            }
+        } else {
+            for v in t.data().iter() {
+                body.extend_from_slice(&v.to_le_bytes());
+            }
         }
         header.insert(
             name.to_string(),

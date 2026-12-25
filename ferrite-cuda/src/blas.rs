@@ -2,11 +2,12 @@
 //! nothing is transposed in memory) is in [`crate::gemm`] and is tested on the CPU.
 
 use std::ffi::{CStr, c_int};
+use std::rc::Rc;
 
 use crate::device::{DeviceBuffer, Stream};
 use crate::error::{CudaError, Result};
 use crate::ffi::{self, cublasHandle_t, cublasStatus_t};
-use crate::gemm::RowMajorGemm;
+use crate::gemm::{CublasGemm, RowMajorGemm, RowMajorGemmAt};
 
 fn blas_check(code: cublasStatus_t, call: &'static str) -> Result<()> {
     if code == ffi::CUBLAS_STATUS_SUCCESS {
@@ -23,18 +24,37 @@ fn blas_check(code: cublasStatus_t, call: &'static str) -> Result<()> {
     Err(CudaError::Blas { call, code, name })
 }
 
+#[derive(Debug)]
+enum StreamRef<'s> {
+    Borrowed(&'s Stream),
+    Shared(Rc<Stream>),
+}
+
 /// A cuBLAS handle bound to one [`Stream`]: every GEMM it runs is queued on that stream, in order
-/// with the stream's kernels and copies. Borrowing the stream keeps it alive.
+/// with the stream's kernels and copies. The handle keeps the stream alive, by borrowing it
+/// ([`Blas::new`]) or by holding an `Rc` to it ([`Blas::shared`], for long-lived runtimes).
 #[derive(Debug)]
 pub struct Blas<'s> {
     handle: cublasHandle_t,
-    stream: &'s Stream,
+    stream: StreamRef<'s>,
 }
 
 impl<'s> Blas<'s> {
     /// Create a cuBLAS handle on `stream`'s device and bind it to `stream`.
     pub fn new(stream: &'s Stream) -> Result<Blas<'s>> {
-        stream.context().bind()?;
+        Blas::create(StreamRef::Borrowed(stream))
+    }
+
+    fn create(stream: StreamRef<'s>) -> Result<Blas<'s>> {
+        let raw_stream = match &stream {
+            StreamRef::Borrowed(s) => s.raw(),
+            StreamRef::Shared(s) => s.raw(),
+        };
+        let ctx = match &stream {
+            StreamRef::Borrowed(s) => Rc::clone(s.context()),
+            StreamRef::Shared(s) => Rc::clone(s.context()),
+        };
+        ctx.bind()?;
         let mut handle: cublasHandle_t = std::ptr::null_mut();
         // SAFETY: a current (primary) context; we own the handle, destroyed in Drop.
         blas_check(
@@ -42,12 +62,20 @@ impl<'s> Blas<'s> {
             "cublasCreate_v2",
         )?;
         let blas = Blas { handle, stream };
-        // SAFETY: live handle and stream (the stream outlives `'s`).
+        // SAFETY: live handle and stream (the stream outlives the handle, see StreamRef).
         blas_check(
-            unsafe { ffi::cublasSetStream_v2(blas.handle, stream.raw()) },
+            unsafe { ffi::cublasSetStream_v2(blas.handle, raw_stream) },
             "cublasSetStream_v2",
         )?;
         Ok(blas)
+    }
+
+    /// The stream every GEMM of this handle is queued on.
+    pub fn stream(&self) -> &Stream {
+        match &self.stream {
+            StreamRef::Borrowed(s) => s,
+            StreamRef::Shared(s) => s,
+        }
     }
 
     /// cuBLAS's version number (e.g. 130101 for 13.1.1).
@@ -82,29 +110,75 @@ impl<'s> Blas<'s> {
                 )));
             }
         }
-        for buf in [a.context(), b.context(), c.context()] {
-            if !std::rc::Rc::ptr_eq(buf, self.stream.context()) {
-                return Err(CudaError::invalid("gemm: buffer from another context"));
-            }
-        }
+        self.check_ctx(&[a, b, &*c])?;
         if c.is_empty() {
             return Ok(()); // batch, M or N is 0
         }
         if g.k == 0 {
             // an empty sum: C = 0 (don't rely on cuBLAS's quick-return rules for k = 0)
-            return c.fill_zero(self.stream);
+            return c.fill_zero(self.stream());
         }
-        let call = g.cublas_call()?;
-        let (alpha, beta) = (1.0f32, 0.0f32);
         // cuBLAS's first operand is our B, its second is our A (crate::gemm explains why)
+        self.run(&g.cublas_call()?, b, a, c)
+    }
+
+    /// `c = aᵀ · b` in row-major layout, shapes per `g` (see [`RowMajorGemmAt`]): the weight
+    /// gradient of a matmul. Errors as [`Blas::gemm`].
+    pub fn gemm_at(
+        &self,
+        g: &RowMajorGemmAt,
+        a: &DeviceBuffer<f32>,
+        b: &DeviceBuffer<f32>,
+        c: &mut DeviceBuffer<f32>,
+    ) -> Result<()> {
+        for (buf, want, what) in [
+            (a.len(), g.a_len()?, "a"),
+            (b.len(), g.b_len()?, "b"),
+            (c.len(), g.c_len()?, "c"),
+        ] {
+            if buf != want {
+                return Err(CudaError::invalid(format!(
+                    "gemm_at {g:?}: `{what}` has {buf} elements, expected {want}"
+                )));
+            }
+        }
+        self.check_ctx(&[a, b, &*c])?;
+        if c.is_empty() {
+            return Ok(());
+        }
+        if g.k == 0 {
+            return c.fill_zero(self.stream());
+        }
+        self.run(&g.cublas_call()?, b, a, c)
+    }
+
+    fn check_ctx(&self, bufs: &[&DeviceBuffer<f32>]) -> Result<()> {
+        for buf in bufs {
+            if !Rc::ptr_eq(buf.context(), self.stream().context()) {
+                return Err(CudaError::invalid("gemm: buffer from another context"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Run `call` with cuBLAS operands `first`, `second` into `c` (lengths already validated
+    /// against the call by the public wrappers).
+    fn run(
+        &self,
+        call: &CublasGemm,
+        first: &DeviceBuffer<f32>,
+        second: &DeviceBuffer<f32>,
+        c: &mut DeviceBuffer<f32>,
+    ) -> Result<()> {
+        let (alpha, beta) = (1.0f32, 0.0f32);
         let (pa, pb, pc) = (
-            b.device_ptr() as *const f32,
-            a.device_ptr() as *const f32,
+            first.device_ptr() as *const f32,
+            second.device_ptr() as *const f32,
             c.device_ptr() as *mut f32,
         );
-        self.stream.context().bind()?;
+        self.stream().context().bind()?;
         if call.batch == 1 {
-            // SAFETY: the pointers are live device allocations of the lengths checked above,
+            // SAFETY: the pointers are live device allocations of the lengths the caller checked,
             // which are exactly what the (m, n, k, ld*) of `call` address.
             blas_check(
                 unsafe {
@@ -158,11 +232,19 @@ impl<'s> Blas<'s> {
     }
 }
 
+impl Blas<'static> {
+    /// [`Blas::new`] for a stream held by `Rc`: the handle owns a reference to the stream, so it
+    /// has no borrow and can live in a long-lived runtime (ferrite-core's per-thread device state).
+    pub fn shared(stream: Rc<Stream>) -> Result<Blas<'static>> {
+        Blas::create(StreamRef::Shared(stream))
+    }
+}
+
 impl Drop for Blas<'_> {
     fn drop(&mut self) {
         // SAFETY: we own the handle.
         unsafe {
-            let _ = self.stream.context().bind();
+            let _ = self.stream().context().bind();
             ffi::cublasDestroy_v2(self.handle);
         }
     }

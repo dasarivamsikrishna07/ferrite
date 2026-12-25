@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# GPU training through ferrite-core's device tensors (needs the CUDA toolkit and a GPU).
+cuda = ["ferrite-core/cuda"]
+
 [dependencies]
 ferrite-core = { path = "../ferrite-core" }
 rayon.workspace = true
@@ -14,3 +18,7 @@ serde_json.workspace = true
 [dev-dependencies]
 # examples/generate_gpt2.rs and tests/gpt2_weights.rs tokenize with the exact GPT-2 BPE
 ferrite-tok = { path = "../ferrite-tok" }
+
+[[example]]
+name = "bench_gpu_step"
+required-features = ["cuda"]
