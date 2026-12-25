@@ -249,8 +249,7 @@ fn invalid_requests_are_errors() {
     );
     let e = m
         .generate_batch(&[vec![1], vec![]], &c)
-        .err()
-        .expect("an empty row is refused");
+        .expect_err("an empty row is refused");
     assert_eq!(e, GenerateError::EmptyPrompt(1));
     assert!(e.to_string().contains("prompt 1 is empty"));
     assert!(m.stream_batch::<Vec<usize>>(&[], &c).unwrap().is_done());
