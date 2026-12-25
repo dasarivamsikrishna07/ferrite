@@ -1,0 +1,39 @@
+$ /tmp/ferrite/target/release/ferrite-train train-tokenizer --input /tmp/tiny/corpus.txt --vocab-size 2048 --out /tmp/tiny/tokenizer.json 2>&1 && /tmp/ferrite/target/release/ferrite-train tokenize --tokenizer /tmp/tiny/tokenizer.json --input /tmp/tiny/corpus.txt --out /tmp/tiny/data --val-every 20 2>&1 && /tmp/ferrite/target/release/ferrite-train train --data /tmp/tiny/data --out /tmp/tiny/run --n_layer 2 --n_head 4 --n_embd 128 --ctx_len 256 --batch_size 16 --steps 300 --warmup 30 --eval_interval 100 --ckpt_interval 300 --sample_prompt 'def ' 2>&1 | tail -30
+sample: 155 documents, 4.6 MB from /tmp/tiny/corpus.txt (read in 0.1s)
+trained vocab 2048 (1791 merges): counting 0.2s (24.6 MB/s), merging 0.1s (28989 merges/s); total 0.4s
+saved /tmp/tiny/tokenizer.json (sha256 fcf72ac0f471f2eb8dd14748eef08d7c23ec7685a6744230c78cc82de9b05a27)
+tokenizing with vocab 2048 (4 threads) into /tmp/tiny/data
+done in 0.2s: 4.6 MB read, 19.68 MB/s
+train: 1409225 tokens, 148 documents, 1 shard(s); val: 42367 tokens, 7 documents, 1 shard(s); dtype u16; eos Some(2047)
+step    20/300  train 7.2297  lr 6.67e-4  |g| 0.84  1953 tok/s
+step    30/300  train 6.7506  lr 1.00e-3  |g| 0.85  1960 tok/s
+step    40/300  train 6.3182  lr 9.98e-4  |g| 0.73  1948 tok/s
+step    50/300  train 6.1035  lr 9.89e-4  |g| 1.02  1950 tok/s
+step    60/300  train 5.9522  lr 9.75e-4  |g| 0.66  1950 tok/s
+step    70/300  train 5.6516  lr 9.54e-4  |g| 0.90  1960 tok/s
+step    80/300  train 5.5993  lr 9.29e-4  |g| 0.88  1959 tok/s
+step    90/300  train 5.4654  lr 8.98e-4  |g| 0.91  1957 tok/s
+step   100/300  train 5.3664  val 5.4608  lr 8.63e-4  |g| 0.82  1158 tok/s
+step   110/300  train 5.3220  lr 8.23e-4  |g| 0.84  1953 tok/s
+step   120/300  train 5.1939  lr 7.80e-4  |g| 0.84  1953 tok/s
+step   130/300  train 5.1079  lr 7.33e-4  |g| 0.91  1957 tok/s
+step   140/300  train 5.0883  lr 6.84e-4  |g| 0.95  1960 tok/s
+step   150/300  train 5.0510  lr 6.33e-4  |g| 0.87  1953 tok/s
+step   160/300  train 4.9831  lr 5.81e-4  |g| 0.91  1953 tok/s
+step   170/300  train 4.9575  lr 5.29e-4  |g| 0.83  1959 tok/s
+step   180/300  train 4.9400  lr 4.77e-4  |g| 0.89  1958 tok/s
+step   190/300  train 4.9202  lr 4.26e-4  |g| 0.83  1961 tok/s
+step   200/300  train 4.8700  val 5.1248  lr 3.77e-4  |g| 0.93  1150 tok/s
+step   210/300  train 4.7717  lr 3.30e-4  |g| 0.89  1957 tok/s
+step   220/300  train 4.8022  lr 2.85e-4  |g| 0.88  1926 tok/s
+step   230/300  train 4.8284  lr 2.45e-4  |g| 0.88  1937 tok/s
+step   240/300  train 4.7854  lr 2.09e-4  |g| 0.89  1934 tok/s
+step   250/300  train 4.8256  lr 1.77e-4  |g| 0.87  1930 tok/s
+step   260/300  train 4.7772  lr 1.50e-4  |g| 0.97  1925 tok/s
+step   270/300  train 4.7467  lr 1.29e-4  |g| 0.84  1939 tok/s
+step   280/300  train 4.7669  lr 1.13e-4  |g| 0.82  1932 tok/s
+step   290/300  train 4.8020  lr 1.04e-4  |g| 0.85  1929 tok/s
+step   300/300  train 4.7533  val 5.0200  lr 1.00e-4  |g| 0.93  1132 tok/s
+trained steps 0..300 at 1781 tokens/s (wall-clock incl. eval); best val loss 5.0200; 691712 params; run files in /tmp/tiny/run
+
+[exit 0, 691s]

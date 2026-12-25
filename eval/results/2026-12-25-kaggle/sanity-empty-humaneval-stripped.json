@@ -1,0 +1,2529 @@
+{
+ "schema": "ember-eval/1",
+ "run_id": "sanity-empty-humaneval-stripped",
+ "date": "2026-12-25T14:12:19+00:00",
+ "benchmark": "humaneval-stripped",
+ "code": {
+  "git_commit": "f9bd08c",
+  "harness": "ferrite eval/ember_eval"
+ },
+ "dataset": {
+  "repo": "openai/openai_humaneval",
+  "revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+  "split": "test",
+  "config": "openai_humaneval",
+  "files": {
+   "openai_humaneval/test-00000-of-00001.parquet": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6"
+  },
+  "prompt_style": "prompt.strip() (bigcode-evaluation-harness)",
+  "problems_file": "humaneval-stripped.jsonl",
+  "problems_sha256": "e4b21fa41382bd30a00a4e89926e12abe284465fa11052eedc5cdde6d57dc3f5",
+  "n_problems": 164
+ },
+ "model": {
+  "kind": "sanity",
+  "id": "empty-completions"
+ },
+ "generation": {
+  "n": 1,
+  "retruncate": false,
+  "note": "empty completion for every problem, not truncated"
+ },
+ "generation_timing": {},
+ "execution": {
+  "timeout_s": 20.0,
+  "memory_limit_mb": 4096,
+  "cpu_limit_s": 21,
+  "rlimits": true,
+  "network_isolation": "none",
+  "workers": 4,
+  "python": "3.13.18",
+  "python_executable": "/usr/bin/python3",
+  "seconds": 9.1
+ },
+ "machine": {
+  "execution": {
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "threads": 4,
+   "gpu": null,
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39"
+  },
+  "generation": {}
+ },
+ "scores": {
+  "pass@1": 0.0,
+  "n_problems_scored": 164,
+  "n_problems_in_dataset": 164,
+  "n_problems_missing": 0,
+  "samples_per_problem": [
+   1
+  ],
+  "status_counts": {
+   "failed": 159,
+   "error": 5
+  }
+ },
+ "missing_task_ids": [],
+ "problems": [
+  {
+   "task_id": "HumanEval/0",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/1",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/2",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/3",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/4",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: unsupported operand type(s) for -: 'NoneType' and 'float'",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/5",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/6",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/7",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/8",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/9",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/10",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/11",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/12",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/13",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/14",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/15",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/16",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/17",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/18",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/19",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/20",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/21",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/22",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/23",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/24",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/25",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/26",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/27",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/28",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/29",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/30",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/31",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/32",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: must be real number, not NoneType",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/33",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'NoneType' object is not iterable",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/34",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/35",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/36",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/37",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'NoneType' object is not iterable",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/38",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/39",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/40",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/41",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/42",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/43",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/44",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/45",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/46",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/47",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/48",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/49",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/50",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/51",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/52",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/53",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/54",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/55",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/56",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/57",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/58",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/59",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/60",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/61",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/62",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/63",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/64",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/65",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/66",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/67",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/68",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/69",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/70",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/71",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/72",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/73",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/74",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/75",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/76",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/77",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/78",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/79",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/80",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: a",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/81",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/82",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/83",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/84",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/85",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/86",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/87",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/88",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/89",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/90",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/91",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/92",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/93",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/94",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/95",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/96",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/97",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/98",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/99",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/100",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 3",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/101",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/102",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/103",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/104",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/105",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/106",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/107",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/108",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/109",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/110",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/111",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/112",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/113",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/114",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/115",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/116",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/117",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/118",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/119",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/120",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/121",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/122",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/123",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/124",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/125",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/126",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/127",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/128",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/129",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/130",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/131",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/132",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/133",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/134",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/135",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/136",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/137",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/138",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/139",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 4",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/140",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/141",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/142",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/143",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/144",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: test1",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/145",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/146",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/147",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/148",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: object of type 'NoneType' has no len()",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/149",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/150",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/151",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/152",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/153",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/154",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: test #0",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/155",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/156",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/157",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/158",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: t1",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/159",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/160",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/161",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/162",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/163",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  }
+ ]
+}

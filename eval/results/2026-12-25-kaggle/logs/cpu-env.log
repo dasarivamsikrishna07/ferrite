@@ -1,0 +1,10 @@
+$ nproc; free -g; grep 'model name' /proc/cpuinfo | head -1; python --version; python -c 'import transformers, torch; print(torch.__version__, transformers.__version__)'
+4
+               total        used        free      shared  buff/cache   available
+Mem:              31           0          26           0           4          30
+Swap:              0           0           0
+model name	: Intel(R) Xeon(R) CPU @ 2.20GHz
+Python 3.13.18
+2.11.0+cpu 5.20.2
+
+[exit 0, 25s]

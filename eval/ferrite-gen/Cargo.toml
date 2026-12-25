@@ -1,0 +1,27 @@
+# Ferrite generation driver for the Ember evaluation harness (eval/README.md). Its own workspace,
+# like benchmarks/: the main Ferrite workspace and its CI never build it. Ferrite crates are path
+# dependencies.
+#
+#   cd eval/ferrite-gen && cargo build --release --locked
+[package]
+name = "ferrite-gen"
+description = "Generate HumanEval/MBPP completions with a Ferrite model (per-problem stop sequences)."
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.88"
+publish = false
+
+[workspace]
+
+[dependencies]
+ferrite-nn = { path = "../../ferrite-nn" }
+ferrite-tok = { path = "../../ferrite-tok" }
+ferrite-data = { path = "../../ferrite-data" }
+ferrite-train = { path = "../../ferrite-train" }
+serde_json = "1"
+
+[profile.release]
+debug = false
+codegen-units = 1
+lto = "thin"

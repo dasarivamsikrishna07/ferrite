@@ -1,0 +1,21 @@
+env.log: exit 0 (27s)
+fetch.log: exit 0 (3s)
+gen-chain0.log: exit 0 (2056s)
+gen-chain1.log: exit 0 (2056s)
+gen-chain2.log: exit 0 (2260s)
+gen-chain3.log: exit 0 (2260s)
+eval-codegen350m-t0.2-n20-humaneval.log: exit 0 (169s)
+eval-codegen350m-greedy-humaneval.log: exit 0 (8s)
+eval-codegen350m-greedy-mbpp.log: exit 0 (13s)
+eval-tinystarcoder-greedy-humaneval.log: exit 0 (8s)
+eval-tinystarcoder-greedy-mbpp.log: exit 0 (14s)
+eval-hf-gpt2-greedy-humaneval.log: exit 0 (8s)
+eval-hf-gpt2-greedy-mbpp.log: exit 0 (12s)
+codegen350m-greedy-humaneval: {'pass@1': 0.1402} problems 164 status {'passed': 23, 'failed': 107, 'error': 34} gen 836.0s
+codegen350m-greedy-mbpp: {'pass@1': 0.2335} problems 257 status {'passed': 60, 'failed': 133, 'error': 64} gen 1367.9s
+codegen350m-t0.2-n20-humaneval: {'pass@1': 0.1341, 'pass@10': 0.2096} problems 164 status {'failed': 2261, 'passed': 440, 'error': 576, 'timeout': 3} gen 2013.1s
+hf-gpt2-greedy-humaneval: {'pass@1': 0.0} problems 164 status {'error': 33, 'failed': 131} gen 245.6s
+hf-gpt2-greedy-mbpp: {'pass@1': 0.0} problems 257 status {'error': 257} gen 294.8s
+tinystarcoder-greedy-humaneval: {'pass@1': 0.0061} problems 164 status {'failed': 148, 'error': 15, 'passed': 1} gen 160.2s
+tinystarcoder-greedy-mbpp: {'pass@1': 0.1089} problems 257 status {'passed': 28, 'error': 95, 'failed': 133, 'timeout': 1} gen 1182.8s
+TOTAL 2571s

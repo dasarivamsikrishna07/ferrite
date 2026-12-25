@@ -1,0 +1,2716 @@
+{
+ "schema": "ember-eval/1",
+ "run_id": "tinystarcoder-greedy-humaneval-stripped",
+ "date": "2026-12-25T14:18:09+00:00",
+ "benchmark": "humaneval-stripped",
+ "code": {
+  "git_commit": "f9bd08c",
+  "harness": "ferrite eval/ember_eval"
+ },
+ "dataset": {
+  "repo": "openai/openai_humaneval",
+  "revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+  "split": "test",
+  "config": "openai_humaneval",
+  "files": {
+   "openai_humaneval/test-00000-of-00001.parquet": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6"
+  },
+  "prompt_style": "prompt.strip() (bigcode-evaluation-harness)",
+  "problems_file": "humaneval-stripped.jsonl",
+  "problems_sha256": "e4b21fa41382bd30a00a4e89926e12abe284465fa11052eedc5cdde6d57dc3f5",
+  "n_problems": 164
+ },
+ "model": {
+  "kind": "huggingface",
+  "id": "bigcode/tiny_starcoder_py",
+  "revision": "8547527bef0bc927268c1653cce6948c5c242dd1",
+  "params": 164144128,
+  "dtype": "float32"
+ },
+ "generation": {
+  "generator": "ember_eval.hf_generate",
+  "n": 1,
+  "decoding": "greedy",
+  "temperature": 0.0,
+  "top_p": null,
+  "top_k": null,
+  "max_new_tokens": 512,
+  "seed": 0,
+  "seed_rule": "torch.manual_seed(seed + problem_index) before each problem",
+  "stop_sequences": "per problem (problems file) + tokenizer eos; truncated post hoc",
+  "prompt": "problem prompt verbatim, no added BOS",
+  "limit": null,
+  "libraries": {
+   "torch": "2.11.0+cpu",
+   "transformers": "5.20.2"
+  }
+ },
+ "generation_timing": {
+  "seconds": 1399.3,
+  "new_tokens": 18873,
+  "problems": 164
+ },
+ "execution": {
+  "timeout_s": 20.0,
+  "memory_limit_mb": 4096,
+  "cpu_limit_s": 21,
+  "rlimits": true,
+  "network_isolation": "none",
+  "workers": 4,
+  "python": "3.13.18",
+  "python_executable": "/usr/bin/python3",
+  "seconds": 9.2
+ },
+ "machine": {
+  "execution": {
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "threads": 4,
+   "gpu": null,
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39"
+  },
+  "generation": {
+   "device": "cpu",
+   "gpu": null,
+   "cuda": null,
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39",
+   "threads": 4
+  }
+ },
+ "scores": {
+  "pass@1": 0.09146341463414634,
+  "n_problems_scored": 164,
+  "n_problems_in_dataset": 164,
+  "n_problems_missing": 0,
+  "samples_per_problem": [
+   1
+  ],
+  "status_counts": {
+   "failed": 107,
+   "error": 42,
+   "passed": 15
+  }
+ },
+ "previous_scoring": {
+  "timeout_s": 5.0,
+  "scores": {
+   "pass@1": 0.09146341463414634,
+   "status_counts": {
+    "failed": 107,
+    "error": 42,
+    "passed": 15
+   }
+  }
+ },
+ "missing_task_ids": [],
+ "problems": [
+  {
+   "task_id": "HumanEval/0",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 20,
+     "completion": "\n    return all(abs(number - threshold) < threshold for number in numbers)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/1",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    return [p.strip() for p in paren_string.split('(')]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/2",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 26,
+     "completion": "\n    return float(number) / float(10 ** (len(str(number)) - 1))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/3",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 23,
+     "completion": "\n    return all(operations[i] < 0 for i in range(len(operations)))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/4",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 14,
+     "completion": "\n    return sum(numbers) / len(numbers)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/5",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 15,
+     "completion": "\n    return [number + delimeter for number in numbers]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/6",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "ValueError: invalid literal for int() with base 10: ''",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    return [int(x) for x in paren_string.split('(')]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/7",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 16,
+     "completion": "\n    return [string for string in strings if substring in string]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/8",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 13,
+     "completion": "\n    return sum(numbers), sum(numbers)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/9",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 32,
+     "completion": "\n    return [max(numbers[i], numbers[i + 1]) for i in range(len(numbers) - 1)]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/10",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: slice indices must be integers or None or have an __index__ method",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 99,
+     "completion": "\n    if not is_palindrome(string):\n        return string\n\n    # Find the longest postfix of supplied string that is a palindrome.\n    longest_postfix = 0\n    for postfix in string:\n        if postfix == string[longest_postfix]:\n            longest_postfix = postfix\n\n    # Append to the end of the string reverse of a string prefix that comes before the palindromic suffix.\n    return string[longest_postfix:] + string[:longest_postfix]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/11",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 34,
+     "completion": "\n    return ''.join(chr(ord(c) ^ ord(a[i % len(a)])) for i, c in enumerate(b))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/12",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 29,
+     "completion": "\n    if len(strings) == 0:\n        return None\n    else:\n        return max(strings, key=len)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/13",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'gcd' is not defined",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return (a + b) // gcd(a, b)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/14",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 23,
+     "completion": "\n    return [prefix for prefix in string.split() if len(prefix) == 2]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/15",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 19,
+     "completion": "\n    return ''.join(str(i) for i in range(n))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/16",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 11,
+     "completion": "\n    return len(set(string))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/17",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    music_string = music_string.replace('|', '')\n    music_string = music_string.replace('o', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string.replace('o|', '')\n    music_string = music_string."
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/18",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 14,
+     "completion": "\n    return len(substring) - len(string)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/19",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 38,
+     "completion": "\n    numbers = numbers.strip()\n    numbers = numbers.split()\n    numbers = [int(number) for number in numbers]\n    numbers.sort()\n    return numbers\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/20",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 79,
+     "completion": "\n    min_index = 0\n    max_index = len(numbers) - 1\n    for i in range(min_index, max_index):\n        if numbers[i] < numbers[i + 1]:\n            min_index = i\n            max_index = i + 1\n    return numbers[min_index], numbers[max_index]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/21",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return [x / sum(numbers) for x in numbers]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/22",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'dict'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 15,
+     "completion": "\n    return [int(i) for i in values]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/23",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 9,
+     "completion": "\n    return len(string)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/24",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 31,
+     "completion": "\n    if n % 2 == 0:\n        return n\n    else:\n        return largest_divisor(n // 2)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/25",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 39,
+     "completion": "\n    factors = []\n    for i in range(2, n + 1):\n        if n % i == 0:\n            factors.append(i)\n    return factors\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/26",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return [x for x in numbers if x not in numbers]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/27",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 9,
+     "completion": "\n    return string.lower()\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/28",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 10,
+     "completion": "\n    return ''.join(strings)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/29",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    return [string for string in strings if string.startswith(prefix)]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/30",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return [x for x in l if x > 0]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/31",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 75,
+     "completion": "\n    if n < 2:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n ** 0.5) + 1, 2):\n        if n % i == 0:\n            return False\n    return True\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/32",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 12,
+     "completion": "\n    return poly(xs, 0)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/33",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'int' object is not subscriptable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    return sorted(l, key=lambda x: x[0])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/34",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 11,
+     "completion": "\n    return sorted(set(l))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/35",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 9,
+     "completion": "\n    return max(l)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/36",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    return n % 11 == 0 and n % 13 == 0\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/37",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 19,
+     "completion": "\n    return sorted(l, key=lambda x: x % 2)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/38",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 108,
+     "completion": "\n    # split string to groups. Each of length 3.\n    groups = [s[(3 * i):min((3 * i + 3), len(s))] for i in range((len(s) + 2) // 3)]\n    # cycle elements in each group. Unless group has fewer elements than 3.\n    groups = [(group[1:] + group[0]) if len(group) == 3 else group for group in groups]\n    return \"\".join(groups)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/39",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 3\n    if n == 5:\n        return 5\n    if n == 8:\n        return 8\n    if n == 13:\n        return 13\n    if n == 17:\n        return 17\n    if n == 21:\n        return 21\n    if n == 23:\n        return 23\n    if n == 27:\n        return 27\n    if n == 31:\n        return 31\n    if n == 37:\n        return 37\n    if n == 43:\n        return 43\n    if n == 49:\n        return 49\n    if n == 51:\n        return 51\n    if n == 57:\n        return 57\n    if n == 63:\n        return 63\n    if n == 69:\n        return 69\n    if n == 71:\n        return 71\n    if n == 73:\n        return 73\n    if n == 79:\n        return 79\n    if n == 83:\n        return 83\n    if n == 89:\n        return 89\n    if n == 97:\n        return 97\n    if n == 101:\n        return 101\n    if n == 103:\n        return 103\n    if n == 107:\n        return 107\n    if n == 113:\n        return 113\n    if n == 119:\n        return 119\n    if n == 127:\n        return 127\n    if n == 131:\n        return 131\n    if n == 137:\n        return 137\n    if n == 143:\n        return 143\n    if n == 149:\n        return 149\n    if n == 151:\n        return 151\n    if n == 157:\n        return 157\n    if n == 163:\n        return 163\n    if n == 169:\n        return 169"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/40",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 12,
+     "completion": "\n    return sum(l) == 0\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/41",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function.\n    # TODO: Implement this function."
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/42",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 15,
+     "completion": "\n    return [x + 1 for x in l]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/43",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return all(l) and sum(l) == 0\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/44",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 49,
+     "completion": "\n    if x < 0:\n        return '0' + str(x)\n    if x > 10:\n        return str(x) + '0'\n    return str(x) + str(base)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/45",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 10,
+     "completion": "\n    return a * h * h\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/46",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 127,
+     "completion": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    elif n == 2:\n        return 2\n    elif n == 3:\n        return 3\n    elif n == 4:\n        return 4\n    elif n == 5:\n        return 5\n    elif n == 6:\n        return 6\n    elif n == 7:\n        return 7\n    else:\n        return fib4(n-1) + fib4(n-2) + fib4(n-3) + fib4(n-4)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/47",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return l[int(len(l) / 2)]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/48",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 12,
+     "completion": "\n    return text == text[::-1]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/49",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "ZeroDivisionError: integer modulo by zero",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 46,
+     "completion": "\n    if n == 0:\n        return 1\n    if p == 0:\n        return 0\n    return (n * p) % modp(n - 1, p - 1)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/50",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\n    return \"\".join([chr(((ord(ch) - 5) % 26) + ord(\"a\")) for ch in s])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/51",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'string' is not defined. Did you forget to import 'string'?",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 20,
+     "completion": "\n    return text.translate(str.maketrans('', '', string.punctuation))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/52",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    return all(l[i] < t for i in range(len(l)))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/53",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 8,
+     "completion": "\n    return x + y\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/54",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 10,
+     "completion": "\n    return s0 == s1\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/55",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 45,
+     "completion": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n - 1) + fib(n - 2)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/56",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\n    for bracket in brackets:\n        if bracket == \"<\":\n            return False\n        if bracket == \">\":\n            return True\n    return False\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/57",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 32,
+     "completion": "\n    return all(l[i] < l[i + 1] for i in range(len(l) - 1))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/58",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    return sorted(set(l1) & set(l2))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/59",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected ':'",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if n == 1:\n        return 2\n    if n == 2:\n        return 3\n    if n == 3:\n        return 5\n    if n == 4:\n        return 7\n    if n == 5:\n        return 11\n    if n == 6:\n        return 13\n    if n == 7:\n        return 17\n    if n == 8:\n        return 21\n    if n == 9:\n        return 23\n    if n == 10:\n        return 27\n    if n == 11:\n        return 31\n    if n == 12:\n        return 37\n    if n == 13:\n        return 43\n    if n == 14:\n        return 49\n    if n == 15:\n        return 51\n    if n == 16:\n        return 57\n    if n == 17:\n        return 63\n    if n == 18:\n        return 69\n    if n == 19:\n        return 71\n    if n == 20:\n        return 73\n    if n == 21:\n        return 77\n    if n == 22:\n        return 81\n    if n == 23:\n        return 83\n    if n == 24:\n        return 87\n    if n == 25:\n        return 91\n    if n == 26:\n        return 93\n    if n == 27:\n        return 97\n    if n == 28:\n        return 101\n    if n == 29:\n        return 103\n    if n == 30:\n        return 107\n    if n == 31:\n        return 113\n    if n == 32:\n        return 119\n    if n == 33:\n        return 127\n    if n == 34:\n        return 133\n    if n == 35:\n        return 139\n    if n == 36:\n        return 147\n    if n == 37:\n        return 153\n    if n == 38:\n        return 159\n    if n == 39:\n        return 161\n    if n == 4"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/60",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 8,
+     "completion": "\n    return n * n\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/61",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\n    if brackets == \"\":\n        return True\n    if brackets[0] == \"(\" and brackets[-1] == \")\":\n        return True\n    return False\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/62",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\n    return [xs[0] * x + xs[1] * x**2 + xs[2] * x**3 for x in xs]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/63",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 75,
+     "completion": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    elif n == 2:\n        return 2\n    elif n == 3:\n        return 3\n    else:\n        return fibfib(n-1) + fibfib(n-2) + fibfib(n-3)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/64",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 16,
+     "completion": "\n    return len(s) - len(s.lower())\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/65",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: object of type 'int' has no len()",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 26,
+     "completion": "\n    if shift > len(x):\n        return x\n    return x[::-1] + str(shift)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/66",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 16,
+     "completion": "\n    return sum(ord(c) for c in s)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/67",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: count() argument 1 must be str, not int",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 20,
+     "completion": "\n    return sum(s.count(i) for i in range(n))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/68",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if not arr:\n        return []\n    if len(arr) == 0:\n        return []\n    if len(arr) == 1:\n        return [arr[0]]\n    if len(arr) == 2:\n        return [arr[0], arr[1]]\n    if len(arr) == 3:\n        return [arr[0], arr[1], arr[2]]\n    if len(arr) == 4:\n        return [arr[0], arr[1], arr[2], arr[3]]\n    if len(arr) == 5:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4]]\n    if len(arr) == 6:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5]]\n    if len(arr) == 7:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6]]\n    if len(arr) == 8:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7]]\n    if len(arr) == 9:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8]]\n    if len(arr) == 10:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8], arr[9]]\n    if len(arr) == 11:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8], arr[9], arr[10]]\n    if len(arr) == 12:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8], arr[9], arr[10], arr[11]]\n    if len(arr) == 13:\n        return [arr[0"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/69",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 42,
+     "completion": "\n    if len(lst) == 0:\n        return -1\n    elif len(lst) == 1:\n        return lst[0]\n    else:\n        return max(lst)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/70",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 32,
+     "completion": "\n    return [x for x in lst if x < min(lst)] + [x for x in lst if x > max(lst)]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/71",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 24,
+     "completion": "\n    return round(a * b * c, 2) if a > 0 else -1\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/72",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'int' object is not subscriptable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 34,
+     "completion": "\n    return q[0] < w[0] and q[1] < w[1] and q[2] < w[2]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/73",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(arr) == 0:\n        return 0\n    if len(arr) == 1:\n        return arr[0]\n    if len(arr) == 2:\n        return arr[0] + arr[1]\n    if len(arr) == 3:\n        return arr[0] + arr[1] + arr[2]\n    if len(arr) == 4:\n        return arr[0] + arr[1] + arr[2] + arr[3]\n    if len(arr) == 5:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4]\n    if len(arr) == 6:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4] + arr[5]\n    if len(arr) == 7:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4] + arr[5] + arr[6]\n    if len(arr) == 8:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4] + arr[5] + arr[6] + arr[7]\n    if len(arr) == 9:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4] + arr[5] + arr[6] + arr[7] + arr[8]\n    if len(arr) == 10:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4] + arr[5] + arr[6] + arr[7] + arr[8] + arr[9]\n    if len(arr) == 11:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4] + arr[5] + arr[6] + arr[7] + arr[8] + arr[9] + arr[10]\n    if len(arr) == 12:\n        return arr[0] + arr[1] + arr[2] + arr[3] + arr[4] + arr[5] + arr"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/74",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 28,
+     "completion": "\n    lst1 = list(lst1)\n    lst2 = list(lst2)\n    return lst1 + lst2\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/75",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 12,
+     "completion": "\n    return a % 3 == 0\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/76",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: unsupported operand type(s) for ** or pow(): 'int' and 'type'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 10,
+     "completion": "\n    return x == n**int\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/77",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Second test error: True",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    return a > 0 and a < 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/78",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: 0",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 157,
+     "completion": "\n    if num == \"\":\n        return 0\n    if num[0] == \"0\":\n        return 1\n    if num[0] == \"1\":\n        return 2\n    if num[0] == \"2\":\n        return 3\n    if num[0] == \"3\":\n        return 4\n    if num[0] == \"4\":\n        return 5\n    if num[0] == \"5\":\n        return 6\n    if num[0] == \"6\":\n        return 7\n    if num[0] == \"7\":\n        return 8\n    if num[0] == \"8\":\n        return 9\n    if num[0] == \"9\":\n        return 10\n    return 0\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/79",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\n    binary = \"\"\n    while decimal > 0:\n        binary += str(decimal % 2)\n        decimal //= 2\n    return binary\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/80",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: abcd",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 26,
+     "completion": "\n    return len(s) == 3 and all(c in 'aeiou' for c in s)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/81",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\n    grade_equation = []\n    for grade in grades:\n        grade_equation.append(grade)\n    return grade_equation\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/82",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    if len(string) == 1:\n        return True\n    else:\n        return False\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/83",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return n + 1 if n > 0 else 0\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/84",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 13,
+     "completion": "\n    return str(bin(N)[2:])\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/85",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 42,
+     "completion": "\n    if len(lst) % 2 == 0:\n        return lst + [lst[0]]\n    else:\n        return lst + [lst[0]] + lst[1:]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/86",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 12,
+     "completion": "\n    return ''.join(sorted(s))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/87",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(lst) == 0:\n        return []\n    if len(lst) == 1:\n        return [(lst[0], 0)]\n    if len(lst) == 2:\n        return [(lst[0], lst[1])]\n    if len(lst) == 3:\n        return [(lst[0], lst[1]), (lst[1], lst[2])]\n    if len(lst) == 4:\n        return [(lst[0], lst[1]), (lst[1], lst[2]), (lst[2], lst[3])]\n    if len(lst) == 5:\n        return [(lst[0], lst[1]), (lst[1], lst[2]), (lst[2], lst[3]), (lst[3], lst[4])]\n    if len(lst) == 6:\n        return [(lst[0], lst[1]), (lst[1], lst[2]), (lst[2], lst[3]), (lst[3], lst[4]), (lst[4], lst[5])]\n    if len(lst) == 7:\n        return [(lst[0], lst[1]), (lst[1], lst[2]), (lst[2], lst[3]), (lst[3], lst[4]), (lst[4], lst[5]), (lst[5], lst[6])]\n    if len(lst) == 8:\n        return [(lst[0], lst[1]), (lst[1], lst[2]), (lst[2], lst[3]), (lst[3], lst[4]), (lst[4], lst[5]), (lst[5], lst[6]), (lst[6], lst[7])]\n    if len(lst) == 9:\n        return [(lst[0], lst[1]), (lst[1], lst[2]), (lst[2], lst[3]), (lst[3], lst[4]), (lst[4], lst[5]), (lst[5], lst[6]), (lst[6], lst[7]), (lst[7], lst[8])]\n    if len(lst) == 10:\n        return [(lst[0], lst[1]), (lst[1], lst[2]), (lst[2], lst[3]), (lst[3], lst[4]), (lst[4], lst[5]), ("
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/88",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'int' object is not subscriptable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 34,
+     "completion": "\n    if len(array) == 0:\n        return array\n    else:\n        return sorted(array, key=lambda x: x[0])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/89",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 34,
+     "completion": "\n    alphabet = 'abcdefghijklmnopqrstuvwxyz'\n    return ''.join(alphabet[ord(c) - ord('a')] for c in s)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/90",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 46,
+     "completion": "\n    if len(lst) == 0:\n        return None\n    if len(lst) == 1:\n        return lst[0]\n    else:\n        return lst[0] + lst[1]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/91",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 3",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 21,
+     "completion": "\n    return len(S) == 1 and S[0] == 'I'\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/92",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    return x == y and x == z and x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x == z or x == y or x =="
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/93",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 19,
+     "completion": "\n    return ''.join(c for c in message if c.isalpha())\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/94",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(lst) == 0:\n        return 0\n    if len(lst) == 1:\n        return lst[0]\n    if len(lst) == 2:\n        return lst[0] * lst[1]\n    if len(lst) == 3:\n        return lst[0] * lst[1] * lst[2]\n    if len(lst) == 4:\n        return lst[0] * lst[1] * lst[2] * lst[3]\n    if len(lst) == 5:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4]\n    if len(lst) == 6:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4] * lst[5]\n    if len(lst) == 7:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4] * lst[5] * lst[6]\n    if len(lst) == 8:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4] * lst[5] * lst[6] * lst[7]\n    if len(lst) == 9:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4] * lst[5] * lst[6] * lst[7] * lst[8]\n    if len(lst) == 10:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4] * lst[5] * lst[6] * lst[7] * lst[8] * lst[9]\n    if len(lst) == 11:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4] * lst[5] * lst[6] * lst[7] * lst[8] * lst[9] * lst[10]\n    if len(lst) == 12:\n        return lst[0] * lst[1] * lst[2] * lst[3] * lst[4] * lst[5] * lst"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/95",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Second test error: True",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 100,
+     "completion": "\n    for key in dict:\n        if key.lower() in [\"a\", \"b\", \"c\", \"d\", \"e\", \"f\", \"g\", \"h\", \"i\", \"j\", \"k\", \"l\", \"m\", \"n\", \"o\", \"p\", \"q\", \"r\", \"s\", \"t\", \"u\", \"v\", \"w\", \"x\", \"y\", \"z\"]:\n            return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/96",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected ':'",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if n < 2:\n        return []\n    if n == 2:\n        return [2]\n    if n == 3:\n        return [3]\n    if n == 5:\n        return [5]\n    if n == 7:\n        return [7]\n    if n == 11:\n        return [11]\n    if n == 13:\n        return [13]\n    if n == 17:\n        return [17]\n    if n == 19:\n        return [19]\n    if n == 20:\n        return [20]\n    if n == 21:\n        return [21]\n    if n == 23:\n        return [23]\n    if n == 27:\n        return [27]\n    if n == 29:\n        return [29]\n    if n == 30:\n        return [30]\n    if n == 31:\n        return [31]\n    if n == 33:\n        return [33]\n    if n == 37:\n        return [37]\n    if n == 39:\n        return [39]\n    if n == 40:\n        return [40]\n    if n == 41:\n        return [41]\n    if n == 43:\n        return [43]\n    if n == 47:\n        return [47]\n    if n == 49:\n        return [49]\n    if n == 50:\n        return [50]\n    if n == 51:\n        return [51]\n    if n == 53:\n        return [53]\n    if n == 57:\n        return [57]\n    if n == 59:\n        return [59]\n    if n == 60:\n        return [60]\n    if n == 61:\n        return [61]\n    if n == 63:\n        return [63]\n    if n == 67:\n        return [67]\n    if n == 69:\n        return [69]\n    if n == 70:\n        return [70]\n    if n == 71:\n        return [71]\n    if n == 73:\n        return [73]\n    if n == 7"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/97",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: 60976",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 8,
+     "completion": "\n    return a * b\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/98",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 15,
+     "completion": "\n    return len(s) % 2 == 0\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/99",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "ValueError: Invalid value",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 136,
+     "completion": "\n    if value == 0:\n        return 0\n    elif value == 1:\n        return 1\n    elif value == 2:\n        return 2\n    elif value == 3:\n        return 3\n    elif value == 4:\n        return 4\n    elif value == 5:\n        return 5\n    elif value == 6:\n        return 6\n    elif value == 7:\n        return 7\n    elif value == 8:\n        return 8\n    elif value == 9:\n        return 9\n    elif value == 10:\n        return 10\n    else:\n        raise ValueError(\"Invalid value\")\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/100",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "RecursionError: maximum recursion depth exceeded",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 58,
+     "completion": "\n    if n % 2 == 0:\n        return [n]\n    else:\n        return [n - 1] + make_a_pile(n // 2) + make_a_pile(n // 2 + 1)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/101",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 28,
+     "completion": "\n    words = []\n    for word in s.split(\",\"):\n        words.append(word.strip())\n    return words\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/102",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 19,
+     "completion": "\n    if x < y:\n        return x\n    else:\n        return -1\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/103",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 34,
+     "completion": "\n    if n < m:\n        return -1\n    elif n == m:\n        return 0\n    else:\n        return int(n / m)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/104",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 9,
+     "completion": "\n    return sorted(x)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/105",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(arr) == 0:\n        return []\n    if len(arr) == 1:\n        return arr\n    if len(arr) == 2:\n        return arr[::-1]\n    if len(arr) == 3:\n        return arr[::-1] + arr[::-1]\n    if len(arr) == 4:\n        return arr[::-1] + arr[::-1] + arr[::-1]\n    if len(arr) == 5:\n        return arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1]\n    if len(arr) == 6:\n        return arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1]\n    if len(arr) == 7:\n        return arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1] + arr[::-1]"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/106",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "RecursionError: maximum recursion depth exceeded",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 37,
+     "completion": "\n    if n == 0:\n        return [1]\n    else:\n        return [f(i) for i in range(1, n + 1)]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/107",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if n < 1:\n        return (1, 2)\n    if n == 1:\n        return (1, 2)\n    if n % 2 == 0:\n        return (2, 1)\n    if n % 3 == 0:\n        return (3, 1)\n    if n % 5 == 0:\n        return (4, 1)\n    if n % 7 == 0:\n        return (5, 1)\n    if n % 9 == 0:\n        return (6, 1)\n    if n % 11 == 0:\n        return (7, 1)\n    if n % 13 == 0:\n        return (8, 1)\n    if n % 17 == 0:\n        return (9, 1)\n    if n % 19 == 0:\n        return (10, 1)\n    if n % 21 == 0:\n        return (11, 1)\n    if n % 23 == 0:\n        return (12, 1)\n    if n % 25 == 0:\n        return (13, 1)\n    if n % 27 == 0:\n        return (14, 1)\n    if n % 29 == 0:\n        return (15, 1)\n    if n % 31 == 0:\n        return (16, 1)\n    if n % 33 == 0:\n        return (17, 1)\n    if n % 35 == 0:\n        return (18, 1)\n    if n % 37 == 0:\n        return (19, 1)\n    if n % 39 == 0:\n        return (20, 1)\n    if n % 41 == 0:\n        return (21, 1)\n    if n % 43 == 0:\n        return (22, 1)\n    if n % 45 == 0:\n        return (23, 1)\n    if n % 47 == 0:\n        return (24, 1)\n    if n % 49 == 0:\n        return (25, 1)\n    if n % 51 == 0:\n        return (2"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/108",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    return sum(1 for i in arr if i > 0)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/109",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'if' statement on line 56",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(arr) == 1:\n        return True\n    if len(arr) == 2:\n        return arr[0] < arr[1]\n    if len(arr) == 3:\n        return arr[0] > arr[1]\n    if len(arr) == 4:\n        return arr[0] < arr[1] < arr[2]\n    if len(arr) == 5:\n        return arr[0] > arr[1] > arr[2]\n    if len(arr) == 6:\n        return arr[0] < arr[1] < arr[2] < arr[3]\n    if len(arr) == 7:\n        return arr[0] > arr[1] < arr[2] > arr[3]\n    if len(arr) == 8:\n        return arr[0] < arr[1] < arr[2] < arr[3] < arr[4]\n    if len(arr) == 9:\n        return arr[0] > arr[1] < arr[2] > arr[3] > arr[4]\n    if len(arr) == 10:\n        return arr[0] < arr[1] < arr[2] < arr[3] > arr[4] < arr[5]\n    if len(arr) == 11:\n        return arr[0] > arr[1] < arr[2] > arr[3] > arr[4] > arr[5] < arr[6]\n    if len(arr) == 12:\n        return arr[0] < arr[1] < arr[2] > arr[3] > arr[4] > arr[5] > arr[6] < arr[7]\n    if len(arr) == 13:\n        return arr[0] > arr[1] < arr[2] > arr[3] > arr[4] > arr[5] > arr[6] > arr[7] > arr[8]\n    if len(arr) == 14:\n        return arr[0] < arr[1] < arr[2] > arr[3] > arr[4] > arr[5] > arr[6] > arr[7] > arr[8] > arr[9]\n    if len(arr) == 15:"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/110",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 59,
+     "completion": "\n    if len(lst1) != len(lst2):\n        return \"NO\"\n    for i in range(len(lst1)):\n        if lst1[i] % lst2[i] != 0:\n            return \"YES\"\n    return \"NO\"\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/111",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'Counter' is not defined",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\n    counts = Counter(test)\n    return {k: v for k, v in counts.most_common() if v > 1}\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/112",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    if s == c:\n        return s,True\n    else:\n        return s,False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/113",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 15,
+     "completion": "\n    return [int(i) for i in lst]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/114",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 46,
+     "completion": "\n    if not nums:\n        return 0\n    if len(nums) == 1:\n        return nums[0]\n    return min(nums[0], minSubArraySum(nums[1:]))\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/115",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "AttributeError: 'list' object has no attribute 'length'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 129,
+     "completion": "\n    # Initialize the buckets\n    buckets = [[0 for _ in range(grid.length)] for _ in range(grid.length)]\n    # Initialize the capacity\n    capacity = 0\n    # Fill the buckets\n    for i in range(grid.length):\n        for j in range(grid.length):\n            if grid[i][j] == 0:\n                buckets[i][j] = capacity\n            else:\n                buckets[i][j] = max(buckets[i][j], capacity)\n    # Return the number of times you need to lower the buckets\n    return buckets.count(capacity)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/116",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(arr) == 0:\n        return []\n    if len(arr) == 1:\n        return [arr[0]]\n    if len(arr) == 2:\n        return [arr[0], arr[1]]\n    if len(arr) == 3:\n        return [arr[0], arr[1], arr[2]]\n    if len(arr) == 4:\n        return [arr[0], arr[1], arr[2], arr[3]]\n    if len(arr) == 5:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4]]\n    if len(arr) == 6:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5]]\n    if len(arr) == 7:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6]]\n    if len(arr) == 8:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7]]\n    if len(arr) == 9:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8]]\n    if len(arr) == 10:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8], arr[9]]\n    if len(arr) == 11:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8], arr[9], arr[10]]\n    if len(arr) == 12:\n        return [arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6], arr[7], arr[8], arr[9], arr[10], arr[11]]\n    if len(arr) == 13:\n        return [arr[0], arr[1], arr[2"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/117",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if not s:\n        return []\n    if n == 0:\n        return []\n    if n == 1:\n        return [s]\n    if n == 2:\n        return [s[0]] + select_words(s[1:], n - 1)\n    if n == 3:\n        return [s[0]] + select_words(s[1:], n - 2) + select_words(s[2:], n - 1)\n    if n == 4:\n        return [s[0]] + select_words(s[1:], n - 3) + select_words(s[2:], n - 2) + select_words(s[3:], n - 1)\n    if n == 5:\n        return [s[0]] + select_words(s[1:], n - 4) + select_words(s[2:], n - 3) + select_words(s[3:], n - 2) + select_words(s[4:], n - 1)\n    if n == 6:\n        return [s[0]] + select_words(s[1:], n - 5) + select_words(s[2:], n - 4) + select_words(s[3:], n - 3) + select_words(s[4:], n - 2) + select_words(s[5:], n - 1)\n    if n == 7:\n        return [s[0]] + select_words(s[1:], n - 6) + select_words(s[2:], n - 5) + select_words(s[3:], n - 4) + select_words(s[4:], n - 3) + select_words(s[5:], n - 2) + select_words(s[6:], n - 1)\n    if n == 8:\n        return [s[0]] + select_words(s[1:], n - 7) + select_words(s[2:], n - 6) + select_words(s[3:], n - 5) + select_words(s[4:], n - 4) + select_words(s[5:], n - 3) + select_words(s[6:], n - 2) + select_words(s"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/118",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'string' is not defined. Did you forget to import 'string'?",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 27,
+     "completion": "\n    vowels = set(word)\n    return vowels.difference(set(string.punctuation))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/119",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if not lst:\n        return 'No'\n    if len(lst) == 1:\n        return lst[0]\n    if len(lst) == 2:\n        return lst[0] + lst[1]\n    if len(lst) == 3:\n        return lst[0] + lst[1] + lst[2]\n    if len(lst) == 4:\n        return lst[0] + lst[1] + lst[2] + lst[3]\n    if len(lst) == 5:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4]\n    if len(lst) == 6:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4] + lst[5]\n    if len(lst) == 7:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4] + lst[5] + lst[6]\n    if len(lst) == 8:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4] + lst[5] + lst[6] + lst[7]\n    if len(lst) == 9:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4] + lst[5] + lst[6] + lst[7] + lst[8]\n    if len(lst) == 10:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4] + lst[5] + lst[6] + lst[7] + lst[8] + lst[9]\n    if len(lst) == 11:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4] + lst[5] + lst[6] + lst[7] + lst[8] + lst[9] + lst[10]\n    if len(lst) == 12:\n        return lst[0] + lst[1] + lst[2] + lst[3] + lst[4] + lst[5] + lst[6] +"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/120",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if k == 0:\n        return arr\n    if k == len(arr):\n        return arr\n    if k == 1:\n        return arr[0:k]\n    if k == 2:\n        return arr[0:k] + arr[k-1:]\n    if k == 3:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:]\n    if k == 4:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4]\n    if k == 5:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4] + arr[k-3:]\n    if k == 6:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4] + arr[k-3:6]\n    if k == 7:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4] + arr[k-3:6] + arr[k-4:]\n    if k == 8:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4] + arr[k-3:6] + arr[k-4:8]\n    if k == 9:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4] + arr[k-3:6] + arr[k-4:8] + arr[k-5:]\n    if k == 10:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4] + arr[k-3:6] + arr[k-4:8] + arr[k-5:10]\n    if k == 11:\n        return arr[0:k] + arr[k-1:2] + arr[k-2:4] + arr[k-3:6] + arr[k-4:8] + arr[k-5:10] + arr[k-6:]\n    if k == 12:\n        return arr[0:k] + arr["
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/121",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 15,
+     "completion": "\n    return sum(lst) % 2 == 0\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/122",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: unsupported operand type(s) for +: 'int' and 'list'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 66,
+     "completion": "\n    if len(arr) <= 100:\n        return sum(arr[i:i+k] for i in range(len(arr)-1))\n    else:\n        return sum(arr[i:i+k] for i in range(len(arr)-1)-1)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/123",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 44,
+     "completion": "\n    odd_collatz = []\n    for i in range(n):\n        if i % 2 == 0:\n            odd_collatz.append(i)\n    return odd_collatz\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/124",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated string literal (detected at line 94)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(date) == 0:\n        return False\n    if len(date) == 1:\n        return True\n    if len(date) == 2:\n        if date[0] == '0':\n            return True\n        if date[0] == '1':\n            return False\n        if date[0] == '2':\n            return True\n        if date[0] == '3':\n            return False\n        if date[0] == '4':\n            return True\n        if date[0] == '5':\n            return False\n        if date[0] == '6':\n            return True\n        if date[0] == '7':\n            return False\n        if date[0] == '8':\n            return True\n        if date[0] == '9':\n            return False\n        if date[0] == '10':\n            return True\n        if date[0] == '11':\n            return False\n        if date[0] == '12':\n            return True\n        if date[0] == '13':\n            return False\n        if date[0] == '14':\n            return True\n        if date[0] == '15':\n            return False\n        if date[0] == '16':\n            return True\n        if date[0] == '17':\n            return False\n        if date[0] == '18':\n            return True\n        if date[0] == '19':\n            return False\n        if date[0] == '20':\n            return True\n        if date[0] == '21':\n            return False\n        if date[0] == '22':\n            return True\n        if date[0] == '23':\n            return False\n        if date[0] == '24':\n            return True\n        if date[0] == '25':\n            return False\n        if date[0] == '26':\n            return True\n        if date[0] == '27':\n            return False\n        if date[0] == '28':\n            return True\n        if date[0] == '29':\n            return False\n        if date[0] == '30':\n            return True\n        if date[0] == '31':\n            return False\n        if date[0] == '32':\n            return True\n        if date[0] == '33':\n            return False\n        if date[0] == '34"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/125",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    words = txt.split()\n    return [w.lower() for w in words]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/126",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    if len(lst) == 1:\n        return True\n    else:\n        return False\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/127",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 98,
+     "completion": "\n    if len(interval1) != len(interval2):\n        return \"NO\"\n    if interval1[0] < interval2[0]:\n        return \"YES\"\n    if interval1[1] < interval2[1]:\n        return \"YES\"\n    if interval1[0] > interval2[0]:\n        return \"NO\"\n    if interval1[1] > interval2[1]:\n        return \"NO\"\n    return \"YES\"\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/128",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: unsupported operand type(s) for %: 'int' and 'NoneType'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 32,
+     "completion": "\n    if len(arr) == 0:\n        return None\n    return sum(arr) % prod_signs(arr[1:])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/129",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if k == 0:\n        return grid\n    if k == 1:\n        return grid[::-1]\n    if k == 2:\n        return grid[::-1][::-1]\n    if k == 3:\n        return grid[::-1][::-1][::-1]\n    if k == 4:\n        return grid[::-1][::-1][::-1][::-1]\n    if k == 5:\n        return grid[::-1][::-1][::-1][::-1][::-1]\n    if k == 6:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 7:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 8:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 9:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 10:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 11:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 12:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 13:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 14:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1][::-1]\n    if k == 15:\n        return grid[::-1][::-1][::-1][::-1][::-1][::-"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/130",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if n < 0:\n        return []\n    if n == 0:\n        return []\n    if n == 1:\n        return [1]\n    if n == 2:\n        return [1, 2]\n    if n == 3:\n        return [1, 3, 2]\n    if n == 4:\n        return [1, 3, 4]\n    if n == 5:\n        return [1, 3, 5]\n    if n == 6:\n        return [1, 3, 6]\n    if n == 7:\n        return [1, 3, 7]\n    if n == 8:\n        return [1, 3, 8]\n    if n == 9:\n        return [1, 3, 9]\n    if n == 10:\n        return [1, 3, 10]\n    if n == 11:\n        return [1, 3, 11]\n    if n == 12:\n        return [1, 3, 12]\n    if n == 13:\n        return [1, 3, 13]\n    if n == 14:\n        return [1, 3, 14]\n    if n == 15:\n        return [1, 3, 15]\n    if n == 16:\n        return [1, 3, 16]\n    if n == 17:\n        return [1, 3, 17]\n    if n == 18:\n        return [1, 3, 18]\n    if n == 19:\n        return [1, 3, 19]\n    if n == 20:\n        return [1, 3, 20]\n    if n == 21:\n        return [1, 3, 21]\n    if n == 22:\n        return [1, 3, 22]\n    if n == 23:\n        return [1, 3, 23]\n    if n == 24:\n        return [1, 3, 24]\n    if n == 25:\n        return [1, 3, 25]\n    if n == 26:\n        return [1, 3, 26"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/131",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 12,
+     "completion": "\n    return n % 2 == 0\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/132",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 16,
+     "completion": "\n    return any(char in string for char in '[]]')\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/133",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 9,
+     "completion": "\n    return sum(lst)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/134",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 15,
+     "completion": "\n    return txt.count(\" \") == len(txt)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/135",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 184,
+     "completion": "\n    def can_arrange(arr):\n        if len(arr) == 0:\n            return -1\n        if len(arr) == 1:\n            return arr[0]\n        if len(arr) == 2:\n            return arr[0] > arr[1]\n        if len(arr) == 3:\n            return arr[0] < arr[1] and arr[1] > arr[2]\n        if len(arr) == 4:\n            return arr[0] < arr[1] and arr[1] < arr[2] and arr[2] > arr[3]\n        if len(arr) == 5:\n            return arr[0] < arr[1] and arr[1] < arr[2] and arr[2] < arr[3]\n        return -1\n\n    return can_arrange\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/136",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 48,
+     "completion": "\n    if not lst:\n        return None\n    if len(lst) == 1:\n        return lst[0], lst[0]\n    else:\n        return largest_smallest_integers(lst[1:])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/137",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 66,
+     "completion": "\n    if isinstance(a, str):\n        return float(a) > float(b)\n    elif isinstance(a, float):\n        return float(a) > float(b)\n    elif isinstance(a, int):\n        return float(a) > float(b)\n    else:\n        return None\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/138",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 28,
+     "completion": "\n    return n % 2 == 0 and n % 4 == 0 and n % 8 == 0\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/139",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "RecursionError: maximum recursion depth exceeded",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 40,
+     "completion": "\n    if n == 0:\n        return 1\n    else:\n        return n * special_factorial(n-1) * special_factorial(n-2)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/140",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated string literal (detected at line 58)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    text = text.replace(\" \", \"_\")\n    text = text.replace(\"-\", \"_\")\n    text = text.replace(\"  \", \"_\")\n    text = text.replace(\"  \", \"-\")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\"  \", \" \")\n    text = text.replace(\" "
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/141",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if not file_name:\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isupper():\n        return 'No'\n    if not file_name.islower():\n        return 'No'\n    if not file_name.isdigit():\n        return 'No'\n    if not file_name.isspace():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isnumeric():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isalnum():\n        return 'No'\n    if not file_name.isspace():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isnumeric():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isalnum():\n        return 'No'\n    if not file_name.isspace():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isnumeric():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isalnum():\n        return 'No'\n    if not file_name.isspace():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isnumeric():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isalnum():\n        return 'No'\n    if not file_name.isspace():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isnumeric():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isalnum():\n        return 'No'\n    if not file_name.isspace():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n    if not file_name.isnumeric():\n        return 'No'\n    if not file_name.isalpha():\n        return 'No'\n   "
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/142",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 9,
+     "completion": "\n    return sum(lst)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/143",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    words = sentence.split()\n    return \" \".join(words)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/144",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if x == 0:\n        return True\n    if n == 0:\n        return False\n    if x == 1:\n        return True\n    if n == 1:\n        return False\n    if x == 2:\n        return True\n    if n == 2:\n        return False\n    if x == 3:\n        return True\n    if n == 3:\n        return False\n    if x == 4:\n        return True\n    if n == 4:\n        return False\n    if x == 5:\n        return True\n    if n == 5:\n        return False\n    if x == 6:\n        return True\n    if n == 6:\n        return False\n    if x == 7:\n        return True\n    if n == 7:\n        return False\n    if x == 8:\n        return True\n    if n == 8:\n        return False\n    if x == 9:\n        return True\n    if n == 9:\n        return False\n    if x == 10:\n        return True\n    if n == 10:\n        return False\n    if x == 11:\n        return True\n    if n == 11:\n        return False\n    if x == 12:\n        return True\n    if n == 12:\n        return False\n    if x == 13:\n        return True\n    if n == 13:\n        return False\n    if x == 14:\n        return True\n    if n == 14:\n        return False\n    if x == 15:\n        return True\n    if n == 15:\n        return False\n    if x == 16:\n        return True\n    if n == 16:\n        return False\n    if x == 17:\n        return True\n    if n == 17:\n        return False\n    if x == 18:\n        return True\n    if n == 18:\n        return False\n    if x == 19:\n        return True\n    if n == 19:\n        return False\n    if x == 20:\n        return True\n    if n == 20:\n        return False\n    if x == 21:\n        return True\n    if n == 21:\n        return False\n    if x == 22:\n        return True\n    if n == 22:\n        return False\n    if x == 23:\n        return True\n    if n == 23:\n        return False\n    if x =="
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/145",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'int' object is not subscriptable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    return sorted(nums, key=lambda x: x[1])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/146",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\n    return len(set(nums)) % 2 == 0\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/147",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 29,
+     "completion": "\n    a = [1, 3, 7, 13, 21]\n    return sum(a)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/148",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    planet1 = planet1.lower()\n    planet2 = planet2.lower()\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \", \"\")\n    planet2 = planet2.replace(\" \", \"\")\n    planet1 = planet1.replace(\" \","
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/149",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 102,
+     "completion": "\n    if len(lst) == 0:\n        return []\n    if len(lst) == 1:\n        return lst\n    if len(lst) % 2 == 0:\n        return sorted_list_sum(lst[1:]) + sorted_list_sum(lst[2:])\n    else:\n        return sorted_list_sum(lst[1:]) + sorted_list_sum(lst[2:]) + sorted_list_sum(lst[3:])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/150",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 31,
+     "completion": "\n    if n == 1:\n        return x\n    elif n == 2:\n        return y\n    else:\n        return x * y\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/151",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 2 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    if not lst:\n        return 0\n    return sum(lst)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/152",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    #print(guess)\n    #print(game)\n    #print(guess[0])\n    #print(guess[1])\n    #print(guess[2])\n    #print(guess[3])\n    #print(guess[4])\n    #print(guess[5])\n    #print(guess[6])\n    #print(guess[7])\n    #print(guess[8])\n    #print(guess[9])\n    #print(guess[10])\n    #print(guess[11])\n    #print(guess[12])\n    #print(guess[13])\n    #print(guess[14])\n    #print(guess[15])\n    #print(guess[16])\n    #print(guess[17])\n    #print(guess[18])\n    #print(guess[19])\n    #print(guess[20])\n    #print(guess[21])\n    #print(guess[22])\n    #print(guess[23])\n    #print(guess[24])\n    #print(guess[25])\n    #print(guess[26])\n    #print(guess[27])\n    #print(guess[28])\n    #print(guess[29])\n    #print(guess[30])\n    #print(guess[31])\n    #print(guess[32])\n    #print(guess[33])\n    #print(guess[34])\n    #print(guess[35])\n    #print(guess[36])\n    #print(guess[37])\n    #print(guess[38])\n    #print(guess[39])\n    #print(guess[40])\n    #print(guess[41])\n    #print(guess[42])\n    #print(guess[43])\n    #print(guess[44])\n    #print(guess[45])\n    #print(guess[46])\n    #print(guess[47])\n    #print(guess[48])\n    #print(guess[49])\n    #print(guess[50])\n    #print(guess[51])\n    #print(guess[52])\n    #print(guess[53])\n    #print(guess[54])\n    #print(guess[55])\n    #print(guess["
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/153",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 28,
+     "completion": "\n    if class_name in extensions:\n        return extensions[class_name]\n    else:\n        return 'Slices'\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/154",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: test #1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\n    if a == b:\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/155",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 55,
+     "completion": "\n    if num < 0:\n        raise ValueError(\"num must be positive\")\n    if num % 2 == 0:\n        return (num, num // 2)\n    else:\n        return (num, num // 2 + 1)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/156",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 45,
+     "completion": "\n    if number < 1:\n        return '0' + str(number)\n    if number < 1000:\n        return str(number)\n    return str(number)[::-1]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/157",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\n    return a * b * c <= 180 and a * b * c >= 0 and a * b * c <= 270\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/158",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: t1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 47,
+     "completion": "\n    max_count = 0\n    for word in words:\n        if len(word) > max_count:\n            max_count = len(word)\n    return word[max_count - 1]\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/159",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if number < 0 or number > 1000:\n        return [0, 0]\n    if need < 0 or need > 1000:\n        return [0, 0]\n    if remaining < 0 or remaining > 1000:\n        return [0, 0]\n    if number == need:\n        return [need, remaining]\n    if need == remaining:\n        return [need, remaining]\n    if need < remaining:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if need == remaining:\n        return [need, remaining]\n    if need < remaining:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if need == remaining:\n        return [need, remaining]\n    if need < remaining:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n    if remaining < need:\n        return [need, remaining]\n   "
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/160",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\n    if len(operand) != len(operator):\n        raise ValueError(\"Length of operand list does not equal length of operator list\")\n\n    if len(operand) == 0:\n        return 0\n\n    if len(operand) == 1:\n        return operator[0]\n\n    if len(operand) == 2:\n        return operator[0] * operand[0]\n\n    if len(operand) == 3:\n        return operator[0] * operand[0] * operand[1]\n\n    if len(operand) == 4:\n        return operator[0] * operand[0] * operand[1] * operand[2]\n\n    if len(operand) == 5:\n        return operator[0] * operand[0] * operand[1] * operand[2] * operand[3]\n\n    if len(operand) == 6:\n        return operator[0] * operand[0] * operand[1] * operand[2] * operand[3] * operand[4]\n\n    if len(operand) == 7:\n        return operator[0] * operand[0] * operand[1] * operand[2] * operand[3] * operand[4] * operand[5]\n\n    if len(operand) == 8:\n        return operator[0] * operand[0] * operand[1] * operand[2] * operand[3] * operand[4] * operand[5] * operand[6]\n\n    if len(operand) == 9:\n        return operator[0] * operand[0] * operand[1] * operand[2] * operand[3] * operand[4] * operand[5] * operand[6] * operand[7]\n\n    if len(operand) == 10:\n        return operator[0] * operand[0] * operand[1] * operand[2] * operand[3] * operand[4] * operand[5] * operand[6] * operand[7] * operand[8]\n\n    if len(operand) == 11:\n        return operator[0] * operand[0] * operand[1] * operand[2] * operand[3] * operand[4] * operand[5] * operand[6] * operand[7] * operand[8] * operand[9]\n\n    if len(operand) == 12:\n        return operator[0] *"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/161",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 44,
+     "completion": "\n    if not s:\n        return \"\"\n    if s[0] == s[1]:\n        return s[::-1]\n    else:\n        return s[::-1] + s[1:]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/162",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'hashlib' is not defined. Did you forget to import 'hashlib'?",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 29,
+     "completion": "\n    if not text:\n        return None\n    return hashlib.md5(text.encode('utf-8')).hexdigest()\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/163",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\n    return [int(i) for i in str(a) + str(b)]\n\n"
+    }
+   ]
+  }
+ ]
+}
