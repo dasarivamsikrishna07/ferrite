@@ -359,7 +359,7 @@ impl Gpt {
         let out = self
             .generate_with(prompt, &cfg)
             .unwrap_or_else(|e| panic!("generate: {e}"));
-        [prompt, &out.tokens].concat()
+        [prompt, out.tokens.as_slice()].concat()
     }
 
     /// [`Gpt::generate`] without the cache: re-runs the full forward over the whole window for every
@@ -379,7 +379,7 @@ impl Gpt {
         let out = self
             .generate_uncached_with(prompt, &cfg)
             .unwrap_or_else(|e| panic!("generate: {e}"));
-        [prompt, &out.tokens].concat()
+        [prompt, out.tokens.as_slice()].concat()
     }
 
     /// Save the weights. The model's [`Config::describe`] is stored as `model_config` metadata
