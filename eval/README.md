@@ -40,8 +40,8 @@ Results are recorded under [results/](results/) and summarised in
 * Generators may stop early on a stop sequence, but the scored completion is always
   `truncate(raw, stops)`, re-applied by `evaluate`, so Ferrite and transformers runs are cut
   identically. The raw text is kept in the completions file.
-* Execution: `python -I -B prog.py` in a fresh temp dir, own process group, 5 s wall-clock timeout
-  (group SIGKILLed), on Linux RLIMIT_AS/DATA 4 GiB, RLIMIT_CPU timeout+1 s, RLIMIT_FSIZE 16 MiB,
+* Execution: `python -I -B prog.py` in a fresh temp dir, own process group, a wall-clock timeout
+  (20 s default, the smallest round value at which every canonical solution passes; Mbpp/123's reference takes over 5 s with 4 parallel workers; the group is SIGKILLed), on Linux RLIMIT_AS/DATA 4 GiB, RLIMIT_CPU timeout+1 s, RLIMIT_FSIZE 16 MiB,
   no core dumps, `unshare -rn`/`-n` when it works (recorded as `execution.network_isolation`).
   Status: `passed`, `failed` (AssertionError), `error` (other exception), `timeout`.
 

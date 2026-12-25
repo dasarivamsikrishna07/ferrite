@@ -110,7 +110,7 @@ for r, (model, bench, _) in JOBS.items():
     if os.path.exists(f"{OUT}/{r}.jsonl.meta.json"):
         sh(f"{PY} evaluate --problems {DATA}/{bench}.jsonl --completions {OUT}/{r}.jsonl "
            f"--data-manifest {MAN} --benchmark {bench} --run-id {r} --out {OUT}/results/{r}.json "
-           "--timeout 5 2>&1", f"eval-{r}.log")
+           "--timeout 20 2>&1", f"eval-{r}.log")
 
 summary = "\n".join(f"{name}: exit {code} ({secs}s)" for name, code, secs in RESULTS)
 for p in sorted(glob.glob(f"{OUT}/results/*.json")):

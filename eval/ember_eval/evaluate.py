@@ -128,6 +128,7 @@ def evaluate(problems_path: str, completions_path: str, meta_path: str | None,
                    "n_problems_in_dataset": len(problems), "n_problems_missing": len(missing),
                    "samples_per_problem": sorted({n for n, _ in counts}),
                    "status_counts": dict(status)},
+        **({"previous_scoring": meta["first_scoring"]} if "first_scoring" in meta else {}),
         "missing_task_ids": missing,
         "problems": rows,
     }
@@ -166,7 +167,8 @@ def main(argv=None):
     ap.add_argument("--benchmark", required=True, choices=["humaneval", "humaneval-stripped", "mbpp"])
     ap.add_argument("--out", required=True)
     ap.add_argument("--run-id", required=True)
-    ap.add_argument("--timeout", type=float, default=5.0, help="seconds per program")
+    ap.add_argument("--timeout", type=float, default=20.0,
+                    help="seconds per program (20: every canonical solution passes on a 4-core Kaggle CPU)")
     ap.add_argument("--memory-mb", type=int, default=4096)
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--ks", default="1,10,100")

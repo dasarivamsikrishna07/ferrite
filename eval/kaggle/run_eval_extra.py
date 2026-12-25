@@ -56,7 +56,7 @@ sh(f"{PY} fetch --out {DATA} {PINS} 2>&1", "fetch.log", timeout=1800)
 sh(f"{PY} sanity --problems {DATA}/humaneval-stripped.jsonl --out {OUT}/canonical-hs.jsonl --kind canonical")
 sh(f"{PY} evaluate --problems {DATA}/humaneval-stripped.jsonl --completions {OUT}/canonical-hs.jsonl "
    f"--data-manifest {MAN} --benchmark humaneval-stripped --run-id sanity-canonical-humaneval-stripped "
-   f"--out {OUT}/results/sanity-canonical-humaneval-stripped.json --timeout 5 2>&1", "eval-sanity.log")
+   f"--out {OUT}/results/sanity-canonical-humaneval-stripped.json --timeout 20 2>&1", "eval-sanity.log")
 
 JOBS = {"tinystarcoder-greedy-humaneval-stripped": "bigcode/tiny_starcoder_py",
         "codegen350m-greedy-humaneval-stripped": "Salesforce/codegen-350M-mono"}
@@ -74,7 +74,7 @@ for r, t, p in procs:
     if code == 0:
         sh(f"{PY} evaluate --problems {DATA}/humaneval-stripped.jsonl --completions {OUT}/{r}.jsonl "
            f"--data-manifest {MAN} --benchmark humaneval-stripped --run-id {r} "
-           f"--out {OUT}/results/{r}.json --timeout 5 2>&1", f"eval-{r}.log")
+           f"--out {OUT}/results/{r}.json --timeout 20 2>&1", f"eval-{r}.log")
 
 summary = "\n".join(f"{name}: exit {code} ({secs}s)" for name, code, secs in RESULTS)
 for p in sorted(glob.glob(f"{OUT}/results/*.json")):

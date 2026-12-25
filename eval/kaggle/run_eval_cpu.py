@@ -73,7 +73,7 @@ MAN = f"{DATA}/data_manifest.json"
 def evaluate(bench, comp, run_id, extra=""):
     return sh(f"{PY} evaluate --problems {DATA}/{bench}.jsonl --completions {comp} "
               f"--data-manifest {MAN} --benchmark {bench} --run-id {run_id} "
-              f"--out {OUT}/results/{run_id}.json --timeout 5 {extra} 2>&1", f"eval-{run_id}.log")
+              f"--out {OUT}/results/{run_id}.json --timeout 20 {extra} 2>&1", f"eval-{run_id}.log")
 
 
 for bench in ("humaneval", "mbpp"):

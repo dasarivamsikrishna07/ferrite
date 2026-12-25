@@ -70,7 +70,7 @@ def detect_network_isolation() -> list[str]:
 
 
 class Executor:
-    def __init__(self, timeout_s: float = 5.0, memory_mb: int = 4096, workers: int | None = None):
+    def __init__(self, timeout_s: float = 20.0, memory_mb: int = 4096, workers: int | None = None):
         require_sandbox()
         self.timeout_s = timeout_s
         self.memory_mb = memory_mb
