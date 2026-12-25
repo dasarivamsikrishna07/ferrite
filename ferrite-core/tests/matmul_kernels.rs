@@ -376,8 +376,8 @@ fn dot_axpy_and_dot_rows_equal_matmul_rows() {
         let wt = data(n * k, 3); // [n, k]
         let row = matmul(&x, &w, 1, 1, k, n, false);
         let mut y = vec![0.0f32; n];
-        for kk in 0..k {
-            axpy(&mut y, x[kk], &w[kk * n..(kk + 1) * n]);
+        for (kk, &xv) in x.iter().enumerate() {
+            axpy(&mut y, xv, &w[kk * n..(kk + 1) * n]);
         }
         assert_eq!(bits(&y), bits(&row), "axpy {k}x{n}");
         let row_bt = matmul_bt(&x, &wt, 1, k, n);
