@@ -1523,7 +1523,9 @@ impl Kernels {
 /// per value, the low word first (both the GPU and the host are little-endian). The bits are
 /// moved, never computed with, so every value (NaN payloads included) arrives exactly.
 pub fn f64_values(raw: &[f32]) -> Vec<f64> {
-    raw.chunks_exact(2)
-        .map(|w| f64::from_bits(u64::from(w[0].to_bits()) | (u64::from(w[1].to_bits()) << 32)))
+    raw.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[lo, hi]| f64::from_bits(u64::from(lo.to_bits()) | (u64::from(hi.to_bits()) << 32)))
         .collect()
 }
