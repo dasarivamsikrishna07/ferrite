@@ -3,6 +3,17 @@
 Dependency-ordered milestones. A milestone is done only when its acceptance tests pass. Current
 status lives in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
+## Main goal: Ember (decided 2026-12-25)
+Ember is a small Python code model (target about 100-150M parameters) trained entirely with Ferrite
+and published on Hugging Face with a model card and honestly measured HumanEval and MBPP scores.
+The aim is efficiency, not scale: a model that runs on an ordinary laptop CPU (INT4 weights,
+speculative decoding), with mixture-of-experts as a later option. Data plan:
+[ember/code-data.md](ember/code-data.md).
+
+Critical path: GPU optimizer, remaining GPU ops and GPU training in the CLI (M7 step 3), faster CPU
+matmul, an evaluation harness, FP16 training (M8), a 20-30M pilot, then the full run on Kaggle T4s
+(estimated 30-60 GPU-hours), then INT4 quantization (M10) and release (M12).
+
 | # | Milestone | Status | Depends on |
 |---|---|---|---|
 | M0 | Preserve and verify existing work, including the uncommitted Llama switches | **Done**, committed in `f5f68b3` | none |

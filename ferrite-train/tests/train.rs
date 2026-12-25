@@ -622,3 +622,78 @@ fn cli_gpu_training_resumes_bit_identically_and_across_devices() {
     ]);
     assert!(out.starts_with("Once upon"), "{out}");
 }
+
+#[test]
+fn train_tokenizer_extra_special_tokens() {
+    let dir = tmp("specials");
+    let mut text = String::new();
+    for i in 0..200 {
+        text.push_str(&format!(
+            "def f{i}(x):\n    if x:\n        return x + {i}\n    return 0\n"
+        ));
+        text.push_str(EOT);
+    }
+    let corpus = dir.join("code.txt");
+    fs::write(&corpus, &text).unwrap();
+    let c = corpus.to_str().unwrap();
+    let tok = dir.join("tok.json");
+    let fim = "<|fim_prefix|>,<|fim_middle|>,<|fim_suffix|>";
+    let out = ok(&[
+        "train-tokenizer",
+        "--input",
+        c,
+        "--vocab-size",
+        "300",
+        "--special-tokens",
+        fim,
+        "--out",
+        tok.to_str().unwrap(),
+    ]);
+    assert!(out.contains("trained vocab 300 (40 merges)"), "{out}");
+    let t = ferrite_tok::Tokenizer::load(&tok).unwrap();
+    // <|endoftext|> stays first, the extra tokens follow in the order given, all after the merges
+    for (i, s) in [EOT, "<|fim_prefix|>", "<|fim_middle|>", "<|fim_suffix|>"]
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(t.special_token_id(s), Some(296 + i as u32), "{s}");
+    }
+    let ids = t.encode("<|fim_prefix|>def<|fim_suffix|>x<|fim_middle|>");
+    assert_eq!(ids[0], 297);
+    assert!(ids.contains(&299) && ids.contains(&298), "{ids:?}");
+    // the dataset builder still uses <|endoftext|> as EOS with such a tokenizer
+    let ds = dir.join("ds");
+    ok(&[
+        "tokenize",
+        "--tokenizer",
+        tok.to_str().unwrap(),
+        "--input",
+        c,
+        "--val-every",
+        "10",
+        "--out",
+        ds.to_str().unwrap(),
+    ]);
+    let out = ok(&["inspect", ds.to_str().unwrap()]);
+    assert!(out.contains("eos Some(296)"), "{out}");
+    // bad lists are errors, not panics
+    for (list, msg) in [
+        ("<|a|>,,<|b|>", "empty token"),
+        ("<|a|>,<|a|>", "listed twice"),
+        (EOT, "listed twice"),
+    ] {
+        let e = fails(&[
+            "train-tokenizer",
+            "--input",
+            c,
+            "--vocab-size",
+            "300",
+            "--special-tokens",
+            list,
+            "--out",
+            dir.join("bad.json").to_str().unwrap(),
+        ]);
+        assert!(e.contains(msg), "{list}: {e}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

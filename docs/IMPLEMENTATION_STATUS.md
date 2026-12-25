@@ -33,6 +33,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Inference | INT8 / INT4 | Missing | |
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
 | Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
+| Tokenizer | extra special tokens at training time (`train-tokenizer --special-tokens`), Ember 16k code tokenizer | **Verified** (2026-12-25) | CLI test; [ember/data-pipeline.md](ember/data-pipeline.md) |
 | Backend | CUDA / GPU | **Partial** (M7 step 2, 2026-12-25): device tensors in autograd behind the `cuda` feature; GPT-2 and Llama models (and LoRA) run forward and backward on a T4 and match PyTorch. Optimizer, generation, checkpoints and the CLIs are still CPU-side | `ferrite-core/tests/cuda.rs`, GPU golden run (121/121 eligible cases), see M7 step 2 below |
 | Precision | FP16 / mixed precision | Missing | |
 | PEFT | LoRA and RSLoRA adapters (column blocks for fused qkv), merge/unmerge, adapter-only checkpoints, loss-masked SFT, `ferrite-train finetune` / `merge` | **Verified** (M9 part 1, 2026-12-25) | `ferrite-nn/tests/lora.rs` (13 tests), `ferrite-train/tests/finetune.rs` (3 end-to-end); no PyTorch PEFT golden yet |
@@ -193,6 +194,14 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Measured:** f32 SGEMM at 4.2–5.0 TFLOP/s (2048³: 4,241 GFLOP/s, against 22 GFLOP/s for Ferrite's CPU kernel on the same 4-vCPU machine) and `add` at 230 GB/s. Softmax and LayerNorm are well below bandwidth (84 and 65 GB/s). Full tables are in §7.1.
 - **GPU time used:** three short T4 sessions (a library probe, then two test-and-benchmark runs of about 130 s of script time each), well under 0.5 GPU-hours.
 - **Not done:** device tensors in autograd. The design is in [guide/07-gpu.md §7.2](guide/07-gpu.md), marked planned. fp16 is M8.
+
+### Ember data, first corpus and code tokenizer (2026-12-25, `73df33a`..`f3540c3`)
+- **Source:** `bigcode/the-stack-smol` `data/python/data.json`, commit `4a6938ce`, 86,969,704 bytes, sha256 `9c40af89...4d12`.
+- **Filtering** (Kaggle CPU): 10,000 files / 80.9 MB to 9,336 files / 59.8 MB (auto-generated files are the largest drop, 364; MinHash near-dedupe removed 53). Validation split by repository (no repo in both splits): 187 files, 1.10 MB.
+- **Tokenizer:** byte-level BPE, 16,384 tokens (`ember-code-16k.json`, sha256 `0eee8445...dcd4`): `<|endoftext|>` plus three reserved FIM tokens. Validation tokens per byte: GPT-2 0.4572, 8k 0.3047, **16k 0.2885**, 32k 0.2789. A newline plus up to 32 spaces is one token; whitespace is 8.9% of tokens (GPT-2: 39.5%).
+- **Shards:** 16,246,565 train and 317,652 validation tokens (u16), verified with `inspect`; byte-identical across two runs. Private Kaggle dataset `ember-smol-tokens`.
+- **Assessment:** 16M tokens is enough to shake out GPU training and evaluation, not for a meaningful pilot (a 20-30M model wants 400-600M tokens). The full run needs about 2-3B tokens (7-10 GB of filtered Python); access to `BEE-spoke-data/smollm-corpus-python` is still awaiting the authors' review, fallback `bigcode/starcoderdata`.
+- Tests: 228 passed on Kaggle (CI steps mirrored).
 
 ### M7 step 2, device tensors in autograd (2026-12-25, `846325a`..`b94aade`)
 - **Design:** `Device` (`Cpu` / `Cuda(i)`) in ferrite-core behind the `cuda` feature; tensor data and gradients live on either device. `to(device)` is a differentiable copy; `move_to` moves leaves (and their gradients) in place; mixing devices in one op panics (no implicit copies). Per-thread runtime per device: stream, cuBLAS handle, NVRTC module, caching allocator. Default builds are unchanged (`to(Cuda)` returns `DeviceError::NotCompiled`).

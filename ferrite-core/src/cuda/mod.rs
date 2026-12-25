@@ -101,7 +101,8 @@ impl Runtime {
                 Ok(b) => b,
                 Err(e) if is_out_of_memory(&e) => {
                     self.release_cached()?;
-                    DeviceBuffer::uninit(&self.ctx, n)?
+                    DeviceBuffer::uninit(&self.ctx, n)
+                        .map_err(|e| self.describe_out_of_memory(e, n))?
                 }
                 Err(e) => return Err(e),
             },
@@ -110,6 +111,48 @@ impl Runtime {
             buf,
             rt: Rc::clone(self),
         })
+    }
+
+    /// An out-of-memory error from a retried allocation, with what was asked for and what the
+    /// driver had left once Ferrite's cache was freed (so a log line says how far over it was).
+    fn describe_out_of_memory(&self, e: CudaError, n: usize) -> CudaError {
+        let CudaError::Driver {
+            call,
+            code,
+            name,
+            message,
+        } = e
+        else {
+            return e;
+        };
+        if name != "CUDA_ERROR_OUT_OF_MEMORY" {
+            return CudaError::Driver {
+                call,
+                code,
+                name,
+                message,
+            };
+        }
+        let mib = |b: usize| b as f64 / (1024.0 * 1024.0);
+        let need = n.saturating_mul(std::mem::size_of::<f32>());
+        let left = match self.ctx.memory_info() {
+            Ok((free, total)) => format!(
+                "{:.1} MiB free of {:.1} MiB after freeing Ferrite's cache",
+                mib(free),
+                mib(total)
+            ),
+            Err(_) => "free memory unknown".into(),
+        };
+        CudaError::Driver {
+            call,
+            code,
+            name,
+            message: format!(
+                "{message}; requested {n} f32 ({:.1} MiB) on cuda:{}, {left}",
+                mib(need),
+                self.ordinal
+            ),
+        }
     }
 
     /// `n` zeros.

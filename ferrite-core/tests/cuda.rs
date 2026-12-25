@@ -769,3 +769,12 @@ fn empty_tensors_on_gpu() {
     l.sum().backward();
     assert_eq!(l.grad().unwrap(), Vec::<f32>::new());
 }
+
+/// Running out of device memory inside an op panics with the op, the CUDA error, the size asked
+/// for and what the driver had left (2^34 floats = 64 GiB, more than any GPU this runs on).
+#[test]
+#[should_panic(expected = "requested 17179869184 f32 (65536.0 MiB) on cuda:0")]
+fn out_of_memory_in_an_op_says_how_much() {
+    let x = Tensor::from_vec(vec![1.0; 1 << 4], &[1 << 4]).to(Device::Cuda(0));
+    let _ = x.repeat_interleave(0, 1 << 30);
+}
