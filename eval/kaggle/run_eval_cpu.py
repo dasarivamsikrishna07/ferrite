@@ -46,9 +46,15 @@ os.makedirs(f"{OUT}/results", exist_ok=True)
 sh("nproc; free -g; grep 'model name' /proc/cpuinfo | head -1; python --version; "
    "python -c 'import transformers, torch; print(torch.__version__, transformers.__version__)'",
    "env.log")
+sh("find /kaggle/input -maxdepth 4 | head -30")
 src = glob.glob("/kaggle/input/**/ferrite-src.tar.gz", recursive=True)
 print("source archive:", src, flush=True)
-sh(f"rm -rf {B}/ferrite && tar -xzf {src[0]} -C {B}")
+if src:
+    sh(f"rm -rf {B}/ferrite && tar -xzf {src[0]} -C {B}")
+else:  # Kaggle may unpack the archive itself
+    d = glob.glob("/kaggle/input/**/ferrite/Cargo.toml", recursive=True)
+    print("unpacked:", d, flush=True)
+    sh(f"rm -rf {B}/ferrite && cp -r {os.path.dirname(d[0])} {B}/ferrite")
 commit = open(glob.glob("/kaggle/input/**/COMMIT.txt", recursive=True)[0]).read().split()[0]
 print("commit", commit, flush=True)
 os.environ["EMBER_EVAL_COMMIT"] = commit

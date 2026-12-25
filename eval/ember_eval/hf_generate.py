@@ -44,7 +44,11 @@ def main(argv=None):
     device = a.device or ("cuda" if torch.cuda.is_available() else "cpu")
     dtype = getattr(torch, a.dtype)
     tok = AutoTokenizer.from_pretrained(a.model, revision=rev)
-    model = AutoModelForCausalLM.from_pretrained(a.model, revision=rev, torch_dtype=dtype).to(device).eval()
+    try:  # transformers >= 4.56 names it dtype; older versions only know torch_dtype
+        model = AutoModelForCausalLM.from_pretrained(a.model, revision=rev, dtype=dtype)
+    except TypeError:
+        model = AutoModelForCausalLM.from_pretrained(a.model, revision=rev, torch_dtype=dtype)
+    model = model.to(device).eval()
     n_params = sum(p.numel() for p in model.parameters())
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
 
