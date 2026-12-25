@@ -84,3 +84,34 @@ impl fmt::Display for AutogradError {
 }
 
 impl std::error::Error for AutogradError {}
+
+/// A device placement or transfer that cannot be done.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeviceError {
+    /// A CUDA device was requested from a build without the `cuda` feature.
+    NotCompiled { device: crate::Device },
+    /// The CUDA runtime failed (no such device, driver or NVRTC error, out of memory, ...);
+    /// `message` is the underlying error's text, naming the failing call.
+    Cuda { message: String },
+    /// [`Tensor::try_move_to`](crate::Tensor::try_move_to) was called on the output of an op:
+    /// only leaves (parameters, inputs) can change device in place.
+    NotLeaf,
+}
+
+impl fmt::Display for DeviceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DeviceError::NotCompiled { device } => write!(
+                f,
+                "{device} requested, but ferrite-core was built without the `cuda` feature"
+            ),
+            DeviceError::Cuda { message } => write!(f, "CUDA error: {message}"),
+            DeviceError::NotLeaf => write!(
+                f,
+                "move_to() changes a leaf tensor's device in place; use to() for op outputs"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for DeviceError {}

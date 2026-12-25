@@ -7,8 +7,16 @@
 //! the loss and walks it in reverse; each op turns its output gradient into input gradients
 //! (hand-derived, see docs/guide/03-backward-derivations.md). Storage is always contiguous
 //! row-major and ops that rearrange memory (permute, narrow) copy. That keeps every kernel simple,
-//! and the CPU engine is the reference any future backend (e.g. CUDA, not implemented yet) will be
-//! tested against.
+//! and the CPU engine is the reference the CUDA backend is tested against.
+//!
+//! Devices: every tensor lives on one [`Device`]. The default build is CPU-only. With the
+//! **`cuda`** feature, [`Tensor::to`] / [`Tensor::move_to`] put tensors on a GPU and the ops
+//! listed in `docs/guide/07-gpu.md` §7.2 run there, forward and backward, through
+//! `ferrite-cuda` (cuBLAS for matmuls, Ferrite's own NVRTC kernels for the rest). The graph, the
+//! `Op` records, version counters and the backward walk are the same on both devices; each op
+//! dispatches on its operands' device at the kernel boundary. Operands on different devices are a
+//! panic, never an implicit copy. Ops without a GPU implementation (`max_dim`, `argmax_dim`,
+//! `index_select`, `gather`) panic on GPU tensors with a message naming the op.
 //!
 //! In-place safety: [`Tensor::update_data`] bumps a per-tensor version counter. Ops record the
 //! versions of the tensors their backward reads, and backward fails with
@@ -21,6 +29,9 @@
 //! their operands (a programming error, documented on each op).
 
 mod broadcast;
+#[cfg(feature = "cuda")]
+mod cuda;
+mod device;
 pub mod error;
 /// The raw CPU kernels on plain slices, public so inference paths without autograd (the KV-cache
 /// decoder in ferrite-nn) run exactly the same arithmetic as the tensor ops.
@@ -30,5 +41,6 @@ mod ops_ext;
 pub mod safetensors;
 mod tensor;
 
-pub use error::{AutogradError, ShapeError};
+pub use device::Device;
+pub use error::{AutogradError, DeviceError, ShapeError};
 pub use tensor::{Tensor, checked_numel, is_grad_enabled, no_grad};

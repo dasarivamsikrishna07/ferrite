@@ -401,6 +401,30 @@ impl<T: DeviceCopy> DeviceBuffer<T> {
         stream.synchronize()
     }
 
+    /// Copy `src` into this buffer (device → device, lengths must match), queued on `stream`.
+    pub fn copy_from_device(&mut self, stream: &Stream, src: &DeviceBuffer<T>) -> Result<()> {
+        self.check_stream(stream)?;
+        src.check_stream(stream)?;
+        if src.len != self.len {
+            return Err(CudaError::invalid(format!(
+                "copy_from_device: {} elements into a buffer of {}",
+                src.len, self.len
+            )));
+        }
+        if self.len == 0 {
+            return Ok(());
+        }
+        self.ctx.bind()?;
+        // SAFETY: both allocations hold `len` elements; distinct buffers never overlap (a
+        // `&mut` and a `&` to the same buffer cannot coexist).
+        check(
+            unsafe {
+                ffi::cuMemcpyDtoDAsync_v2(self.ptr, src.ptr, Self::bytes(self.len)?, stream.raw())
+            },
+            "cuMemcpyDtoDAsync_v2",
+        )
+    }
+
     /// Copy the buffer into a new `Vec` (device → host), waiting for earlier work on `stream`.
     pub fn to_host(&self, stream: &Stream) -> Result<Vec<T>> {
         let mut v = vec![T::default(); self.len];

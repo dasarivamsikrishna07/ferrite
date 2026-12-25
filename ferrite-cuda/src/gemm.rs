@@ -69,7 +69,8 @@ pub struct RowMajorGemm {
 pub struct CublasGemm {
     /// Operation on the first operand (Ferrite's `B`).
     pub transa: Op,
-    /// Operation on the second operand (Ferrite's `A`); always [`Op::N`].
+    /// Operation on the second operand (Ferrite's `A`): [`Op::N`], or [`Op::T`] for the
+    /// transposed-`A` products of [`RowMajorGemmAt`].
     pub transb: Op,
     /// cuBLAS `m`: rows of the column-major result = Ferrite's `N`.
     pub m: i32,
@@ -169,6 +170,69 @@ impl RowMajorGemm {
             stride_b: stride(self.m, self.k)?,
             stride_c: stride(self.m, self.n)?,
             batch: to_i32(batch, "batch")?,
+        })
+    }
+}
+
+/// A row-major product with the *first* operand transposed, `C[b] = A[b]ᵀ · B[b]`: `A` is
+/// stored `[K, M]`, `B` `[K, N]`, `C` `[M, N]`, every operand with its own matrix per batch entry.
+/// This is the weight gradient of a matmul (`dW = Xᵀ·dY`, with the batch folded into `K` when the
+/// weight is shared) and of the tied head (`dWte = dLogitsᵀ·X`).
+///
+/// Column-major, `Cᵀ = Bᵀ·A`: cuBLAS's first operand is `B`'s buffer as stored (`N × K`, ld
+/// `N`, [`Op::N`]) and its second is `A`'s buffer (`M × K`, ld `M`) transposed ([`Op::T`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RowMajorGemmAt {
+    /// Number of independent products.
+    pub batch: usize,
+    /// Rows of `C` (columns of the stored `A`).
+    pub m: usize,
+    /// Columns of `B` and `C`.
+    pub n: usize,
+    /// The contraction length: rows of the stored `A` and `B`.
+    pub k: usize,
+}
+
+impl RowMajorGemmAt {
+    /// Floats in `A`: `batch · K · M`.
+    pub fn a_len(&self) -> Result<usize> {
+        mul(mul(self.batch, self.k)?, self.m)
+    }
+
+    /// Floats in `B`: `batch · K · N`.
+    pub fn b_len(&self) -> Result<usize> {
+        mul(mul(self.batch, self.k)?, self.n)
+    }
+
+    /// Floats in `C`: `batch · M · N`.
+    pub fn c_len(&self) -> Result<usize> {
+        mul(mul(self.batch, self.m)?, self.n)
+    }
+
+    /// The cuBLAS call (operands: first = `B`'s buffer, second = `A`'s buffer). Errors if a
+    /// dimension does not fit cuBLAS's `int`; empty products are the caller's to skip.
+    pub fn cublas_call(&self) -> Result<CublasGemm> {
+        let (n, m, k) = (
+            to_i32(self.n, "N")?,
+            to_i32(self.m, "M")?,
+            to_i32(self.k, "K")?,
+        );
+        let stride = |a: usize, b: usize| -> Result<i64> {
+            i64::try_from(mul(a, b)?).map_err(|_| CudaError::invalid("stride overflows i64"))
+        };
+        Ok(CublasGemm {
+            transa: Op::N,
+            transb: Op::T,
+            m: n,
+            n: m,
+            k,
+            lda: n.max(1),
+            ldb: m.max(1),
+            ldc: n.max(1),
+            stride_a: stride(self.k, self.n)?,
+            stride_b: stride(self.k, self.m)?,
+            stride_c: stride(self.m, self.n)?,
+            batch: to_i32(self.batch, "batch")?,
         })
     }
 }
@@ -317,5 +381,44 @@ mod tests {
             ..g
         };
         assert!(g.a_len().is_err());
+    }
+
+    /// `Aᵀ·B` through the mapping and the reference column-major GEMM equals the product computed
+    /// directly, and the special cases ferrite-core uses equal its CPU gradient kernels.
+    #[test]
+    fn transposed_a_mapping_matches_direct_product() {
+        let mut seed = 500;
+        for &(batch, m, n, k) in &[(1, 1, 1, 1), (1, 7, 5, 3), (2, 33, 17, 65), (3, 4, 9, 13)] {
+            let g = RowMajorGemmAt { batch, m, n, k };
+            seed += 2;
+            let a = rand(g.a_len().unwrap(), seed);
+            let b = rand(g.b_len().unwrap(), seed + 1);
+            let mut want = vec![0.0f32; g.c_len().unwrap()];
+            for p in 0..batch {
+                for i in 0..m {
+                    for j in 0..n {
+                        let s: f64 = (0..k)
+                            .map(|l| {
+                                a[p * k * m + l * m + i] as f64 * b[p * k * n + l * n + j] as f64
+                            })
+                            .sum();
+                        want[p * m * n + i * n + j] = s as f32;
+                    }
+                }
+            }
+            let call = g.cublas_call().unwrap();
+            let mut got = vec![0.0f32; want.len()];
+            ref_sgemm_strided(&call, &b, &a, &mut got);
+            for (x, y) in got.iter().zip(&want) {
+                assert!((x - y).abs() <= 1e-4 * (1.0 + y.abs()), "{g:?}: {x} vs {y}");
+            }
+            if batch == 1 {
+                // the shared-weight matmul gradient: dW = Xᵀ·dY with X [K', M] = a, dY = b
+                let cpu = ferrite_core::kernels::matmul_grad_w(&a, &b, 1, k, m, n, false);
+                for (x, y) in cpu.iter().zip(&want) {
+                    assert!((x - y).abs() <= 1e-4 * (1.0 + y.abs()));
+                }
+            }
+        }
     }
 }

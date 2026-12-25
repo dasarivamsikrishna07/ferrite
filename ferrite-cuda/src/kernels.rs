@@ -11,7 +11,9 @@ use crate::device::{Context, DeviceBuffer, Stream, check};
 use crate::error::{CudaError, Result};
 use crate::ffi::{self, CUfunction};
 use crate::nvrtc::{Module, compile_ptx};
-use crate::source::{ELEMENTWISE_BLOCK, KERNEL_NAMES, SOURCE, elementwise_grid, row_block};
+use crate::source::{
+    ELEMENTWISE_BLOCK, KERNEL_NAMES, OP_KERNEL_NAMES, SOURCE, elementwise_grid, row_block,
+};
 
 #[derive(Clone, Copy)]
 enum K {
@@ -29,6 +31,8 @@ enum K {
 #[derive(Debug)]
 pub struct Kernels {
     functions: [CUfunction; KERNEL_NAMES.len()],
+    /// The autograd kernels of `ops.cu`, launched by the wrappers in `ops.rs`.
+    op_functions: [CUfunction; OP_KERNEL_NAMES.len()],
     arch: String,
     ptx_bytes: usize,
     // declared last: the function handles above are only valid while the module is loaded
@@ -47,21 +51,34 @@ fn len_i64(n: usize) -> Result<i64> {
 impl Kernels {
     /// Compile the kernels with NVRTC for `ctx`'s compute capability (`compute_75` on a T4) and
     /// load them. Takes on the order of a second (NVRTC plus the driver's PTX JIT); do it once.
+    ///
+    /// Compiled with `--fmad=false`: the compiler may not contract `a·b + c` into a fused
+    /// multiply-add, so every kernel rounds each operation as the CPU reference does (Rust never
+    /// contracts). That is what lets several backward kernels reproduce the CPU's sums exactly.
     pub fn new(ctx: &Rc<Context>) -> Result<Kernels> {
         let (major, minor) = ctx.compute_capability();
         let arch = format!("compute_{major}{minor}");
         let ptx = compile_ptx(
             SOURCE,
             "ferrite_kernels.cu",
-            &[&format!("--gpu-architecture={arch}"), "--std=c++17"],
+            &[
+                &format!("--gpu-architecture={arch}"),
+                "--std=c++17",
+                "--fmad=false",
+            ],
         )?;
         let module = Module::from_ptx(ctx, &ptx)?;
         let mut functions = [std::ptr::null_mut(); KERNEL_NAMES.len()];
         for (f, name) in functions.iter_mut().zip(KERNEL_NAMES) {
             *f = module.function(name)?;
         }
+        let mut op_functions = [std::ptr::null_mut(); OP_KERNEL_NAMES.len()];
+        for (f, name) in op_functions.iter_mut().zip(OP_KERNEL_NAMES) {
+            *f = module.function(name)?;
+        }
         Ok(Kernels {
             functions,
+            op_functions,
             arch,
             ptx_bytes: ptx.len(),
             module,
@@ -86,6 +103,56 @@ impl Kernels {
             ));
         }
         Ok(())
+    }
+
+    /// [`Kernels::same_ctx`] for the wrappers in `ops.rs`.
+    pub(crate) fn same_context(&self, stream: &Stream, bufs: &[&Rc<Context>]) -> Result<()> {
+        self.same_ctx(stream, bufs)
+    }
+
+    /// Queue op kernel number `k` (an index into [`OP_KERNEL_NAMES`]) on `stream`.
+    ///
+    /// # Safety
+    /// As [`Kernels::launch`]: `params` must match the kernel's C signature and every device
+    /// pointer must address enough memory for the sizes passed.
+    pub(crate) unsafe fn launch_op(
+        &self,
+        k: usize,
+        stream: &Stream,
+        grid: u32,
+        block: u32,
+        params: &mut [*mut c_void],
+    ) -> Result<()> {
+        if !Rc::ptr_eq(self.module.context(), stream.context()) {
+            return Err(CudaError::invalid(
+                "kernel launch on a stream of another context",
+            ));
+        }
+        let f = *self
+            .op_functions
+            .get(k)
+            .ok_or_else(|| CudaError::invalid(format!("no op kernel {k}")))?;
+        self.module.context().bind()?;
+        // SAFETY: the caller upholds the parameter contract; `f` belongs to the loaded module
+        // and the stream to the same context (checked above).
+        check(
+            unsafe {
+                ffi::cuLaunchKernel(
+                    f,
+                    grid,
+                    1,
+                    1,
+                    block,
+                    1,
+                    1,
+                    0,
+                    stream.raw(),
+                    params.as_mut_ptr(),
+                    std::ptr::null_mut(),
+                )
+            },
+            "cuLaunchKernel",
+        )
     }
 
     /// Queue `k` with `grid × block` threads on `stream`.

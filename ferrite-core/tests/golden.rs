@@ -4,12 +4,16 @@
 //! The set of cases is pinned by reference/golden/MANIFEST.txt (written by make_golden.py): the
 //! test fails if the directory or manifest is missing, if a listed case is missing or did not run,
 //! or if a file is present that the manifest does not list. It never passes by checking nothing.
+//!
+//! With the `cuda` feature the same cases run a second time with every input on the GPU
+//! (`all_ops_match_pytorch_on_gpu`), against the same PyTorch values and tolerances; the ops that
+//! have no GPU implementation (`max_dim`, `index_select`, `gather`) are listed as skipped there.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use ferrite_core::Tensor;
 use ferrite_core::safetensors::SafeTensors;
+use ferrite_core::{Device, Tensor};
 use serde_json::Value;
 
 fn golden_dir() -> PathBuf {
@@ -76,12 +80,24 @@ fn ints(st: &SafeTensors, name: &str) -> Vec<usize> {
         .collect()
 }
 
-/// Run one case. Returns the inputs that should receive gradients plus the output.
-fn run(op: &str, params: &Value, st: &SafeTensors) -> (Vec<(String, Tensor)>, Tensor) {
+/// Ops whose golden cases run only on the CPU (no GPU implementation yet).
+const CPU_ONLY_OPS: &[&str] = &["max_dim", "index_select", "gather"];
+
+/// Run one case with its inputs on `device`. Returns the inputs that should receive gradients
+/// plus the output.
+fn run(
+    op: &str,
+    params: &Value,
+    st: &SafeTensors,
+    device: Device,
+) -> (Vec<(String, Tensor)>, Tensor) {
     let leaf = |n: &str| {
-        st.tensor(n)
+        let t = st
+            .tensor(n)
             .unwrap_or_else(|| panic!("missing {n}"))
-            .requires_grad()
+            .requires_grad();
+        t.move_to(device);
+        t
     };
     let usize_vec = |k: &str| -> Vec<usize> {
         params[k]
@@ -283,6 +299,16 @@ fn manifest() -> BTreeMap<String, String> {
 
 #[test]
 fn all_ops_match_pytorch() {
+    check_all(Device::Cpu);
+}
+
+#[cfg(feature = "cuda")]
+#[test]
+fn all_ops_match_pytorch_on_gpu() {
+    check_all(Device::Cuda(0));
+}
+
+fn check_all(device: Device) {
     let dir = golden_dir();
     let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| {
         panic!(
@@ -292,9 +318,10 @@ fn all_ops_match_pytorch() {
         )
     });
     let listed = manifest();
+    let runs_here = |op: &str| device == Device::Cpu || !CPU_ONLY_OPS.contains(&op);
     let expected: BTreeSet<&str> = listed
         .iter()
-        .filter(|(_, op)| !is_model_case(op))
+        .filter(|(_, op)| !is_model_case(op) && runs_here(op.as_str()))
         .map(|(case, _)| case.as_str())
         .collect();
     let mut files: Vec<PathBuf> = entries
@@ -325,12 +352,17 @@ fn all_ops_match_pytorch() {
             skipped.push(format!("{case} ({op}; ferrite-nn/tests/gpt.rs)"));
             continue;
         }
+        if !runs_here(op.as_str()) {
+            skipped.push(format!("{case} ({op} has no GPU implementation)"));
+            continue;
+        }
         let params: Value = st
             .metadata
             .get("params")
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or(Value::Null);
-        let (inputs, out) = run(&op, &params, &st);
+        let (inputs, out) = run(&op, &params, &st, device);
+        assert_eq!(out.device(), device, "{case}: output on the wrong device");
         let w_out = compare(
             &case,
             "out",
@@ -350,7 +382,9 @@ fn all_ops_match_pytorch() {
                 .unwrap_or_else(|| panic!("{case}: no gradient for {name}"));
             w_grad = w_grad.max(compare(&case, &gname, &got, want, &tolerance(&st, &gname)));
         }
-        eprintln!("{case:>32}  ok  (worst error / allowed: out {w_out:.2}, grads {w_grad:.2})");
+        eprintln!(
+            "{case:>32}  ok on {device}  (worst error / allowed: out {w_out:.2}, grads {w_grad:.2})"
+        );
         ran.insert(case);
     }
     for s in &skipped {
@@ -364,7 +398,7 @@ fn all_ops_match_pytorch() {
     );
     assert_eq!(ran, expected);
     eprintln!(
-        "{} golden cases matched PyTorch (all {} op cases in MANIFEST.txt)",
+        "{} golden cases matched PyTorch on {device} (all {} op cases in MANIFEST.txt that run there)",
         ran.len(),
         expected.len()
     );

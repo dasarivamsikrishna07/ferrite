@@ -2,8 +2,9 @@
 //! module builds without the `cuda` feature, so the kernel names and grid arithmetic are unit-tested
 //! on any machine.
 
-/// The kernel source (`src/kernels.cu`), compiled at run time by NVRTC for the GPU that is present.
-pub const SOURCE: &str = include_str!("kernels.cu");
+/// The kernel source (`src/kernels.cu`, then the autograd kernels of `src/ops.cu`), compiled at
+/// run time by NVRTC for the GPU that is present.
+pub const SOURCE: &str = concat!(include_str!("kernels.cu"), include_str!("ops.cu"));
 
 /// Every `extern "C"` kernel in [`SOURCE`], in the order they are loaded.
 pub const KERNEL_NAMES: [&str; 8] = [
@@ -15,6 +16,38 @@ pub const KERNEL_NAMES: [&str; 8] = [
     "ferrite_softmax_rows",
     "ferrite_layernorm_rows",
     "ferrite_embedding",
+];
+
+/// The `extern "C"` kernels of `ops.cu` (M7 step 2: what ferrite-core's device tensors need), in
+/// the order `ops.rs` indexes them.
+pub const OP_KERNEL_NAMES: [&str; 27] = [
+    "ferrite_binary",
+    "ferrite_reduce_bcast",
+    "ferrite_unary",
+    "ferrite_unary_bwd",
+    "ferrite_add_inplace",
+    "ferrite_fill_div",
+    "ferrite_sum_partial",
+    "ferrite_sum_finish",
+    "ferrite_sum_dim",
+    "ferrite_sum_dim_bwd",
+    "ferrite_permute",
+    "ferrite_slice_copy",
+    "ferrite_repeat_interleave",
+    "ferrite_repeat_interleave_bwd",
+    "ferrite_softmax_fwd",
+    "ferrite_softmax_bwd",
+    "ferrite_layernorm_bwd_dx",
+    "ferrite_layernorm_bwd_dwdb",
+    "ferrite_rmsnorm_fwd",
+    "ferrite_rmsnorm_bwd_dx",
+    "ferrite_rmsnorm_bwd_dw",
+    "ferrite_rope",
+    "ferrite_embedding_bwd",
+    "ferrite_ce_fwd",
+    "ferrite_ce_bwd",
+    "ferrite_adamw",
+    "ferrite_sumsq_partial",
 ];
 
 /// Threads per block for elementwise kernels.
@@ -43,7 +76,7 @@ mod tests {
 
     #[test]
     fn every_kernel_name_is_defined_in_the_source() {
-        for name in KERNEL_NAMES {
+        for name in KERNEL_NAMES.iter().chain(&OP_KERNEL_NAMES) {
             assert!(
                 SOURCE.contains(&format!("extern \"C\" __global__ void {name}(")),
                 "{name} missing from kernels.cu"

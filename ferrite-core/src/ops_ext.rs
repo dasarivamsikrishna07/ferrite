@@ -227,6 +227,10 @@ pub(crate) fn gather_backward(
 // ---- public op API ------------------------------------------------------------------------------
 impl Tensor {
     fn unary(&self, kind: UnaryKind) -> Tensor {
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::unary(self, kind) {
+            return t;
+        }
         let out = kernels::map(&self.data(), move |x| kind.forward(x));
         Tensor::from_op(
             out,
@@ -287,6 +291,10 @@ impl Tensor {
     /// If `dim >= self.ndim()`.
     pub fn sum_dim(&self, dim: usize, keepdim: bool) -> Tensor {
         check_dim(self, dim, "sum_dim");
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::sum_dim(self, dim, keepdim, false) {
+            return t;
+        }
         let out = self.reduce_f64(dim, |s, _| s);
         Tensor::from_op(
             out,
@@ -305,6 +313,10 @@ impl Tensor {
     /// If `dim >= self.ndim()`.
     pub fn mean_dim(&self, dim: usize, keepdim: bool) -> Tensor {
         check_dim(self, dim, "mean_dim");
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::sum_dim(self, dim, keepdim, true) {
+            return t;
+        }
         let out = self.reduce_f64(dim, |s, n| s / n as f64);
         Tensor::from_op(
             out,
@@ -350,6 +362,8 @@ impl Tensor {
     /// raises "Expected reduction dim to have non-zero size").
     pub fn max_dim(&self, dim: usize, keepdim: bool) -> Tensor {
         check_dim(self, dim, "max_dim");
+        #[cfg(feature = "cuda")]
+        crate::cuda::require_cpu(&[self], "max_dim");
         let (vals, idx) = self.max_with_index(dim);
         Tensor::from_op(
             vals,
@@ -369,6 +383,8 @@ impl Tensor {
     /// As [`Tensor::max_dim`].
     pub fn argmax_dim(&self, dim: usize) -> Vec<usize> {
         check_dim(self, dim, "argmax_dim");
+        #[cfg(feature = "cuda")]
+        crate::cuda::require_cpu(&[self], "argmax_dim");
         self.max_with_index(dim).1
     }
 
@@ -436,6 +452,10 @@ impl Tensor {
         if let Err(e) = checked_numel(&shape) {
             panic!("concat: {e}");
         }
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::concat(tensors, dim, shape.clone()) {
+            return t;
+        }
         let (outer, _, inner) = split_at_dim(first, dim);
         let datas: Vec<_> = tensors.iter().map(|t| t.data()).collect();
         let mut out = Vec::with_capacity(outer * total * inner);
@@ -464,6 +484,8 @@ impl Tensor {
     /// If `dim` is out of range or an index is `>= self.shape()[dim]`.
     pub fn index_select(&self, dim: usize, index: &[usize]) -> Tensor {
         check_dim(self, dim, "index_select");
+        #[cfg(feature = "cuda")]
+        crate::cuda::require_cpu(&[self], "index_select");
         let (outer, n, inner) = split_at_dim(self.shape(), dim);
         for &i in index {
             assert!(
@@ -508,6 +530,8 @@ impl Tensor {
     /// `>= self.shape()[dim]`.
     pub fn gather(&self, dim: usize, index: &[usize], index_shape: &[usize]) -> Tensor {
         check_dim(self, dim, "gather");
+        #[cfg(feature = "cuda")]
+        crate::cuda::require_cpu(&[self], "gather");
         let s = self.shape();
         assert_eq!(
             index_shape.len(),

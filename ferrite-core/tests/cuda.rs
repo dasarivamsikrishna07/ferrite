@@ -1,0 +1,539 @@
+//! Device tensors on a CUDA GPU (feature `cuda`; needs a GPU): every op with a GPU implementation
+//! is run on CPU leaves and on GPU copies of them, and the forward output, the loss and every
+//! input gradient are compared. The loss is Σ f(inputs) ⊙ R with a fixed random R, so each output
+//! element gets its own upstream gradient (as in gradcheck.rs). Also: transfers, mixed-device
+//! graphs, device errors, in-place detection, accumulation and empty tensors on the GPU.
+//!
+//! Tolerances are stated per case: `|gpu − cpu| ≤ atol + rtol·|cpu|`. Elementwise arithmetic is
+//! close to bit-exact (the kernels are compiled without FMA contraction); transcendental
+//! functions differ by a few ulp (CUDA's `expf`/`tanhf` vs Rust's); reductions and GEMMs sum in a
+//! different order. Each case prints its worst error relative to what it allows.
+#![cfg(feature = "cuda")]
+
+use ferrite_core::{AutogradError, Device, DeviceError, Tensor, no_grad};
+
+const GPU: Device = Device::Cuda(0);
+
+/// Worst `|got − want| / (atol + rtol·|want|)`; panics above 1. NaN must match NaN and
+/// infinities must be equal.
+fn close(what: &str, got: &[f32], want: &[f32], atol: f32, rtol: f32) -> f32 {
+    assert_eq!(got.len(), want.len(), "{what}: length");
+    let mut worst = 0.0f32;
+    for (i, (&g, &w)) in got.iter().zip(want).enumerate() {
+        if w.is_nan() || g.is_nan() {
+            assert!(w.is_nan() && g.is_nan(), "{what}[{i}]: gpu {g} vs cpu {w}");
+            continue;
+        }
+        if w.is_infinite() || g.is_infinite() {
+            assert_eq!(g, w, "{what}[{i}]");
+            continue;
+        }
+        let allowed = atol + rtol * w.abs();
+        let err = (g - w).abs();
+        assert!(
+            err <= allowed,
+            "{what}[{i}]: gpu {g} vs cpu {w} (err {err:e} > {allowed:e})"
+        );
+        worst = worst.max(err / allowed);
+    }
+    worst
+}
+
+fn randn(shape: &[usize], seed: u64) -> Tensor {
+    Tensor::randn(shape, 1.0, seed)
+}
+
+/// Values mapped elementwise (to build inputs in an op's domain).
+fn map(t: &Tensor, f: impl Fn(f32) -> f32) -> Tensor {
+    Tensor::from_vec(t.to_vec().into_iter().map(f).collect(), t.shape())
+}
+
+fn leaf_on(t: &Tensor, device: Device) -> Tensor {
+    let x = t.detach();
+    x.move_to(device);
+    x.set_requires_grad(true);
+    x
+}
+
+/// Run `f` on CPU and GPU leaves holding `inputs`; compare output, loss and gradients.
+fn parity(name: &str, inputs: &[Tensor], atol: f32, rtol: f32, f: &dyn Fn(&[Tensor]) -> Tensor) {
+    let cpu: Vec<Tensor> = inputs.iter().map(|t| leaf_on(t, Device::Cpu)).collect();
+    let gpu: Vec<Tensor> = inputs.iter().map(|t| leaf_on(t, GPU)).collect();
+    for t in &gpu {
+        assert_eq!(t.device(), GPU);
+    }
+    let out_c = f(&cpu);
+    let out_g = f(&gpu);
+    assert_eq!(out_g.device(), GPU, "{name}: output not on the GPU");
+    assert_eq!(out_g.shape(), out_c.shape(), "{name}: output shape");
+    let r = randn(out_c.shape(), 7);
+    let loss_c = out_c.mul(&r).sum();
+    let loss_g = out_g.mul(&r.to(GPU)).sum();
+    let mut worst = close(
+        &format!("{name}/out"),
+        &out_g.to_vec(),
+        &out_c.to_vec(),
+        atol,
+        rtol,
+    );
+    let scale: f32 = out_c.to_vec().iter().map(|x| x.abs()).sum::<f32>().max(1.0);
+    worst = worst.max(close(
+        &format!("{name}/loss"),
+        &[loss_g.item()],
+        &[loss_c.item()],
+        atol * scale,
+        rtol,
+    ));
+    loss_c.backward();
+    loss_g.backward();
+    for (i, (c, g)) in cpu.iter().zip(&gpu).enumerate() {
+        let gc = c
+            .grad()
+            .unwrap_or_else(|| panic!("{name}: no cpu grad {i}"));
+        let gg = g
+            .grad()
+            .unwrap_or_else(|| panic!("{name}: no gpu grad {i}"));
+        worst = worst.max(close(&format!("{name}/grad{i}"), &gg, &gc, atol, rtol));
+    }
+    eprintln!("{name:>34}: worst error / allowed {worst:.3}");
+}
+
+#[test]
+fn elementwise_ops_with_broadcasting() {
+    let shapes: &[(&[usize], &[usize])] = &[
+        (&[3, 4], &[3, 4]),
+        (&[2, 3, 4], &[4]),
+        (&[3, 1], &[1, 4]),
+        (&[2, 1, 4], &[3, 1]),
+        (&[4], &[2, 3, 4]),
+        (&[2, 3, 4], &[1]),
+        (&[5, 1, 3, 1], &[1, 2, 1, 6]),
+        (&[64, 128, 96], &[96]), // a [B,T,C] + [C] bias at a less toy size
+    ];
+    for (k, &(sa, sb)) in shapes.iter().enumerate() {
+        let a = randn(sa, 10 + k as u64);
+        let b = randn(sb, 40 + k as u64);
+        let pos = map(&b, |x| x.abs() + 0.5); // keep divisors away from 0
+        let ins = [a.clone(), b.clone()];
+        parity(&format!("add {sa:?} {sb:?}"), &ins, 1e-6, 1e-6, &|t| {
+            t[0].add(&t[1])
+        });
+        parity(&format!("sub {sa:?} {sb:?}"), &ins, 1e-6, 1e-6, &|t| {
+            t[0].sub(&t[1])
+        });
+        parity(&format!("mul {sa:?} {sb:?}"), &ins, 1e-6, 1e-6, &|t| {
+            t[0].mul(&t[1])
+        });
+        let ins = [a, pos];
+        parity(&format!("div {sa:?} {sb:?}"), &ins, 1e-6, 1e-5, &|t| {
+            t[0].div(&t[1])
+        });
+    }
+}
+
+#[test]
+fn unary_ops() {
+    let x = randn(&[7, 13], 3);
+    let wide = map(&randn(&[1000], 4), |v| 4.0 * v);
+    let pos = map(&randn(&[7, 13], 5), |v| v.abs() + 0.1);
+    let cases: &[(&str, &Tensor, f32, &dyn Fn(&[Tensor]) -> Tensor)] = &[
+        ("exp", &x, 1e-6, &|t| t[0].exp()),
+        ("log", &pos, 1e-6, &|t| t[0].log()),
+        ("relu", &x, 0.0, &|t| t[0].relu()),
+        ("sigmoid", &wide, 1e-6, &|t| t[0].sigmoid()),
+        ("tanh", &wide, 1e-6, &|t| t[0].tanh()),
+        ("neg", &x, 0.0, &|t| t[0].neg()),
+        ("sqrt", &pos, 1e-6, &|t| t[0].sqrt()),
+        ("gelu", &wide, 1e-6, &|t| t[0].gelu()),
+        ("silu", &wide, 1e-6, &|t| t[0].silu()),
+        ("scale", &x, 0.0, &|t| t[0].scale(-0.37)),
+    ];
+    for &(name, input, atol, f) in cases {
+        parity(name, std::slice::from_ref(input), atol, 2e-5, f);
+    }
+}
+
+#[test]
+fn reductions() {
+    let x = randn(&[3, 4, 5], 11);
+    parity("sum", std::slice::from_ref(&x), 1e-5, 1e-6, &|t| t[0].sum());
+    parity("mean", std::slice::from_ref(&x), 1e-6, 1e-6, &|t| {
+        t[0].mean()
+    });
+    let big = randn(&[1 << 20], 12);
+    parity("sum 1M", std::slice::from_ref(&big), 1e-3, 1e-6, &|t| {
+        t[0].sum()
+    });
+    for dim in 0..3 {
+        for keep in [false, true] {
+            let s = std::slice::from_ref(&x);
+            parity(&format!("sum_dim {dim} {keep}"), s, 1e-6, 1e-6, &move |t| {
+                t[0].sum_dim(dim, keep)
+            });
+            parity(
+                &format!("mean_dim {dim} {keep}"),
+                s,
+                1e-6,
+                1e-6,
+                &move |t| t[0].mean_dim(dim, keep),
+            );
+        }
+    }
+}
+
+#[test]
+fn matmuls_via_cublas() {
+    // (a shape, b shape); errors scale with the contraction length, hence the tolerances
+    let cases: &[(&[usize], &[usize])] = &[
+        (&[5, 7], &[7, 3]),
+        (&[1, 1], &[1, 1]),
+        (&[2, 5, 7], &[7, 3]),          // shared weight: a Linear on [B, T, C]
+        (&[2, 3, 5, 7], &[2, 3, 7, 4]), // batched: attention
+        (&[33, 65], &[65, 17]),
+        (&[8, 64, 96], &[96, 128]),
+    ];
+    for (k, &(sa, sb)) in cases.iter().enumerate() {
+        let ins = [randn(sa, 60 + k as u64), randn(sb, 70 + k as u64)];
+        parity(&format!("matmul {sa:?} {sb:?}"), &ins, 2e-4, 1e-4, &|t| {
+            t[0].matmul(&t[1])
+        });
+    }
+    for (k, &(sa, sb)) in [(&[5usize, 7][..], &[6usize, 7][..]), (&[2, 5, 7], &[11, 7])]
+        .iter()
+        .enumerate()
+    {
+        let ins = [randn(sa, 80 + k as u64), randn(sb, 90 + k as u64)];
+        parity(&format!("matmul_t {sa:?} {sb:?}"), &ins, 2e-4, 1e-4, &|t| {
+            t[0].matmul_t(&t[1])
+        });
+    }
+}
+
+#[test]
+fn layout_ops() {
+    let x = randn(&[2, 3, 4, 5], 21);
+    let s = std::slice::from_ref(&x);
+    parity("permute", s, 0.0, 0.0, &|t| t[0].permute(&[2, 0, 3, 1]));
+    parity("transpose", s, 0.0, 0.0, &|t| t[0].transpose(1, 3));
+    parity("reshape", s, 0.0, 0.0, &|t| t[0].reshape(&[6, 20]));
+    for dim in 0..4 {
+        parity(&format!("narrow {dim}"), s, 0.0, 0.0, &move |t| {
+            t[0].narrow(dim, 1, 1)
+        });
+    }
+    let parts = [
+        randn(&[2, 3, 4], 22),
+        randn(&[2, 1, 4], 23),
+        randn(&[2, 5, 4], 24),
+    ];
+    parity("concat dim 1", &parts, 0.0, 0.0, &|t| {
+        Tensor::concat(&[&t[0], &t[1], &t[2]], 1)
+    });
+    let rows = [randn(&[2, 3], 25), randn(&[4, 3], 26)];
+    parity("concat dim 0", &rows, 0.0, 0.0, &|t| {
+        Tensor::concat(&[&t[0], &t[1]], 0)
+    });
+    let kv = randn(&[2, 2, 5, 4], 27);
+    parity(
+        "repeat_interleave",
+        std::slice::from_ref(&kv),
+        0.0,
+        0.0,
+        &|t| t[0].repeat_interleave(1, 3),
+    );
+}
+
+#[test]
+fn softmax_and_norms() {
+    let x = randn(&[4, 7], 31);
+    parity("softmax", std::slice::from_ref(&x), 1e-7, 1e-5, &|t| {
+        t[0].softmax()
+    });
+    // GPT-2's vocabulary width: the CPU's serial f32 sum over 50,304 terms is the less exact of
+    // the two (docs/guide/07-gpu.md §7.1), hence the wider relative tolerance here
+    let wide = map(&randn(&[4, 50304], 32), |v| 3.0 * v);
+    parity(
+        "softmax [4, 50304]",
+        std::slice::from_ref(&wide),
+        1e-9,
+        3e-4,
+        &|t| t[0].softmax(),
+    );
+    let att = randn(&[2, 3, 9, 9], 33);
+    parity(
+        "causal_softmax",
+        std::slice::from_ref(&att),
+        1e-7,
+        1e-5,
+        &|t| t[0].causal_softmax(0.3),
+    );
+    for (k, &(rows, c)) in [(6usize, 7usize), (64, 768), (3, 1025)].iter().enumerate() {
+        let ins = [
+            map(&randn(&[rows, c], 34 + k as u64), |v| 2.0 * v + 0.5),
+            map(&randn(&[c], 44 + k as u64), |v| 1.0 + 0.1 * v),
+            randn(&[c], 54 + k as u64),
+        ];
+        parity(
+            &format!("layernorm [{rows}, {c}]"),
+            &ins,
+            2e-5,
+            1e-4,
+            &|t| t[0].layernorm(&t[1], &t[2], 1e-5),
+        );
+        parity(
+            &format!("rmsnorm [{rows}, {c}]"),
+            &ins[..2],
+            2e-5,
+            1e-4,
+            &|t| t[0].rmsnorm(&t[1], 1e-5),
+        );
+    }
+}
+
+#[test]
+fn rope() {
+    let x = randn(&[2, 3, 5, 8], 41);
+    let s = std::slice::from_ref(&x);
+    parity("rope", s, 1e-6, 1e-5, &|t| t[0].rope(10000.0, 0));
+    parity("rope pos0 3, base 100", s, 1e-6, 1e-5, &|t| {
+        t[0].rope(100.0, 3)
+    });
+}
+
+#[test]
+fn embedding_and_cross_entropy() {
+    let table = randn(&[11, 6], 51);
+    let ids = [3usize, 0, 3, 10, 7, 3, 0, 1];
+    parity(
+        "embedding (repeated ids)",
+        std::slice::from_ref(&table),
+        0.0,
+        1e-6,
+        &|t| t[0].embedding(&ids, &[2, 4]),
+    );
+    let logits = map(&randn(&[8, 37], 52), |v| 3.0 * v);
+    let targets = [0usize, 36, 5, 5, 17, 2, 30, 11];
+    parity(
+        "cross_entropy",
+        std::slice::from_ref(&logits),
+        1e-7,
+        1e-5,
+        &|t| t[0].cross_entropy(&targets),
+    );
+    let masked = [0usize, usize::MAX, 5, usize::MAX, 17, 2, usize::MAX, 11];
+    parity(
+        "cross_entropy_masked",
+        std::slice::from_ref(&logits),
+        1e-7,
+        1e-5,
+        &|t| t[0].cross_entropy_masked(&masked, usize::MAX),
+    );
+    let vocab = map(&randn(&[4, 50257], 53), |v| 2.0 * v);
+    let tv = [0usize, 50256, 1234, 7];
+    parity(
+        "cross_entropy [4, 50257]",
+        std::slice::from_ref(&vocab),
+        1e-9,
+        3e-4,
+        &|t| t[0].cross_entropy(&tv),
+    );
+}
+
+#[test]
+fn every_row_ignored_gives_nan_loss_and_zero_gradient_on_gpu() {
+    let logits = leaf_on(&randn(&[3, 5], 54), GPU);
+    let loss = logits.cross_entropy_masked(&[9, 9, 9], 9);
+    assert!(loss.item().is_nan());
+    loss.backward();
+    assert_eq!(logits.grad().unwrap(), vec![0.0; 15]);
+}
+
+/// Causal attention exactly as the model builds it, and grouped-query attention with RoPE.
+#[test]
+fn attention_compositions() {
+    let ins = [
+        randn(&[2, 2, 6, 4], 61),
+        randn(&[2, 2, 6, 4], 62),
+        randn(&[2, 2, 6, 4], 63),
+    ];
+    parity("causal attention", &ins, 1e-5, 1e-4, &|t| {
+        t[0].matmul(&t[1].transpose(2, 3))
+            .causal_softmax(0.5)
+            .matmul(&t[2])
+    });
+    let gqa = [
+        randn(&[1, 4, 5, 6], 64),
+        randn(&[1, 2, 5, 6], 65),
+        randn(&[1, 2, 5, 6], 66),
+    ];
+    parity("gqa attention + rope", &gqa, 1e-5, 1e-4, &|t| {
+        t[0].rope(10000.0, 0)
+            .matmul(
+                &t[1]
+                    .rope(10000.0, 0)
+                    .repeat_interleave(1, 2)
+                    .transpose(2, 3),
+            )
+            .causal_softmax(1.0 / 6f32.sqrt())
+            .matmul(&t[2].repeat_interleave(1, 2))
+    });
+}
+
+/// One parameter used twice (the tied embedding / LM head): both gradients accumulate on the GPU.
+#[test]
+fn shared_parameter_accumulates() {
+    let wte = randn(&[13, 8], 71);
+    let ids = [1usize, 4, 4, 12, 0, 7];
+    parity(
+        "tied embedding + head",
+        std::slice::from_ref(&wte),
+        1e-5,
+        1e-4,
+        &|t| t[0].embedding(&ids, &[6]).matmul_t(&t[0]),
+    );
+}
+
+#[test]
+fn backward_twice_accumulates_and_zero_grad_clears() {
+    let w = leaf_on(&randn(&[4, 3], 72), GPU);
+    let x = randn(&[5, 4], 73).to(GPU);
+    for _ in 0..2 {
+        x.matmul(&w).gelu().sum().backward();
+    }
+    let wc = leaf_on(&w, Device::Cpu);
+    let xc = x.to(Device::Cpu);
+    for _ in 0..2 {
+        xc.matmul(&wc).gelu().sum().backward();
+    }
+    close(
+        "2x grad",
+        &w.grad().unwrap(),
+        &wc.grad().unwrap(),
+        1e-5,
+        1e-4,
+    );
+    w.zero_grad();
+    assert!(w.grad().is_none());
+}
+
+#[test]
+fn transfers_round_trip_and_keep_values() {
+    let x = randn(&[3, 5], 81);
+    let g = x.to(GPU);
+    assert_eq!(g.device(), GPU);
+    assert_eq!(g.to_vec(), x.to_vec());
+    assert_eq!(g.to(Device::Cpu).to_vec(), x.to_vec());
+    assert_eq!(g.try_to_vec().unwrap(), x.to_vec());
+    // same device: the same tensor
+    assert_eq!(g.to(GPU).id(), g.id());
+    // detach and requires_grad stay on the device
+    assert_eq!(g.detach().device(), GPU);
+    assert_eq!(g.detach().requires_grad().device(), GPU);
+    // item, set_grad, update_data
+    let s = g.sum();
+    assert!((s.item() - x.sum().item()).abs() < 1e-5);
+    let p = leaf_on(&x, GPU);
+    p.set_grad(vec![2.0; 15]);
+    assert_eq!(p.grad().unwrap(), vec![2.0; 15]);
+    let v0 = p.version();
+    p.update_data(|d| d.iter_mut().for_each(|v| *v = 1.5));
+    assert_eq!(p.version(), v0 + 1);
+    assert_eq!(p.to_vec(), vec![1.5; 15]);
+    assert!(format!("{p:?}").contains("device=cuda:0"));
+    // moving a leaf moves its gradient
+    p.move_to(Device::Cpu);
+    assert_eq!(p.device(), Device::Cpu);
+    assert_eq!(p.grad().unwrap(), vec![2.0; 15]);
+}
+
+/// A CPU parameter used on the GPU (and back): gradients flow through both transfers.
+#[test]
+fn mixed_device_graph() {
+    let x = randn(&[4, 6], 82);
+    let w = randn(&[6, 6], 83);
+    let run = |dev_mid: Device| {
+        let xl = leaf_on(&x, Device::Cpu);
+        let wl = leaf_on(&w, Device::Cpu);
+        let y = xl.to(dev_mid).matmul(&wl.to(dev_mid)).tanh();
+        let loss = y.to(Device::Cpu).mul(&xl).sum();
+        assert_eq!(loss.device(), Device::Cpu);
+        loss.backward();
+        (loss.item(), xl.grad().unwrap(), wl.grad().unwrap())
+    };
+    let (lc, gxc, gwc) = run(Device::Cpu);
+    let (lg, gxg, gwg) = run(GPU);
+    close("mixed loss", &[lg], &[lc], 1e-5, 1e-5);
+    close("mixed grad x", &gxg, &gxc, 1e-5, 1e-4);
+    close("mixed grad w", &gwg, &gwc, 1e-5, 1e-4);
+}
+
+#[test]
+#[should_panic(expected = "different devices")]
+fn mixing_devices_in_an_op_panics() {
+    let a = randn(&[2, 2], 1);
+    let b = a.to(GPU);
+    let _ = a.add(&b);
+}
+
+#[test]
+#[should_panic(expected = "not implemented on the GPU")]
+fn ops_without_a_gpu_kernel_say_so() {
+    let _ = randn(&[2, 3], 1).to(GPU).max_dim(1, false);
+}
+
+#[test]
+#[should_panic(expected = "data(): the tensor is on cuda:0")]
+fn borrowing_device_data_panics() {
+    let g = randn(&[2], 1).to(GPU);
+    let _ = g.data();
+}
+
+#[test]
+fn move_to_is_for_leaves() {
+    let x = leaf_on(&randn(&[2], 1), GPU);
+    let y = x.scale(2.0);
+    assert_eq!(y.try_move_to(Device::Cpu), Err(DeviceError::NotLeaf));
+    assert!(matches!(
+        x.try_to(Device::Cuda(99)),
+        Err(DeviceError::Cuda { .. })
+    ));
+}
+
+#[test]
+fn in_place_updates_are_detected_on_gpu() {
+    let w = leaf_on(&randn(&[3, 3], 91), GPU);
+    let x = randn(&[2, 3], 92).to(GPU);
+    let loss = x.matmul(&w).sum();
+    w.update_data(|d| d[0] += 1.0);
+    assert!(matches!(
+        loss.try_backward(),
+        Err(AutogradError::ModifiedInPlace { op: "matmul", .. })
+    ));
+}
+
+#[test]
+fn no_grad_records_nothing_on_gpu() {
+    let w = leaf_on(&randn(&[3, 3], 93), GPU);
+    let y = no_grad(|| w.matmul(&w).gelu());
+    assert!(!y.is_tracked());
+    assert_eq!(y.device(), GPU);
+}
+
+#[test]
+fn empty_tensors_on_gpu() {
+    let c = Tensor::zeros(&[0, 3]);
+    let e = c.to(GPU);
+    assert_eq!(e.add(&e).shape(), &[0, 3]);
+    assert_eq!(e.sum().item(), 0.0);
+    // same value as the CPU (0/0)
+    assert_eq!(e.mean().item().is_nan(), c.mean().item().is_nan());
+    assert_eq!(e.softmax().numel(), 0);
+    // k = 0: an empty sum, so zeros
+    let a = Tensor::zeros(&[2, 0]).to(GPU);
+    let b = Tensor::zeros(&[0, 3]).to(GPU);
+    assert_eq!(a.matmul(&b).to_vec(), vec![0.0; 6]);
+    // gradients of empty leaves are empty
+    let l = leaf_on(&Tensor::zeros(&[0, 4]), GPU);
+    l.sum().backward();
+    assert_eq!(l.grad().unwrap(), Vec::<f32>::new());
+}

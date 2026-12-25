@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# GPU training through ferrite-core's device tensors (needs the CUDA toolkit and a GPU).
+cuda = ["ferrite-core/cuda"]
+
 [dependencies]
 ferrite-core = { path = "../ferrite-core" }
 rayon.workspace = true

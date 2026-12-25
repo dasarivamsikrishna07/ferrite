@@ -6,6 +6,7 @@
 //! Derivations: docs/guide/03-backward-derivations.md.
 
 use crate::broadcast::{broadcast_shape, reduce_to, zip_broadcast};
+use crate::device::Storage;
 use crate::kernels::{self, GELU_A, GELU_C, gelu};
 use crate::ops_ext::{self, UnaryKind};
 use crate::tensor::{Tensor, checked_numel, numel};
@@ -58,9 +59,10 @@ pub(crate) enum Op {
     Mean {
         a: Tensor,
     },
+    /// `out` is the softmax output (on the op's device), which the backward reads.
     Softmax {
         a: Tensor,
-        out: Vec<f32>,
+        out: Storage,
         scale: f32,
     },
     Gelu {
@@ -70,13 +72,13 @@ pub(crate) enum Op {
         x: Tensor,
         w: Tensor,
         b: Tensor,
-        mean: Vec<f32>,
-        rstd: Vec<f32>,
+        mean: Storage,
+        rstd: Storage,
     },
     RmsNorm {
         x: Tensor,
         w: Tensor,
-        rstd: Vec<f32>,
+        rstd: Storage,
     },
     Silu {
         a: Tensor,
@@ -99,7 +101,7 @@ pub(crate) enum Op {
     CrossEntropy {
         logits: Tensor,
         targets: Vec<usize>,
-        probs: Vec<f32>,
+        probs: Storage,
     },
     /// `probs` holds softmax rows for the counted rows only (ignored rows are all zero);
     /// `n_valid` is the number of targets that are not `ignore_index`.
@@ -107,7 +109,7 @@ pub(crate) enum Op {
         logits: Tensor,
         targets: Vec<usize>,
         ignore_index: usize,
-        probs: Vec<f32>,
+        probs: Storage,
         n_valid: usize,
     },
     /// `a @ bᵀ` with `a` flattened to `[rows, k]` and `b` `[n, k]`.
@@ -151,6 +153,11 @@ pub(crate) enum Op {
         index: Vec<usize>,
         index_shape: Vec<usize>,
     },
+    /// `Tensor::to`: a copy to another device; the gradient is copied back to `a`'s device.
+    #[cfg(feature = "cuda")]
+    ToDevice {
+        a: Tensor,
+    },
 }
 
 impl Op {
@@ -187,6 +194,8 @@ impl Op {
             Concat { .. } => "concat",
             IndexSelect { .. } => "index_select",
             Gather { .. } => "gather",
+            #[cfg(feature = "cuda")]
+            ToDevice { .. } => "to",
         }
     }
 
@@ -251,6 +260,8 @@ impl Op {
             | Unary { a, .. }
             | IndexSelect { a, .. }
             | Gather { a, .. } => vec![a],
+            #[cfg(feature = "cuda")]
+            ToDevice { a } => vec![a],
             LayerNorm { x, w, b, .. } => vec![x, w, b],
             RmsNorm { x, w, .. } => vec![x, w],
             Embedding { table, .. } => vec![table],
@@ -286,6 +297,8 @@ impl Op {
             | Unary { a, .. }
             | IndexSelect { a, .. }
             | Gather { a, .. } => vec![a],
+            #[cfg(feature = "cuda")]
+            ToDevice { a } => vec![a],
             LayerNorm { x, w, b, .. } => vec![x, w, b],
             RmsNorm { x, w, .. } => vec![x, w],
             Embedding { table, .. } => vec![table],
@@ -294,8 +307,23 @@ impl Op {
         }
     }
 
-    /// `out` is this op's output node, `g` the gradient of the loss w.r.t. it.
-    pub(crate) fn backward(&self, out: &Tensor, g: &[f32]) {
+    /// `out` is this op's output node, `g` the gradient of the loss w.r.t. it, on `out`'s
+    /// device. Runs the backward on that device.
+    pub(crate) fn backward(&self, out: &Tensor, g: &Storage) {
+        #[cfg(feature = "cuda")]
+        if let Op::ToDevice { a } = self {
+            crate::cuda::grad_to_device(a, g);
+            return;
+        }
+        match g {
+            Storage::Cpu(g) => self.backward_cpu(out, g),
+            #[cfg(feature = "cuda")]
+            Storage::Cuda(g) => crate::cuda::backward::run(self, out, g),
+        }
+    }
+
+    /// The CPU backward: every operand and saved value is on the CPU.
+    fn backward_cpu(&self, out: &Tensor, g: &[f32]) {
         match self {
             // Broadcast operands get the output gradient summed over the dims they were broadcast
             // along. On the shapes the old suffix rule allowed ([B,T,C] + [C]) every path below runs
@@ -434,6 +462,7 @@ impl Op {
             }
             Op::Softmax { a, out: s, scale } => {
                 if a.is_tracked() {
+                    let s = s.host();
                     // dx = scale · s ⊙ (g − Σ_j g_j s_j), row by row
                     let c = last_dim(a.shape());
                     let mut ga = vec![0.0f32; g.len()];
@@ -464,8 +493,8 @@ impl Op {
                 b,
                 mean,
                 rstd,
-            } => layernorm_backward(x, w, b, mean, rstd, g),
-            Op::RmsNorm { x, w, rstd } => rmsnorm_backward(x, w, rstd, g),
+            } => layernorm_backward(x, w, b, mean.host(), rstd.host(), g),
+            Op::RmsNorm { x, w, rstd } => rmsnorm_backward(x, w, rstd.host(), g),
             Op::Silu { a } => {
                 if a.is_tracked() {
                     let x = a.data();
@@ -525,7 +554,7 @@ impl Op {
                     // d(mean NLL)/dlogits = (softmax − onehot(target)) / N
                     let v = logits.shape()[1];
                     let nrows = targets.len() as f32;
-                    let mut gl = probs.clone();
+                    let mut gl = probs.host().to_vec();
                     for (r, &t) in targets.iter().enumerate() {
                         gl[r * v + t] -= 1.0;
                     }
@@ -548,7 +577,7 @@ impl Op {
                     // (as in PyTorch) instead of 0 · inf = NaN.
                     let v = logits.shape()[1];
                     let s = g[0] / *n_valid as f32;
-                    let mut gl = probs.clone();
+                    let mut gl = probs.host().to_vec();
                     for (r, &t) in targets.iter().enumerate() {
                         if t == *ignore_index {
                             continue;
@@ -560,6 +589,8 @@ impl Op {
                     logits.accumulate_grad(&gl);
                 }
             }
+            #[cfg(feature = "cuda")]
+            Op::ToDevice { a } => crate::cuda::grad_to_device(a, &Storage::Cpu(g.to_vec())),
         }
     }
 }
@@ -777,6 +808,10 @@ impl Tensor {
         op: impl FnOnce(Tensor, Tensor) -> Op,
     ) -> Tensor {
         let shape = broadcast_for(self, other, name);
+        #[cfg(feature = "cuda")]
+        if let Some(out) = crate::cuda::ops::binary(self, other, name, &shape) {
+            return Tensor::from_op_storage(out, shape, op(self.clone(), other.clone()));
+        }
         let out = zip_broadcast(
             &self.data(),
             self.shape(),
@@ -789,6 +824,10 @@ impl Tensor {
     }
 
     pub fn scale(&self, s: f32) -> Tensor {
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::scale(self, s) {
+            return t;
+        }
         let out: Vec<f32> = self.data().iter().map(|x| x * s).collect();
         Tensor::from_op(out, self.shape().to_vec(), Op::Scale { a: self.clone(), s })
     }
@@ -820,6 +859,12 @@ impl Tensor {
         // otherwise wrap in release builds); zero-size dims are fine and give an empty or zero result
         if let Err(e) = checked_numel(&shape) {
             panic!("matmul {sa:?} @ {sb:?}: {e}");
+        }
+        #[cfg(feature = "cuda")]
+        if let Some(t) =
+            crate::cuda::ops::matmul(self, other, batch, m, k, n, b_batched, shape.clone())
+        {
+            return t;
         }
         let out = kernels::matmul(&self.data(), &other.data(), batch, m, k, n, b_batched);
         Tensor::from_op(
@@ -861,6 +906,10 @@ impl Tensor {
             panic!("matmul_t {sa:?} @ {sb:?}ᵀ: {e}");
         }
         let rows: usize = sa[..sa.len() - 1].iter().product();
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::matmul_t(self, other, rows, k, n, shape.clone()) {
+            return t;
+        }
         let out = kernels::matmul_bt(&self.data(), &other.data(), rows, k, n);
         Tensor::from_op(
             out,
@@ -891,6 +940,10 @@ impl Tensor {
             );
             seen[p] = true;
         }
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::permute(self, perm) {
+            return t;
+        }
         let out = kernels::permute(&self.data(), self.shape(), perm);
         let shape = perm.iter().map(|&p| self.shape()[p]).collect();
         Tensor::from_op(
@@ -917,6 +970,10 @@ impl Tensor {
             "reshape {:?} -> {shape:?}",
             self.shape()
         );
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::reshape(self, shape) {
+            return t;
+        }
         Tensor::from_op(
             self.to_vec(),
             shape.to_vec(),
@@ -930,6 +987,10 @@ impl Tensor {
             dim < self.ndim() && start + len <= self.shape()[dim],
             "narrow out of range"
         );
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::narrow(self, dim, start, len) {
+            return t;
+        }
         let (outer, src_len, inner) = narrow_dims(self.shape(), dim);
         let d = self.data();
         let mut out = Vec::with_capacity(outer * len * inner);
@@ -953,6 +1014,10 @@ impl Tensor {
 
     /// Sum of all elements, accumulated in f64. The sum of an empty tensor is 0.
     pub fn sum(&self) -> Tensor {
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::sum(self, false) {
+            return t;
+        }
         let s: f64 = self.data().iter().map(|&x| x as f64).sum();
         Tensor::from_op(vec![s as f32], vec![1], Op::Sum { a: self.clone() })
     }
@@ -960,6 +1025,10 @@ impl Tensor {
     /// Mean of all elements. The mean of an empty tensor is NaN (0/0), as in PyTorch; its
     /// gradient is empty.
     pub fn mean(&self) -> Tensor {
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::sum(self, true) {
+            return t;
+        }
         let s: f64 = self.data().iter().map(|&x| x as f64).sum();
         Tensor::from_op(
             vec![(s / self.numel() as f64) as f32],
@@ -987,6 +1056,10 @@ impl Tensor {
     }
 
     fn softmax_impl(&self, scale: f32, causal: bool) -> Tensor {
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::softmax(self, scale, causal) {
+            return t;
+        }
         let c = last_dim(self.shape());
         let t = if causal {
             self.shape()[self.ndim() - 2]
@@ -999,7 +1072,7 @@ impl Tensor {
             kernels::softmax_scaled(&mut row[..valid], scale);
             row[valid..].iter_mut().for_each(|x| *x = 0.0);
         });
-        let saved = out.clone();
+        let saved = Storage::Cpu(out.clone());
         Tensor::from_op(
             out,
             self.shape().to_vec(),
@@ -1013,6 +1086,10 @@ impl Tensor {
 
     /// GELU, tanh approximation (the one GPT-2 uses).
     pub fn gelu(&self) -> Tensor {
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::gelu(self) {
+            return t;
+        }
         let out = kernels::map(&self.data(), gelu);
         Tensor::from_op(out, self.shape().to_vec(), Op::Gelu { a: self.clone() })
     }
@@ -1029,6 +1106,10 @@ impl Tensor {
         let c = last_dim(self.shape());
         assert_eq!(w.shape(), [c], "layernorm weight must be [{c}]");
         assert_eq!(b.shape(), [c], "layernorm bias must be [{c}]");
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::layernorm(self, w, b, eps) {
+            return t;
+        }
         let x = self.data();
         let (wd, bd) = (w.data(), b.data());
         let rows = x.len().checked_div(c).unwrap_or(0); // C = 0: no rows to normalise
@@ -1045,8 +1126,8 @@ impl Tensor {
                 x: self.clone(),
                 w: w.clone(),
                 b: b.clone(),
-                mean,
-                rstd,
+                mean: Storage::Cpu(mean),
+                rstd: Storage::Cpu(rstd),
             },
         )
     }
@@ -1059,6 +1140,10 @@ impl Tensor {
         assert!(self.ndim() >= 1, "rmsnorm needs at least one dimension");
         let c = last_dim(self.shape());
         assert_eq!(w.shape(), [c], "rmsnorm weight must be [{c}]");
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::rmsnorm(self, w, eps) {
+            return t;
+        }
         let x = self.data();
         let wd = w.data();
         let mut out = vec![0.0f32; x.len()];
@@ -1070,13 +1155,17 @@ impl Tensor {
             Op::RmsNorm {
                 x: self.clone(),
                 w: w.clone(),
-                rstd,
+                rstd: Storage::Cpu(rstd),
             },
         )
     }
 
     /// SiLU (swish): x · sigmoid(x).
     pub fn silu(&self) -> Tensor {
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::silu(self) {
+            return t;
+        }
         let out = kernels::map(&self.data(), kernels::silu);
         Tensor::from_op(out, self.shape().to_vec(), Op::Silu { a: self.clone() })
     }
@@ -1089,6 +1178,11 @@ impl Tensor {
         let d = last_dim(self.shape());
         let t = self.shape()[self.ndim() - 2];
         let (cos, sin) = kernels::rope_tables(pos0, t, d, base);
+        #[cfg(feature = "cuda")]
+        let (cos, sin) = match crate::cuda::ops::rope(self, cos, sin, t) {
+            Ok(out) => return out,
+            Err(tables) => tables,
+        };
         let half = d / 2;
         let mut out = self.to_vec();
         kernels::for_rows(&mut out, d, |r, row| {
@@ -1128,6 +1222,10 @@ impl Tensor {
         if let Err(e) = checked_numel(&shape) {
             panic!("repeat_interleave: {e}");
         }
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::repeat_interleave(self, dim, reps, shape.clone()) {
+            return t;
+        }
         let d = self.data();
         let mut out = Vec::with_capacity(numel(&shape));
         for o in 0..outer {
@@ -1153,6 +1251,10 @@ impl Tensor {
         assert_eq!(self.ndim(), 2, "embedding table must be [V, C]");
         assert_eq!(ids.len(), numel(ids_shape));
         let (v, c) = (self.shape()[0], self.shape()[1]);
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::embedding(self, ids, ids_shape) {
+            return t;
+        }
         let t = self.data();
         let mut out = Vec::with_capacity(ids.len() * c);
         for &id in ids {
@@ -1187,6 +1289,10 @@ impl Tensor {
             "cross_entropy: {n} rows but {} targets",
             targets.len()
         );
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::cross_entropy(self, targets, None) {
+            return t;
+        }
         let x = self.data();
         let mut probs = vec![0.0f32; n * v];
         let mut loss = 0.0f64;
@@ -1203,7 +1309,7 @@ impl Tensor {
             Op::CrossEntropy {
                 logits: self.clone(),
                 targets: targets.to_vec(),
-                probs,
+                probs: Storage::Cpu(probs),
             },
         )
     }
@@ -1233,6 +1339,10 @@ impl Tensor {
             "cross_entropy_masked: {n} rows but {} targets",
             targets.len()
         );
+        #[cfg(feature = "cuda")]
+        if let Some(t) = crate::cuda::ops::cross_entropy(self, targets, Some(ignore_index)) {
+            return t;
+        }
         let x = self.data();
         let mut probs = vec![0.0f32; n * v];
         let mut loss = 0.0f64;
@@ -1255,7 +1365,7 @@ impl Tensor {
                 logits: self.clone(),
                 targets: targets.to_vec(),
                 ignore_index,
-                probs,
+                probs: Storage::Cpu(probs),
                 n_valid,
             },
         )
