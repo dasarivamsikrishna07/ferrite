@@ -2752,14 +2752,9 @@ dependencies = [
 name = "ferrite-core"
 version = "0.1.0"
 dependencies = [
- "ferrite-cuda",
  "rayon",
  "serde_json",
 ]
-
-[[package]]
-name = "ferrite-cuda"
-version = "0.1.0"
 
 [[package]]
 name = "ferrite-nn"
