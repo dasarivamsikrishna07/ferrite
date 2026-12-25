@@ -368,6 +368,8 @@ fn finetune_errors_are_messages() {
         bad.to_str().unwrap(),
         "--out",
         out_s,
+        "--ctx-len",
+        "48",
     ]);
     assert!(e.contains("bad.jsonl:2"), "{e}");
     let good = dir.join("good.jsonl");
@@ -397,6 +399,8 @@ fn finetune_errors_are_messages() {
         out_s,
         "--lora-targets",
         "gate",
+        "--ctx-len",
+        "48",
     ]);
     assert!(e.contains("GELU"), "{e}");
     let e = fails(&[
