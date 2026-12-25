@@ -45,13 +45,24 @@ def sh(cmd, log=None, timeout=7200):
 os.makedirs(f"{OUT}/results", exist_ok=True)
 sh("nproc; free -g; grep 'model name' /proc/cpuinfo | head -1; python --version", "env.log")
 sh("find /kaggle/input -maxdepth 6 | grep -v '\\.bin$' | head -60", "inputs.log")
-src = glob.glob("/kaggle/input/**/ferrite-src.tar.gz", recursive=True)
-evs = glob.glob("/kaggle/input/**/eval-src.tar.gz", recursive=True)
+# the archives are named *.targz so Kaggle does not unpack them; fall back to unpacked trees
+src = glob.glob("/kaggle/input/**/ferrite-src.targz", recursive=True)
+evs = glob.glob("/kaggle/input/**/eval-src.targz", recursive=True)
 print("source archives:", src, evs, flush=True)
-sh(f"rm -rf {B}/ferrite && tar -xzf {src[0]} -C {B} && tar -xzf {evs[0]} -C {B}")
-commit = open(glob.glob("/kaggle/input/**/COMMIT.txt", recursive=True)[0]).read()
+if src and evs:
+    sh(f"rm -rf {B}/ferrite && tar -xzf {src[0]} -C {B} && tar -xzf {evs[0]} -C {B}")
+else:
+    d = glob.glob("/kaggle/input/**/ember/pilot/pilot-30m.conf", recursive=True)
+    root = os.path.dirname(os.path.dirname(os.path.dirname(d[0])))
+    e = [x for x in glob.glob("/kaggle/input/**/eval/ferrite-gen/Cargo.toml", recursive=True)
+         if not x.startswith(root + "/")]
+    print("unpacked:", d, e, flush=True)
+    sh(f"rm -rf {B}/ferrite && cp -r {root} {B}/ferrite && "
+       f"cp -r {os.path.dirname(os.path.dirname(e[0]))} {B}/ferrite/eval")
+commit = [open(c).read() for c in glob.glob("/kaggle/input/**/COMMIT.txt", recursive=True)
+          if "branch ember-pilot" in open(c).read()][0]
 print(commit, flush=True)
-sh("cat $(find /kaggle/input -name COMMIT.txt | head -1)", "commit.log")
+sh("grep -l 'branch ember-pilot' $(find /kaggle/input -name COMMIT.txt) | xargs cat", "commit.log")
 # results JSON code.git_commit: pilot commit + the ember-eval commit the harness came from
 os.environ["EMBER_EVAL_COMMIT"] = "+".join(commit.split()[0:1] + [l.split()[-1] for l in commit.splitlines()
                                                                    if l.startswith("eval ")])

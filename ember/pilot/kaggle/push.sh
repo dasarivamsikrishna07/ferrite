@@ -12,9 +12,9 @@ if [ -n "$(git status --porcelain)" ]; then
   git add -A ember docs/ember
   git -c user.name=dasarivamsikrishna07 -c user.email=dasarivamsikrishna449@gmail.com commit -q -m "${2:-ember pilot: kaggle scripts}"
 fi
-mkdir -p "$K/src" "$K/run_train" "$K/run_eval"
-git archive --format=tar.gz --prefix=ferrite/ -o "$K/src/ferrite-src.tar.gz" HEAD
-git archive --format=tar.gz --prefix=ferrite/ -o "$K/src/eval-src.tar.gz" ember-eval eval
+mkdir -p "$K/src"; rm -f "$K/src/"*.tar.gz "$K/run_train" "$K/run_eval"
+git archive --format=tar.gz --prefix=ferrite/ -o "$K/src/ferrite-src.targz" HEAD
+git archive --format=tar.gz --prefix=ferrite/ -o "$K/src/eval-src.targz" ember-eval eval
 { git rev-parse --short HEAD; echo "branch ember-pilot"; echo "eval $(git rev-parse --short ember-eval)"; } > "$K/src/COMMIT.txt"
 [ -f "$K/src/dataset-metadata.json" ] || echo '{"title": "ember-pilot-src", "id": "vamsikrishna00007/ember-pilot-src", "isPrivate": true, "licenses": [{"name": "other"}]}' > "$K/src/dataset-metadata.json"
 cp ember/pilot/kaggle/train/* "$K/run_train/"

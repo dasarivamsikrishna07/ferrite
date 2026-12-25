@@ -47,10 +47,16 @@ gpu = shutil.which("nvidia-smi") is not None and sh("nvidia-smi -L") == 0
 sh("nvidia-smi; nvidia-smi --query-gpu=name,driver_version,compute_cap,memory.total --format=csv; "
    "nproc; free -g; grep 'model name' /proc/cpuinfo | head -1", "env.log")
 
-src = glob.glob("/kaggle/input/**/ferrite-src.tar.gz", recursive=True)
+# the archives are named *.targz so Kaggle does not unpack them; fall back to an unpacked tree
+src = glob.glob("/kaggle/input/**/ferrite-src.targz", recursive=True)
 print("source archive:", src, flush=True)
-sh("cat $(find /kaggle/input -name COMMIT.txt | head -1)", "commit.log")
-sh(f"rm -rf {B}/ferrite && tar -xzf {src[0]} -C {B}")
+sh("grep -l 'branch ember-pilot' $(find /kaggle/input -name COMMIT.txt) | xargs cat", "commit.log")
+if src:
+    sh(f"rm -rf {B}/ferrite && tar -xzf {src[0]} -C {B}")
+else:
+    d = glob.glob("/kaggle/input/**/ember/pilot/pilot-30m.conf", recursive=True)
+    print("unpacked:", d, flush=True)
+    sh(f"rm -rf {B}/ferrite && cp -r {os.path.dirname(os.path.dirname(os.path.dirname(d[0])))} {B}/ferrite")
 
 sh("curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable -c rustfmt")
 os.environ["PATH"] = os.path.expanduser("~/.cargo/bin") + ":" + os.environ["PATH"]
