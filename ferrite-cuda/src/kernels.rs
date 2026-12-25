@@ -191,7 +191,7 @@ impl Kernels {
         )
     }
 
-    fn binary(
+    fn same_shape_binary(
         &self,
         k: K,
         stream: &Stream,
@@ -230,7 +230,7 @@ impl Kernels {
         }
     }
 
-    fn unary(
+    fn elementwise_unary(
         &self,
         k: K,
         stream: &Stream,
@@ -270,7 +270,7 @@ impl Kernels {
         b: &DeviceBuffer<f32>,
         out: &mut DeviceBuffer<f32>,
     ) -> Result<()> {
-        self.binary(K::Add, stream, a, b, out)
+        self.same_shape_binary(K::Add, stream, a, b, out)
     }
 
     /// `out = a * b` elementwise (equal lengths). CPU twin: `Tensor::mul` without broadcasting.
@@ -281,7 +281,7 @@ impl Kernels {
         b: &DeviceBuffer<f32>,
         out: &mut DeviceBuffer<f32>,
     ) -> Result<()> {
-        self.binary(K::Mul, stream, a, b, out)
+        self.same_shape_binary(K::Mul, stream, a, b, out)
     }
 
     /// `out = x * s`. CPU twin: `Tensor::scale`.
@@ -325,7 +325,7 @@ impl Kernels {
         x: &DeviceBuffer<f32>,
         out: &mut DeviceBuffer<f32>,
     ) -> Result<()> {
-        self.unary(K::Gelu, stream, x, out)
+        self.elementwise_unary(K::Gelu, stream, x, out)
     }
 
     /// SiLU `x · sigmoid(x)` elementwise. CPU twin: `ferrite_core::kernels::silu`.
@@ -335,7 +335,7 @@ impl Kernels {
         x: &DeviceBuffer<f32>,
         out: &mut DeviceBuffer<f32>,
     ) -> Result<()> {
-        self.unary(K::Silu, stream, x, out)
+        self.elementwise_unary(K::Silu, stream, x, out)
     }
 
     /// Row softmax of `scale · x` over rows of `cols` floats (`x.len()` a multiple of `cols`).

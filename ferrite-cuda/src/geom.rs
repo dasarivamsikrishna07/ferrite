@@ -157,6 +157,7 @@ impl Geom {
     }
 
     /// The largest offset any element reads through strides `st` (0 for an empty index space).
+    #[cfg_attr(not(feature = "cuda"), allow(dead_code))] // used by the launch wrappers
     pub(crate) fn max_offset(&self, st: &[i64; MAX_DIMS]) -> usize {
         (0..self.ndim as usize)
             .map(|d| (self.dims[d].max(1) - 1) as usize * st[d] as usize)
@@ -165,6 +166,7 @@ impl Geom {
 
     /// Validate a geometry built by hand: rank, non-negative entries, and an index space whose
     /// size is representable.
+    #[cfg_attr(not(feature = "cuda"), allow(dead_code))] // used by the launch wrappers
     pub(crate) fn validate(&self) -> Result<()> {
         let n = self.ndim;
         let ok = (0..=MAX_DIMS as i64).contains(&n)
