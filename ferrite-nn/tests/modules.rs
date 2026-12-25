@@ -63,10 +63,9 @@ fn linear_shapes_names_and_values() {
     let (xv, wv, yv) = (x.to_vec(), l.w.to_vec(), y.to_vec());
     for r in 0..8 {
         for j in 0..5 {
-            let mut s = 0.0f32;
-            for k in 0..3 {
-                s += xv[r * 3 + k] * wv[k * 5 + j];
-            }
+            // x · w column j with the matmul kernels' multiply-add (fused on FMA CPUs)
+            let col = [wv[j], wv[5 + j], wv[10 + j]];
+            let s = ferrite_core::kernels::dot(&xv[r * 3..r * 3 + 3], &col);
             assert_eq!(yv[r * 5 + j], s + (j + 1) as f32);
         }
     }
