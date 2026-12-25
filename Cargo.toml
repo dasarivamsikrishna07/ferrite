@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["ferrite-core", "ferrite-nn", "ferrite-tok", "ferrite-data", "ferrite-train"]
+members = ["ferrite-core", "ferrite-nn", "ferrite-tok", "ferrite-data", "ferrite-train", "ferrite-cuda"]
 
 [workspace.package]
 version = "0.1.0"

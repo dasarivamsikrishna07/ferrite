@@ -11,11 +11,13 @@ flowchart LR
     core["ferrite-core<br/>Tensor, autograd, ops, CPU kernels, safetensors"]
     nn["ferrite-nn<br/>Module trait, layers, GPT / Llama-style model,<br/>AdamW, checkpoints, KV cache, HF loader"]
     tok["ferrite-tok<br/>byte-level BPE (GPT-2 exact), trainer"]
+    cuda["ferrite-cuda (feature cuda)<br/>driver API, NVRTC kernels, cuBLAS SGEMM;<br/>not yet wired into autograd"]
     ref["reference/ (Python)<br/>PyTorch golden files"]
     nn --> core
     nn -. dev-dependency .-> tok
     ref -. golden files .-> core
     ref -. golden files .-> nn
+    cuda -. dev-dependency: CPU reference .-> core
 ```
 
 | Concern | Where it lives |
@@ -35,10 +37,12 @@ flowchart LR
 | tokenizer | `ferrite-tok/src/` |
 | token shards, manifest, sampler | `ferrite-data/src/` |
 | training CLI | `ferrite-train/src/` |
+| CUDA: FFI, device memory/streams/events, NVRTC kernels, cuBLAS GEMM (behind the `cuda` feature) | `ferrite-cuda/src/` (design: [guide/07-gpu.md §7](guide/07-gpu.md)) |
 
 ## Growth rules
 - **No empty crates:** a new crate is created only when there is working code for it.
-  - `ferrite-cuda` comes at M7, and only with code that compiles and is tested on a real GPU.
+  - `ferrite-cuda` arrived with M7 step 1 (2026-12-25), compiled and tested on a Kaggle T4. Its GPU code
+    is behind the `cuda` feature, so the default build and CI need no CUDA toolkit.
 - **Separate concerns:** model architecture, training infrastructure, data, hardware backends and inference stay apart.
 - **Each architecture family gets its own module:** Mamba/SSM will not be squeezed into the attention abstractions.
 - **The CPU backend stays the correctness reference** for any future device backend.

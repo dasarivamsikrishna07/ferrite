@@ -1,0 +1,23 @@
+[package]
+name = "ferrite-cuda"
+description = "CUDA backend for Ferrite: raw FFI to the driver API, NVRTC and cuBLAS (feature `cuda`)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[features]
+# Off by default: without it the crate builds (and is tested) on machines with no CUDA toolkit,
+# and only exposes the device-independent parts (error type, kernel source, GEMM layout mapping).
+cuda = []
+
+[dependencies]
+
+[dev-dependencies]
+# the CPU kernels are the reference the GPU kernels are checked against
+ferrite-core = { path = "../ferrite-core" }
+
+[[example]]
+name = "bench_cuda"
+required-features = ["cuda"]
