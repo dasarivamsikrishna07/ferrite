@@ -51,6 +51,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-25 | M4, committed as `586a793` | same | 178 passed, 1 ignored |
 | 2026-12-25 | M7 step 1, branch `m7-cuda` at `2114a6f` (laptop, no GPU) | same | **166 passed, 1 ignored** (6 new CPU-side ferrite-cuda tests) |
 | 2026-12-25 | Kaggle T4, `2114a6f` | `cargo test -p ferrite-cuda --features cuda --release --locked` | **15 passed** (6 unit + 9 GPU parity) |
+| 2026-12-25 | main after merging M4 and M7 step 1 (`8bda294`) | `cargo test --workspace --release --locked --offline` | **184 passed, 1 ignored**; fmt, clippy and rustdoc `-D warnings` clean |
 
 ## Completed tasks
 

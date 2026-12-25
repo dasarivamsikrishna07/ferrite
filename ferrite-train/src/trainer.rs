@@ -432,7 +432,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         end = done;
         let is_eval = done % cfg.eval_interval == 0 || done == cfg.steps;
         if done % cfg.log_interval == 0 || is_eval {
-            let val = is_eval.then(&eval);
+            let val = if is_eval { Some(eval()) } else { None };
             let now = Instant::now();
             let secs = now.duration_since(last_log.1).as_secs_f64();
             let tok_s = ((done - last_log.0) as usize * b * accum * t) as f64 / secs.max(1e-9);
