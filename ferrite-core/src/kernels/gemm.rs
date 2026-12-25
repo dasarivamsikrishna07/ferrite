@@ -26,12 +26,20 @@
 //! For each NC-wide column panel and each KC-deep slice of k: B's panel is packed into NR-wide
 //! slivers (shared by all threads), then tasks of (MC rows × a range of slivers) each pack their
 //! MC×KC block of A into MR-tall slivers and run the MR×NR register-tile micro-kernel over it.
-//! The B sliver (KC·NR floats, 16 KB) stays in L1 while the A block (MC·KC, 96 KB) streams from L2.
+//! The B sliver (KC·NR floats, 16 KB) stays in L1 while the A block (MC·KC, 72 KB) streams from L2.
 
 // The kernels below index fixed-size tiles with loop counters; iterator chains would obscure them.
 #![allow(clippy::needless_range_loop)]
 
+use std::cell::RefCell;
+
 use rayon::prelude::*;
+
+thread_local! {
+    /// Each thread's packed block of A (MC·KC floats), reused by every task the thread runs, so
+    /// a product allocates only its packed B panel.
+    static APACK: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
+}
 
 /// Rows of the register tile.
 const MR: usize = 6;
@@ -40,7 +48,7 @@ const NR: usize = 16;
 /// Depth of one k block: one packed B sliver is KC·NR floats.
 const KC: usize = 256;
 /// Rows of A packed per task (a multiple of MR).
-const MC: usize = 96;
+const MC: usize = 72;
 /// Columns of B packed per panel (a multiple of NR).
 const NC: usize = 4096;
 
@@ -106,7 +114,7 @@ unsafe fn kernel_portable(kc: usize, a: *const f32, b: *const f32, c: *mut f32, 
             acc[i][j] = unsafe { *c.add(i * ldc + j) };
         }
     }
-    for (ap, bp) in a.chunks_exact(MR).zip(b.chunks_exact(NR)) {
+    for (ap, bp) in a.as_chunks::<MR>().0.iter().zip(b.as_chunks::<NR>().0) {
         for i in 0..MR {
             let av = ap[i];
             for j in 0..NR {
@@ -332,11 +340,10 @@ fn gemm_with(
             let col_parts = (8 * threads).div_ceil(row_blocks).clamp(1, slivers);
             let per_part = slivers.div_ceil(col_parts);
             let col_parts = slivers.div_ceil(per_part);
-            let task = |t: usize, apack: &mut Vec<f32>| {
+            let task = |t: usize, apack: &mut [f32]| {
                 let (rb, cp) = (t / col_parts, t % col_parts);
                 let i0 = rb * MC;
                 let mc = MC.min(m - i0);
-                apack.resize(MC * kc, 0.0);
                 pack_a(a, i0, mc, pc, kc, apack);
                 for s in cp * per_part..slivers.min((cp + 1) * per_part) {
                     let j = jc + s * NR;
@@ -381,13 +388,23 @@ fn gemm_with(
                 }
             };
             let tasks = row_blocks * col_parts;
+            // a task makes no rayon calls, so the thread-local buffer is never borrowed twice;
+            // `try_borrow_mut` keeps that a performance assumption, not a correctness one
+            let run = |t: usize| {
+                APACK.with(|cell| match cell.try_borrow_mut() {
+                    Ok(mut ap) => {
+                        if ap.len() < MC * KC {
+                            ap.resize(MC * KC, 0.0);
+                        }
+                        task(t, &mut ap)
+                    }
+                    Err(_) => task(t, &mut vec![0.0f32; MC * KC]),
+                })
+            };
             if par {
-                (0..tasks)
-                    .into_par_iter()
-                    .for_each_init(Vec::new, |ap, t| task(t, ap));
+                (0..tasks).into_par_iter().for_each(run);
             } else {
-                let mut ap = Vec::new();
-                (0..tasks).for_each(|t| task(t, &mut ap));
+                (0..tasks).for_each(run);
             }
         }
     }

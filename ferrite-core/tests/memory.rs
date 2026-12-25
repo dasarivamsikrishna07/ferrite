@@ -73,9 +73,11 @@ fn tied_head_and_embedding_backward_do_not_copy_the_table() {
     let (bwd_alloc, bwd_peak) = measure(|| logits.backward_with(&g));
     eprintln!("head backward: matmul_t allocated {bwd_alloc} B (peak {bwd_peak} B)");
     // backward_with copies the seed gradient (logits-sized), then dW (the table's gradient
-    // itself, which must exist) + dx; no [K, N] or [N, K] temporary
+    // itself, which must exist) + dx; no [K, N] or [N, K] temporary. The GEMM adds packing
+    // scratch: a packed panel of B (≤ 256 × 64 floats here) and, on a pool thread's first
+    // product, its 72 KB packed-A buffer, all well under the 2 MiB a table copy would cost.
     assert!(
-        bwd_alloc < logits_bytes + table_bytes + rows * c * 4 + (64 << 10),
+        bwd_alloc < logits_bytes + table_bytes + rows * c * 4 + (1 << 20),
         "matmul_t backward allocated {bwd_alloc} B"
     );
 
