@@ -1,0 +1,1 @@
+/tmp/ferrite/benchmarks/target/release/candle-bench --bench sgemm --n 512 --warmup 3 --reps 20 --out /kaggle/working/results/2026-12-25-kaggle-cpu/raw/candle__sgemm512.json

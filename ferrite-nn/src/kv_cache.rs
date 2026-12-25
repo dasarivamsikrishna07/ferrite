@@ -25,6 +25,9 @@ use rayon::prelude::*;
 use crate::gpt::{Block, Config, Gpt};
 use crate::layers::{FeedForward, NormLayer};
 
+mod batch;
+pub use batch::BatchKvCache;
+
 /// Work (multiply-adds) below which a decode-step loop runs on the calling thread. A decode step makes
 /// ~5 parallel calls per layer, and each hand-off to the thread pool costs microseconds when the CPU
 /// is idle but up to a scheduler time slice when it is busy, so only large loops (GPT-2's MLP and
@@ -135,7 +138,7 @@ fn bias(b: &Option<Tensor>) -> Option<Ref<'_, Vec<f32>>> {
 
 /// out = `layer`(x) for x [m, in], with the same arithmetic as [`Linear::forward`]: the base
 /// `x @ w + b`, then for every unmerged LoRA adapter `scaling · (x @ a) @ b` added to its columns
-/// (no dropout: inference).
+/// (no dropout: inference). The batched cache (`kv_cache::batch`) goes through here too.
 fn linear_layer(layer: &Linear, x: &[f32], m: usize) -> Vec<f32> {
     let b = bias(&layer.b);
     let (k, n) = (layer.in_features(), layer.out_features());
@@ -189,6 +192,27 @@ impl Gpt {
         self.run_cached(ids, cache, true)
     }
 
+    /// Token embedding (+ learned position embedding) of `ids` at positions `pos0 ..`, into
+    /// `out` [ids.len(), C].
+    fn embed_rows(&self, ids: &[usize], pos0: usize, out: &mut [f32]) {
+        let c = self.cfg.n_embd;
+        let wte = self.wte.weight.data();
+        let wpe = self.wpe.as_ref().map(|e| e.weight.data());
+        for (i, (&id, row)) in ids.iter().zip(out.chunks_mut(c)).enumerate() {
+            assert!(id < self.cfg.vocab_size, "token id {id} outside vocab");
+            let te = &wte[id * c..(id + 1) * c];
+            match &wpe {
+                Some(wpe) => {
+                    let pe = &wpe[(pos0 + i) * c..(pos0 + i + 1) * c];
+                    for j in 0..c {
+                        row[j] = te[j] + pe[j];
+                    }
+                }
+                None => row.copy_from_slice(te),
+            }
+        }
+    }
+
     /// `norm` applied to every C-long row of `x`, into `out`.
     fn norm_rows(norm: &NormLayer, x: &[f32], out: &mut [f32]) {
         match norm {
@@ -218,23 +242,7 @@ impl Gpt {
 
         // token embedding (+ position embedding)
         let mut x = vec![0.0f32; m * c];
-        {
-            let wte = self.wte.weight.data();
-            let wpe = self.wpe.as_ref().map(|e| e.weight.data());
-            for (i, (&id, row)) in ids.iter().zip(x.chunks_mut(c)).enumerate() {
-                assert!(id < cfg.vocab_size, "token id {id} outside vocab");
-                let te = &wte[id * c..(id + 1) * c];
-                match &wpe {
-                    Some(wpe) => {
-                        let pe = &wpe[(pos0 + i) * c..(pos0 + i + 1) * c];
-                        for j in 0..c {
-                            row[j] = te[j] + pe[j];
-                        }
-                    }
-                    None => row.copy_from_slice(te),
-                }
-            }
-        }
+        self.embed_rows(ids, pos0, &mut x);
 
         let mut h = vec![0.0f32; m * c];
         for (l, blk) in self.blocks.iter().enumerate() {
@@ -335,11 +343,26 @@ impl Gpt {
         k_cache: &mut Vec<f32>,
         v_cache: &mut Vec<f32>,
     ) -> Vec<f32> {
+        let qkv = linear_layer(&blk.attn.qkv, h, m);
+        let y = self.attend(blk, &qkv, m, k_cache, v_cache);
+        linear_layer(&blk.attn.proj, &y, m)
+    }
+
+    /// The middle of [`Gpt::attention_cached`]: from the qkv projection [m, qkv_width] of `m` new
+    /// positions of one sequence to the attention output y [m, C] before the output projection,
+    /// appending the new keys and values to that sequence's layer cache.
+    fn attend(
+        &self,
+        blk: &Block,
+        qkv: &[f32],
+        m: usize,
+        k_cache: &mut Vec<f32>,
+        v_cache: &mut Vec<f32>,
+    ) -> Vec<f32> {
         let cfg = self.cfg;
         let (c, nh, kvh, d) = (cfg.n_embd, cfg.n_head, cfg.kv_heads(), cfg.head_dim());
         let (kw, qkv_w) = (kvh * d, cfg.qkv_width());
         let group = nh / kvh; // query heads per kv head
-        let qkv = linear_layer(&blk.attn.qkv, h, m);
         let pos0 = k_cache.len() / kw;
         // columns 0:C are q, then kv·D of k, then kv·D of v (see reference/GOLDEN_FORMAT.md)
         let mut q = Vec::with_capacity(m * c);
@@ -388,6 +411,6 @@ impl Gpt {
         } else {
             y.chunks_mut(d).enumerate().for_each(head);
         }
-        linear_layer(&blk.attn.proj, &y, m)
+        y
     }
 }

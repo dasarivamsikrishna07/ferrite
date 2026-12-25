@@ -21,9 +21,9 @@
 
 use ferrite_core::{Tensor, safetensors};
 
-use crate::kv_cache::KvCache;
 use crate::layers::{CausalSelfAttention, Embedding, FeedForward, Linear, NormLayer};
 use crate::module::{Module, visit_child};
+use crate::sampling::SamplingConfig;
 
 /// Normalisation used before attention, before the MLP and before the output head.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,55 +240,15 @@ pub struct Gpt {
     pub lnf: NormLayer,
 }
 
-/// Sample an index from logits: keep the top-k, apply temperature, softmax, draw.
-///
-/// - `temperature <= 0` is greedy: the arg-max (the lowest index among equal maxima), whatever
-///   `top_k` is.
-/// - `top_k == 0` (or `top_k >= V`) disables the top-k filter and samples from the whole
-///   distribution: the Hugging Face / llama.cpp convention. (Before this was fixed, 0 was treated
-///   as 1, so `top_k = 0` silently meant greedy.)
-///
-/// Candidates are ordered by logit, descending, ties by index ascending (the order a stable sort
-/// gives). The top-k candidates are selected in O(V) and only those k are sorted, so the result is
-/// identical to sorting the whole vocabulary and truncating.
-fn sample(logits: &[f32], temperature: f32, top_k: usize, rng: &mut u64) -> usize {
-    assert!(!logits.is_empty(), "sample needs at least one logit");
-    // descending logit, then ascending index: a strict total order, so the top-k set is unique
-    let order = |a: &usize, b: &usize| logits[*b].total_cmp(&logits[*a]).then(a.cmp(b));
-    if temperature <= 0.0 {
-        // greedy
-        return (0..logits.len())
-            .min_by(order)
-            .expect("logits are non-empty");
+/// The [`SamplingConfig`] equivalent of the original `generate(n, temperature, top_k, seed)`.
+fn legacy_config(n: usize, temperature: f32, top_k: usize, seed: u64) -> SamplingConfig {
+    SamplingConfig {
+        temperature,
+        top_k,
+        max_new_tokens: n,
+        seed,
+        ..SamplingConfig::default()
     }
-    let mut idx: Vec<usize> = (0..logits.len()).collect();
-    let k = if top_k == 0 {
-        logits.len()
-    } else {
-        top_k.min(logits.len())
-    };
-    if k < idx.len() {
-        idx.select_nth_unstable_by(k - 1, order);
-        idx.truncate(k);
-    }
-    idx.sort_unstable_by(order);
-    let mx = logits[idx[0]];
-    let w: Vec<f32> = idx
-        .iter()
-        .map(|&i| ((logits[i] - mx) / temperature).exp())
-        .collect();
-    let total: f32 = w.iter().sum();
-    *rng ^= *rng << 13;
-    *rng ^= *rng >> 7;
-    *rng ^= *rng << 17;
-    let mut r = (*rng >> 11) as f32 / (1u64 << 53) as f32 * total;
-    for (i, wi) in idx.iter().zip(&w) {
-        r -= wi;
-        if r <= 0.0 {
-            return *i;
-        }
-    }
-    idx[idx.len() - 1]
 }
 
 impl Gpt {
@@ -392,10 +352,18 @@ impl Gpt {
     /// `top_k == 0` means no top-k filter, i.e. sample from the full distribution).
     /// Returns the prompt followed by the new tokens.
     ///
-    /// Uses the KV cache ([`KvCache`]): the prompt is prefilled once, then each step runs one token.
+    /// The original fixed-signature API, kept so existing seeds still give the same text: it is
+    /// [`Gpt::generate_with`] with no top-p, no repetition penalty and no stop tokens. For those
+    /// (and streaming, batching, errors instead of panics) use the [`generation`](crate::generation)
+    /// API.
+    ///
+    /// Uses the KV cache ([`KvCache`](crate::kv_cache::KvCache)): the prompt is prefilled once, then each step runs one token.
     /// The model only sees the last `ctx_len` tokens; once the sequence is longer than that, every
     /// step re-prefills the sliding window (positions shift, so the cached keys no longer apply).
     /// That is exactly what [`Gpt::generate_uncached`] computes, so both return the same tokens.
+    ///
+    /// # Panics
+    /// On an empty prompt, a token id outside the vocabulary or a NaN temperature.
     pub fn generate(
         &self,
         prompt: &[usize],
@@ -404,33 +372,18 @@ impl Gpt {
         top_k: usize,
         seed: u64,
     ) -> Vec<usize> {
-        assert!(!prompt.is_empty(), "generate needs a non-empty prompt");
-        let ctx = self.cfg.ctx_len;
-        let mut ids = prompt.to_vec();
-        if n == 0 {
-            return ids;
-        }
-        let mut rng = seed.wrapping_mul(0x2545_F491_4F6C_DD1D) | 1;
-        let mut cache = KvCache::new(&self.cfg);
-        let mut logits = self.next_logits(&ids[ids.len().saturating_sub(ctx)..], &mut cache);
-        for step in 0..n {
-            let next = sample(&logits, temperature, top_k, &mut rng);
-            ids.push(next);
-            if step + 1 == n {
-                break;
-            }
-            logits = if ids.len() <= ctx {
-                self.next_logits(&[next], &mut cache)
-            } else {
-                cache.clear();
-                self.next_logits(&ids[ids.len() - ctx..], &mut cache)
-            };
-        }
-        ids
+        let cfg = legacy_config(n, temperature, top_k, seed);
+        let out = self
+            .generate_with(prompt, &cfg)
+            .unwrap_or_else(|e| panic!("generate: {e}"));
+        [prompt, out.tokens.as_slice()].concat()
     }
 
     /// [`Gpt::generate`] without the cache: re-runs the full forward over the whole window for every
     /// token. Kept as the reference the cached path is tested and benchmarked against.
+    ///
+    /// # Panics
+    /// As [`Gpt::generate`].
     pub fn generate_uncached(
         &self,
         prompt: &[usize],
@@ -439,20 +392,11 @@ impl Gpt {
         top_k: usize,
         seed: u64,
     ) -> Vec<usize> {
-        assert!(!prompt.is_empty(), "generate needs a non-empty prompt");
-        let mut ids = prompt.to_vec();
-        let mut rng = seed.wrapping_mul(0x2545_F491_4F6C_DD1D) | 1;
-        ferrite_core::no_grad(|| {
-            for _ in 0..n {
-                let start = ids.len().saturating_sub(self.cfg.ctx_len);
-                let window = &ids[start..];
-                let logits = self.forward(window, 1, window.len()).to_vec();
-                let v = self.cfg.vocab_size;
-                let last = &logits[(window.len() - 1) * v..window.len() * v];
-                ids.push(sample(last, temperature, top_k, &mut rng));
-            }
-        });
-        ids
+        let cfg = legacy_config(n, temperature, top_k, seed);
+        let out = self
+            .generate_uncached_with(prompt, &cfg)
+            .unwrap_or_else(|e| panic!("generate: {e}"));
+        [prompt, out.tokens.as_slice()].concat()
     }
 
     /// Save the weights. The model's [`Config::describe`] is stored as `model_config` metadata
@@ -582,76 +526,5 @@ impl Module for Gpt {
             visit_child(&format!("h{i}"), blk, f);
         }
         visit_child("lnf", &self.lnf, f);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::sample;
-
-    /// The sampler before the O(V) top-k change: stable full sort, truncate to max(k, 1).
-    fn sample_full_sort(logits: &[f32], temperature: f32, top_k: usize, rng: &mut u64) -> usize {
-        let mut idx: Vec<usize> = (0..logits.len()).collect();
-        idx.sort_by(|&a, &b| logits[b].total_cmp(&logits[a]));
-        idx.truncate(top_k.max(1));
-        if temperature <= 0.0 {
-            return idx[0];
-        }
-        let mx = logits[idx[0]];
-        let w: Vec<f32> = idx
-            .iter()
-            .map(|&i| ((logits[i] - mx) / temperature).exp())
-            .collect();
-        let total: f32 = w.iter().sum();
-        *rng ^= *rng << 13;
-        *rng ^= *rng >> 7;
-        *rng ^= *rng << 17;
-        let mut r = (*rng >> 11) as f32 / (1u64 << 53) as f32 * total;
-        for (i, wi) in idx.iter().zip(&w) {
-            r -= wi;
-            if r <= 0.0 {
-                return *i;
-            }
-        }
-        idx[idx.len() - 1]
-    }
-
-    /// For every k >= 1 the selection-based sampler draws exactly what the full sort drew,
-    /// including when logits tie (ties are ordered by index in both).
-    #[test]
-    fn select_nth_top_k_matches_full_sort() {
-        let mut s = 0x1234_5678_9abc_def1u64;
-        let mut next = || {
-            s ^= s << 13;
-            s ^= s >> 7;
-            s ^= s << 17;
-            s
-        };
-        for case in 0..300 {
-            let v = 1 + (next() % 70) as usize;
-            // coarse values so many logits tie
-            let logits: Vec<f32> = (0..v).map(|_| (next() % 9) as f32 * 0.5 - 2.0).collect();
-            for k in [1, 2, 3, 5, v / 2 + 1, v, v + 4] {
-                for temp in [0.0f32, 0.7, 1.0, 2.5] {
-                    let seed = next() | 1;
-                    let (mut r1, mut r2) = (seed, seed);
-                    for _ in 0..4 {
-                        assert_eq!(
-                            sample(&logits, temp, k, &mut r1),
-                            sample_full_sort(&logits, temp, k, &mut r2),
-                            "case {case}, V {v}, k {k}, temperature {temp}"
-                        );
-                    }
-                    assert_eq!(r1, r2);
-                }
-            }
-            // top_k = 0 now means the whole vocabulary (it used to mean 1)
-            let seed = next() | 1;
-            let (mut r1, mut r2) = (seed, seed);
-            assert_eq!(
-                sample(&logits, 1.0, 0, &mut r1),
-                sample_full_sort(&logits, 1.0, v, &mut r2)
-            );
-        }
     }
 }

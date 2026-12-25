@@ -1,0 +1,15 @@
+[package]
+name = "ferrite-bench"
+description = "M6 benchmarks for Ferrite (SGEMM, GPT forward, training step)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+rayon.workspace = true
+bench-common.workspace = true
+ferrite-core.workspace = true
+ferrite-nn.workspace = true

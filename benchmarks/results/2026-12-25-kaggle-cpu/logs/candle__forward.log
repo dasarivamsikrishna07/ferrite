@@ -1,0 +1,1 @@
+/tmp/ferrite/benchmarks/target/release/candle-bench --bench forward --weights /tmp/m6-inputs/weights.safetensors --batch /tmp/m6-inputs/batch.bin --warmup 3 --reps 20 --lr 3e-4 --beta1 0.9 --beta2 0.95 --eps 1e-8 --weight-decay 0.1 --out /kaggle/working/results/2026-12-25-kaggle-cpu/raw/candle__forward.json

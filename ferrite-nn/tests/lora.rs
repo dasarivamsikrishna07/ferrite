@@ -9,7 +9,8 @@ use ferrite_nn::lora::{
 };
 use ferrite_nn::sft::{self, sft_row};
 use ferrite_nn::{
-    AdamW, Arch, Config, Gpt, IGNORE_INDEX, KvCache, Linear, LoraConfig, Module, clip_grad_norm,
+    AdamW, Arch, Config, Gpt, IGNORE_INDEX, KvCache, Linear, LoraConfig, Module, SamplingConfig,
+    clip_grad_norm,
 };
 
 fn cfg(arch: Arch) -> Config {
@@ -244,6 +245,17 @@ fn kv_cache_applies_unmerged_adapters() {
             m.generate(&x[..3], 6, 0.0, 0, 1),
             m.generate_uncached(&x[..3], 6, 0.0, 0, 1)
         );
+        // the batched KV cache runs the adapters too: same tokens as one sequence at a time
+        let prompts = [x[..3].to_vec(), x[4..9].to_vec(), x[2..4].to_vec()];
+        let g = SamplingConfig::greedy(5);
+        let batch = m.generate_batch(&prompts, &g).unwrap();
+        for (p, got) in prompts.iter().zip(&batch) {
+            assert_eq!(
+                got.tokens,
+                m.generate_with(p, &g).unwrap().tokens,
+                "{arch:?}"
+            );
+        }
     }
 }
 

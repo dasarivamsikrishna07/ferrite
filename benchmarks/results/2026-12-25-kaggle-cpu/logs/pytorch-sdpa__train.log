@@ -1,0 +1,1 @@
+/usr/bin/python3 /tmp/ferrite/benchmarks/pytorch_bench.py --attn sdpa --bench train --weights /tmp/m6-inputs/weights.safetensors --batch /tmp/m6-inputs/batch.bin --warmup 3 --reps 12 --lr 3e-4 --beta1 0.9 --beta2 0.95 --eps 1e-8 --weight-decay 0.1 --out /kaggle/working/results/2026-12-25-kaggle-cpu/raw/pytorch-sdpa__train.json

@@ -1,7 +1,8 @@
 # Benchmark methodology
 
-Rules every Ferrite benchmark follows. The harness itself is milestone M6. **No framework comparison
-has been run yet**, so this file has no results.
+Rules every Ferrite benchmark follows. The harness is milestone M6 (`benchmarks/`, see its README for how to reproduce). The first
+full comparison is `benchmarks/results/2026-12-25-kaggle-cpu/` (summary in
+[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), M6).
 
 ## Controlled comparisons
 - **Same setup for every framework:** hardware, architecture, parameter count, input shapes, precision, batch size and sequence length.

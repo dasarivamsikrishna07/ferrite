@@ -1,0 +1,40 @@
+[package]
+name = "burn-bench"
+description = "M6 benchmarks for Burn 0.22 (SGEMM, GPT forward, training step) on the Flex and NdArray CPU backends."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "burn-bench"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+# Only for `rayon::current_num_threads()`: both Burn CPU backends run on the global rayon pool.
+rayon.workspace = true
+bench-common.workspace = true
+# default-features = false drops `burn-core/default`, which would otherwise be the only thing
+# turning on the backends' own defaults (std + simd + rayon/multi-threads). They are listed here
+# explicitly instead:
+# - std: standard library (also burn-optim/std, needed by ModuleOptimizer's lr plumbing)
+# - flex, ndarray: the two pure-Rust CPU backends, both selectable at runtime via `--backend`
+# - autodiff: `Device::autodiff()` for the train benchmark
+# - optim: burn-optim (AdamW, ModuleOptimizer, GradientsParams); implies autodiff
+# - rayon: burn-flex/rayon (+ gemm/rayon) and burn-ndarray/multi-threads (rayon + ndarray/rayon +
+#   matrixmultiply/threading) -- without it both backends are single-threaded
+# - simd: burn-flex/simd and burn-ndarray/simd (macerator kernels), part of both backends' defaults
+# Not enabled: any GPU/CubeCL/LLVM backend, fusion, BLAS (openblas/accelerate/netlib), x86-v4
+# (AVX-512 gemm kernels for Flex; gemm still picks AVX2/FMA at runtime), store/safetensors (the
+# weights file is parsed here, see main.rs).
+burn = { version = "=0.22.1", default-features = false, features = [
+    "std",
+    "flex",
+    "ndarray",
+    "autodiff",
+    "optim",
+    "rayon",
+    "simd",
+] }
