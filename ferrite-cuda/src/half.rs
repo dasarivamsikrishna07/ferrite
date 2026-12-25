@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn round_to_f16_relative_error() {
-        for x in [1.0f32, 3.141_592_7, 1234.567, 0.001_234_5, 60_000.0] {
+        for x in [1.0f32, 3.3, 1234.567, 0.001_234_5, 60_000.0] {
             let r = round_to_f16(x);
             assert!(((r - x) / x).abs() <= 2f32.powi(-11), "{x} -> {r}");
         }

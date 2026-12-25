@@ -15,8 +15,8 @@ Actual values used in each run will be logged with the run.
 CPU training loop for character-level models. For token-level training, [`ferrite-data`](../../ferrite-data/src/lib.rs)
 writes token shards with a hashed manifest and provides a deterministic, resumable sampler, and
 [`ferrite-train`](../../ferrite-train/src/main.rs) is the CLI (`train-tokenizer`, `tokenize`, `inspect`, `train`, `generate`)
-with `key = value` config files and gradient accumulation. fp16 and multi-GPU training are planned
-(roadmap M7, M8).
+with `key = value` config files and gradient accumulation. GPU training (`--device cuda`, M7) and
+fp16 mixed precision (`--precision fp16`, M8, §6) are implemented; multi-GPU training is planned.
 
 ## 1. The objective: next-token prediction
 
@@ -172,6 +172,31 @@ The three rules, and what breaks without each:
 
 Per `DESIGN.md`, **the first GPU run is in pure fp32**, to separate "the kernels are wrong" from "fp16 is
 unstable".
+
+### How Ferrite implements it (M8)
+
+`ferrite-train train --precision fp16` (GPU; `--device cuda`) follows the recipe with one
+simplification: **nothing is stored in fp16**. Weights, activations, gradients and AdamW moments
+are all f32 tensors. The fp16 step happens inside each GPU matmul:
+
+- `ferrite_core::precision` holds a per-thread switch, `MatmulPrecision::{F32, F16}`. With `F16`,
+  every GPU `matmul` / `matmul_t` (the Linear layers, `Q·Kᵀ`, `P·V`, the LM head; forward and both
+  backward GEMMs) converts its two f32 operands to fp16 with a small kernel (`cvt.rn.f16.f32`,
+  round to nearest even, overflow to ±inf) and calls `cublasGemmEx` with fp16 inputs,
+  `CUBLAS_COMPUTE_32F` and an f32 output. That is rule 2: tensor-core products, f32 sums.
+- Softmax, the norms, RoPE, the activations, cross-entropy and every reduction never see fp16.
+- The master weights are simply the f32 parameters (rule 1). There is no separate fp16 copy; the
+  conversion is redone per GEMM, which costs a memory-bound pass per operand (measured in chapter 7
+  §7.4) but no persistent memory.
+- Rule 3 is `ferrite_nn::LossScaler` (initial 2¹⁶, ×0.5 and skip on overflow, ×2 after 2000 clean
+  steps; kept between 1 and 2²⁴, always a power of two so scaling is exact) plus
+  `ferrite_nn::clip_grad_norm_scaled`, which reuses the non-finite protection of §5: the norm of the
+  scaled gradients decides "finite or skip", then one pass multiplies every gradient by
+  `(1/S)·clip`. The scaler state is in the checkpoint, so an fp16 run resumes bit-identically.
+
+The cost of the simplification: activations stay f32, so fp16 does not shrink activation memory
+(the largest batch is about the same as in f32; chapter 7 §7.4 has the measurement). Storing
+activations in fp16 is the next step if memory becomes the limit.
 
 ## 7. Batch size and gradient accumulation
 
