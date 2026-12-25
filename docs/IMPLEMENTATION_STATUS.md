@@ -29,7 +29,8 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Training | masked / ignore-index cross-entropy | **Verified** (M1) | 3 goldens, `tests/cross_entropy_masked.rs` |
 | Training | token shards + manifest (`ferrite-data`), deterministic resumable sampler, `ferrite-train` CLI (train-tokenizer, tokenize, inspect, train, generate), gradient accumulation | **Verified** (M4, 2026-12-25) | `ferrite-data/tests`, `ferrite-train/tests` |
 | Inference | KV cache, temperature, top-k | Verified | `tests/kv_cache.rs` (bit-identical logits) |
-| Inference | top-p, repetition penalty, EOS stop, batching | Missing | audit §8 |
+| Inference | top-p, repetition penalty, stop tokens, seeded sampling, streaming, batched generation on a ragged batched KV cache | **Verified** (M10 part 1, 2026-12-25) | `ferrite-nn/tests/generation.rs` (15 tests); batched GPT-2 greedy row equals single-sequence and Hugging Face (16/16 tokens) |
+| Inference | INT8 / INT4 | Missing | |
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
 | Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
 | Backend | CUDA / GPU | **Partial** (M7 step 1): `ferrite-cuda` kernels and SGEMM verified against the CPU on a T4; not yet used by autograd or training | `ferrite-cuda/tests/parity.rs` on Kaggle; see M7 below |
@@ -52,6 +53,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-25 | M7 step 1, branch `m7-cuda` at `2114a6f` (laptop, no GPU) | same | **166 passed, 1 ignored** (6 new CPU-side ferrite-cuda tests) |
 | 2026-12-25 | Kaggle T4, `2114a6f` | `cargo test -p ferrite-cuda --features cuda --release --locked` | **15 passed** (6 unit + 9 GPU parity) |
 | 2026-12-25 | main after merging M4 and M7 step 1 (`8bda294`) | `cargo test --workspace --release --locked --offline` | **184 passed, 1 ignored**; fmt, clippy and rustdoc `-D warnings` clean |
+| 2026-12-25 | M10 part 1, `0860b6b` (Kaggle CPU, 4 threads; CI steps mirrored) | `cargo test --workspace --release --locked` | **200 passed, 1 ignored**; GPT-2 weights test run separately: passed (max error 3.815e-4); fmt, clippy, rustdoc `-D warnings` clean |
 
 ## Completed tasks
 
@@ -188,6 +190,15 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Measured:** f32 SGEMM at 4.2–5.0 TFLOP/s (2048³: 4,241 GFLOP/s, against 22 GFLOP/s for Ferrite's CPU kernel on the same 4-vCPU machine) and `add` at 230 GB/s. Softmax and LayerNorm are well below bandwidth (84 and 65 GB/s). Full tables are in §7.1.
 - **GPU time used:** three short T4 sessions (a library probe, then two test-and-benchmark runs of about 130 s of script time each), well under 0.5 GPU-hours.
 - **Not done:** device tensors in autograd. The design is in [guide/07-gpu.md §7.2](guide/07-gpu.md), marked planned. fp16 is M8.
+
+### M10 part 1, inference (2026-12-25, `1ed3861`..`0860b6b`)
+- **Sampling** (`ferrite-nn/src/sampling.rs`): `SamplingConfig` (temperature, top-k, top-p, repetition penalty, max new tokens, stop tokens, seed) with validation. Order follows Hugging Face: penalty, greedy if temperature <= 0, top-k, temperature, top-p, draw. Seeded xorshift RNG, values pinned by a test.
+- **Generation** (`generation.rs`): streaming iterator (`Gpt::stream`), callback streaming, `FinishReason::{Stop, Length}`, typed `GenerateError` instead of panics. The old `Gpt::generate` keeps its signature and reproduces the previous token sequence exactly (tested).
+- **Batching** (`kv_cache/batch.rs`): `BatchKvCache` is one cache per row (ragged, no padding), matmuls batched across rows, attention per row. Batched logits equal single-sequence logits within 1e-6.
+- **CLI:** `ferrite-train generate` gains `--top-p`, `--repetition-penalty`, `--stop-ids`, `--stream`, `--prompt-file`. Default flags give the previous output.
+- **Measured** (Kaggle CPU, 4 threads, random weights, greedy, identical tokens asserted): 11.0M model, 8 sequences x 128 tokens: 95.9 tok/s one at a time vs 344.2 tok/s batched (3.59x). GPT-2-small shape, 8 x 32: 14.3 vs 39.6 tok/s (2.77x). KV cache vs full recompute, 11.0M model: 5.3 vs 88.6 tok/s (16.6x).
+- **Limits:** no paged memory (each row reserves a full context); attention not batched; past `ctx_len` the window is re-prefilled each step; `--stream` only for a single prompt; no quantization yet.
+- **Logs:** `C:\Users\dasari\audit\kaggle\m10\final\`.
 
 ### Kaggle T4 environment check (2026-12-24)
 
