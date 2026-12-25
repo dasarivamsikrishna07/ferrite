@@ -19,3 +19,4 @@ ferrite-nn = { path = "../ferrite-nn" }
 ferrite-tok = { path = "../ferrite-tok" }
 ferrite-data = { path = "../ferrite-data" }
 rayon.workspace = true
+serde_json.workspace = true

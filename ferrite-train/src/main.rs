@@ -7,8 +7,10 @@
 //!                        [--val-input FILE] [--val-every N] [--separator S | --no-separator]
 //!                        [--eos S | --no-eos] [--shard-tokens N] [--block-mb N] [--force]
 //! ferrite-train train [--config FILE] [--key value ...]       (keys: `ferrite-train help`)
-//! ferrite-train generate (--run DIR | --ckpt FILE) [--tokenizer PATH] [--prompt TEXT]
-//!                        [--tokens 200] [--temperature 0.8] [--top-k 40] [--seed 0]
+//! ferrite-train generate (--run DIR | --ckpt FILE) [--adapter FILE] [--tokenizer PATH]
+//!                        [--prompt TEXT] [--tokens 200] [--temperature 0.8] [--top-k 40] [--seed 0]
+//! ferrite-train finetune [--config FILE] --base FILE --sft-data FILE.jsonl [--key value ...]
+//! ferrite-train merge --adapter FILE --out FILE [--base FILE] [--tokenizer PATH]
 //! ferrite-train inspect DIR          (print a dataset manifest summary and verify the shards)
 //! ```
 //!
@@ -28,8 +30,11 @@ const USAGE: &str = "usage:
                          [--val-every N] [--separator S | --no-separator] [--eos S | --no-eos]
                          [--shard-tokens N] [--block-mb N] [--force]
   ferrite-train train [--config FILE] [--key value ...]
-  ferrite-train generate (--run DIR | --ckpt FILE) [--tokenizer PATH] [--prompt TEXT]
-                         [--tokens 200] [--temperature 0.8] [--top-k 40] [--seed 0]
+  ferrite-train generate (--run DIR | --ckpt FILE) [--adapter FILE] [--tokenizer PATH]
+                         [--prompt TEXT] [--tokens 200] [--temperature 0.8] [--top-k 40] [--seed 0]
+  ferrite-train finetune [--config FILE] --base FILE --sft-data FILE.jsonl [--key value ...]
+                         (LoRA SFT; keys as for train plus sft_* / lora_*)
+  ferrite-train merge --adapter FILE --out FILE [--base FILE] [--tokenizer PATH]
   ferrite-train inspect DATASET_DIR
   ferrite-train help                 (lists every training key with its default)";
 
@@ -277,7 +282,7 @@ fn cmd_inspect(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn cmd_train(args: &[String]) -> Result<(), String> {
+fn config_from(args: &[String]) -> Result<TrainConfig, String> {
     let mut cfg = TrainConfig::default();
     if let Some(i) = args.iter().position(|a| a == "--config") {
         let path = args.get(i + 1).ok_or("--config needs a file")?;
@@ -291,9 +296,26 @@ fn cmd_train(args: &[String]) -> Result<(), String> {
             .build_global()
             .map_err(|e| format!("threads = {}: {e}", cfg.threads))?;
     }
+    Ok(cfg)
+}
+
+fn cmd_train(args: &[String]) -> Result<(), String> {
+    let cfg = config_from(args)?;
     let s = ferrite_train::train(&cfg, |l| println!("{l}"))?;
+    report(&s, &cfg.out, "params");
+    Ok(())
+}
+
+fn cmd_finetune(args: &[String]) -> Result<(), String> {
+    let cfg = config_from(args)?;
+    let s = ferrite_train::finetune::finetune(&cfg, |l| println!("{l}"))?;
+    report(&s, &cfg.out, "adapter params");
+    Ok(())
+}
+
+fn report(s: &ferrite_train::Summary, out: &str, what: &str) {
     println!(
-        "{} steps {}..{} at {:.0} tokens/s (wall-clock incl. eval); best val loss {:.4}; {} params; run files in {}",
+        "{} steps {}..{} at {:.0} tokens/s (wall-clock incl. eval); best val loss {:.4}; {} {what}; run files in {}",
         if s.stopped {
             "stopped after"
         } else {
@@ -304,7 +326,7 @@ fn cmd_train(args: &[String]) -> Result<(), String> {
         s.tokens_per_s,
         s.best_val,
         s.params,
-        cfg.out
+        out
     );
     if !s.skipped.is_empty() {
         println!(
@@ -313,6 +335,19 @@ fn cmd_train(args: &[String]) -> Result<(), String> {
             s.skipped
         );
     }
+}
+
+fn cmd_merge(args: &[String]) -> Result<(), String> {
+    let f = Flags::parse(args, &[])?;
+    f.check_known(&["adapter", "out", "base", "tokenizer"])?;
+    let adapter = f.need("adapter")?;
+    let out = f.need("out")?;
+    let b = ferrite_train::finetune::merge(adapter, f.get("base"), f.get("tokenizer"), out)?;
+    println!(
+        "merged {adapter} into its base: {} params ({}), saved {out}",
+        b.model.num_params(),
+        b.model.cfg.describe()
+    );
     Ok(())
 }
 
@@ -321,6 +356,7 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
     f.check_known(&[
         "run",
         "ckpt",
+        "adapter",
         "tokenizer",
         "prompt",
         "tokens",
@@ -328,18 +364,41 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
         "top-k",
         "seed",
     ])?;
+    // a finetune run directory holds adapters, not a full model
+    let run_adapter = f.get("run").and_then(|run| {
+        let a = Path::new(run).join("best_adapter.safetensors");
+        (f.get("adapter").is_none() && f.get("ckpt").is_none() && a.exists())
+            .then(|| a.to_string_lossy().into_owned())
+    });
+    let adapter = f.get("adapter").map(str::to_string).or(run_adapter);
     let ckpt = match (f.get("ckpt"), f.get("run")) {
-        (Some(c), _) => c.to_string(),
+        (Some(c), _) => Some(c.to_string()),
+        (None, Some(_)) if adapter.is_some() && f.get("adapter").is_none() => None,
         (None, Some(run)) => {
             let best = Path::new(run).join("best.safetensors");
             let last = Path::new(run).join("ckpt.safetensors");
-            if best.exists() { best } else { last }
-                .to_string_lossy()
-                .into_owned()
+            Some(
+                if best.exists() { best } else { last }
+                    .to_string_lossy()
+                    .into_owned(),
+            )
         }
-        (None, None) => return Err(format!("generate needs --run DIR or --ckpt FILE\n{USAGE}")),
+        (None, None) if adapter.is_some() => None,
+        (None, None) => {
+            return Err(format!(
+                "generate needs --run DIR, --ckpt FILE or --adapter FILE\n{USAGE}"
+            ));
+        }
     };
-    let (model, tok) = load_model(&ckpt, f.get("tokenizer"))?;
+    let (model, tok) = match &adapter {
+        Some(a) => {
+            let b =
+                ferrite_train::finetune::load_finetuned(a, ckpt.as_deref(), f.get("tokenizer"))?;
+            (b.model, b.tok)
+        }
+        None => load_model(ckpt.as_deref().unwrap_or_default(), f.get("tokenizer"))?,
+    };
+    let ckpt = adapter.or(ckpt).unwrap_or_default();
     let eos = tok.special_token_id(ferrite_tok::io::GPT2_ENDOFTEXT);
     let o = SampleOptions {
         tokens: f.num("tokens", 200)?,
@@ -384,6 +443,8 @@ fn main() {
         "train-tokenizer" => cmd_train_tokenizer(rest),
         "tokenize" => cmd_tokenize(rest),
         "train" => cmd_train(rest),
+        "finetune" => cmd_finetune(rest),
+        "merge" => cmd_merge(rest),
         "generate" => cmd_generate(rest),
         "inspect" => cmd_inspect(rest),
         "help" | "--help" | "-h" => {

@@ -10,8 +10,10 @@ pub mod gpt;
 pub mod hf;
 pub mod kv_cache;
 pub mod layers;
+pub mod lora;
 pub mod module;
 pub mod optim;
+pub mod sft;
 
 pub use gpt::{Arch, Block, Config, Gpt, Mlp, Norm, Pos, ROPE_BASE};
 pub use kv_cache::KvCache;
@@ -19,5 +21,7 @@ pub use layers::{
     CausalSelfAttention, Embedding, FeedForward, GeluMlp, LayerNorm, Linear, NormLayer, RmsNorm,
     SwiGluMlp,
 };
+pub use lora::{LoraAdapter, LoraConfig, LoraTarget};
 pub use module::Module;
 pub use optim::{AdamW, NonFiniteGrad, clip_grad_norm, cosine_lr};
+pub use sft::IGNORE_INDEX;

@@ -133,11 +133,24 @@ fn bias(b: &Option<Tensor>) -> Option<Ref<'_, Vec<f32>>> {
     b.as_ref().map(Tensor::data)
 }
 
-/// out = `layer`(x) for x [m, in], with the same arithmetic as [`Linear::forward`].
+/// out = `layer`(x) for x [m, in], with the same arithmetic as [`Linear::forward`]: the base
+/// `x @ w + b`, then for every unmerged LoRA adapter `scaling · (x @ a) @ b` added to its columns
+/// (no dropout: inference).
 fn linear_layer(layer: &Linear, x: &[f32], m: usize) -> Vec<f32> {
     let b = bias(&layer.b);
     let (k, n) = (layer.in_features(), layer.out_features());
-    linear(x, m, &layer.w.data(), slice(&b), k, n)
+    let mut out = linear(x, m, &layer.w.data(), slice(&b), k, n);
+    for ad in layer.lora.iter().filter(|a| !a.is_merged()) {
+        let (r, w) = (ad.rank(), ad.width());
+        let h = linear(x, m, &ad.a.data(), &[], k, r);
+        let d = linear(&h, m, &ad.b.data(), &[], r, w);
+        for (row, drow) in out.chunks_mut(n).zip(d.chunks(w)) {
+            for (o, &dv) in row[ad.offset..ad.offset + w].iter_mut().zip(drow) {
+                *o += dv * ad.scaling;
+            }
+        }
+    }
+    out
 }
 
 fn slice<'a>(b: &'a Option<Ref<'_, Vec<f32>>>) -> &'a [f32] {

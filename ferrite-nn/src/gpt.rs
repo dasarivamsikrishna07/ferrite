@@ -371,6 +371,23 @@ impl Gpt {
         self.forward(ids, b, t).cross_entropy(targets)
     }
 
+    /// Mean next-token cross-entropy over the positions whose target is not `ignore_index`
+    /// ([`Tensor::cross_entropy_masked`]): the supervised fine-tuning loss, where prompt and
+    /// padding positions carry [`IGNORE_INDEX`](crate::IGNORE_INDEX) (see [`crate::sft`]). With
+    /// no ignored targets it equals [`Gpt::loss`] bit for bit; if every target is ignored the loss
+    /// is NaN.
+    pub fn loss_masked(
+        &self,
+        ids: &[usize],
+        targets: &[usize],
+        b: usize,
+        t: usize,
+        ignore_index: usize,
+    ) -> Tensor {
+        self.forward(ids, b, t)
+            .cross_entropy_masked(targets, ignore_index)
+    }
+
     /// Sample `n` new tokens after `prompt` (temperature + top-k; `temperature <= 0` is greedy,
     /// `top_k == 0` means no top-k filter, i.e. sample from the full distribution).
     /// Returns the prompt followed by the new tokens.
@@ -443,7 +460,18 @@ impl Gpt {
     ///
     /// The file is written to `<path>.tmp` and then renamed over `path`, so a crash mid-write
     /// never leaves a truncated file (the old one, if any, stays intact until the rename).
+    ///
+    /// Refused (`InvalidInput`) while LoRA adapters are merged but still attached: the file would
+    /// hold the merged weights *and* the adapters, which would then be applied twice. Unmerge, or
+    /// [`Gpt::remove_lora`] to export a plain merged model.
     pub fn save(&self, path: &str, metadata: &[(&str, &str)]) -> std::io::Result<()> {
+        if self.lora_merged() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "LoRA adapters are merged into the weights but still attached; call unmerge_lora \
+                 or remove_lora(true) before saving",
+            ));
+        }
         let params = self.parameters();
         let refs: Vec<(&str, &Tensor)> = params.iter().map(|(n, t)| (n.as_str(), t)).collect();
         let desc = self.cfg.describe();

@@ -5,9 +5,12 @@
 //! * `train-tokenizer`: train a byte-level BPE vocabulary on a sample of a corpus;
 //! * `tokenize`: build token shards + manifest from text ([`ferrite_data::build()`]);
 //! * `train`: train / resume a model ([`trainer::train`]);
-//! * `generate`: sample from a checkpoint ([`load_model`]).
+//! * `generate`: sample from a checkpoint ([`load_model`]), or from a base + LoRA adapter;
+//! * `finetune`: LoRA supervised fine-tuning on prompt/response examples ([`finetune::finetune`]);
+//! * `merge`: fold a LoRA adapter into its base and save a plain checkpoint ([`finetune::merge`]).
 
 pub mod config;
+pub mod finetune;
 pub mod trainer;
 
 use std::path::Path;

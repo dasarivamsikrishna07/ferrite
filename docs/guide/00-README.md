@@ -38,6 +38,7 @@ stack, from the bottom up:
 | GPU | Why GPUs are fast, and how Ferrite plans to use one | [07](07-gpu.md) |
 | Evaluation | How good is the model, measured honestly? | [08](08-evaluation.md) |
 | Interview Q&A | 30 questions you should be able to answer | [09](09-interview-qa.md) |
+| Fine-tuning | How do you adapt a trained model cheaply (LoRA) to follow prompts (SFT)? | [10](10-peft.md) |
 
 Why Rust? Rust is not the usual choice for ML research. Here it is a feature. With no PyTorch
 underneath, every gradient, every kernel and every optimiser step has to be written and tested by hand.

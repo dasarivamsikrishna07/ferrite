@@ -6,6 +6,11 @@
 //! `--no-bias` is `--bias false`. Flags override the file.
 //!
 //! Every key, its default and meaning is in [`KEYS`] (printed by `ferrite-train help`).
+//!
+//! `ferrite-train finetune` (LoRA supervised fine-tuning, see [`crate::finetune`]) reads the same
+//! file format: the model shape comes from `base`, the optimizer, schedule, batch and logging
+//! keys mean what they mean for `train`, `ctx_len` is the length of each prompt+response row, and
+//! the `sft_*` / `lora_*` keys configure the data and the adapters.
 
 use ferrite_nn::{Arch, Config, Mlp, Norm, Pos};
 
@@ -129,6 +134,47 @@ pub const KEYS: &[(&str, &str, &str)] = &[
         "",
         "testing aid: poison a gradient with NaN at these steps (1-based, comma-separated)",
     ),
+    (
+        "base",
+        "",
+        "finetune: base model (a ferrite-train ckpt/best.safetensors, or a Hugging Face GPT-2 model.safetensors with `tokenizer`)",
+    ),
+    (
+        "sft_data",
+        "",
+        "finetune: training examples, JSON lines {\"prompt\": ..., \"response\": ...}",
+    ),
+    (
+        "sft_val",
+        "",
+        "finetune: validation examples (same format; empty = evaluate on the training examples)",
+    ),
+    (
+        "tokenizer",
+        "",
+        "finetune: tokenizer (file or GPT-2 dir); empty = the base checkpoint's dataset tokenizer",
+    ),
+    ("lora_rank", "8", "finetune: LoRA rank r"),
+    (
+        "lora_alpha",
+        "16",
+        "finetune: LoRA alpha (update scaled by alpha/r, or alpha/sqrt(r) with lora_rslora)",
+    ),
+    (
+        "lora_dropout",
+        "0",
+        "finetune: dropout on the adapter input during training, in [0, 1)",
+    ),
+    (
+        "lora_rslora",
+        "false",
+        "finetune: rank-stabilised scaling alpha/sqrt(r)",
+    ),
+    (
+        "lora_targets",
+        "q,v",
+        "finetune: adapted layers: q,k,v,qkv,o,fc,gate,up,down or groups attn,mlp,all",
+    ),
 ];
 
 /// Keys that change the training trajectory: a checkpoint only resumes under the same values.
@@ -208,6 +254,15 @@ pub struct TrainConfig {
     pub verify_data: bool,
     pub stop_after: u64,
     pub debug_nan_at: Vec<u64>,
+    pub base: String,
+    pub sft_data: String,
+    pub sft_val: String,
+    pub tokenizer: String,
+    pub lora_rank: usize,
+    pub lora_alpha: f32,
+    pub lora_dropout: f32,
+    pub lora_rslora: bool,
+    pub lora_targets: String,
 }
 
 impl Default for TrainConfig {
@@ -247,6 +302,15 @@ impl Default for TrainConfig {
             verify_data: true,
             stop_after: 0,
             debug_nan_at: Vec::new(),
+            base: String::new(),
+            sft_data: String::new(),
+            sft_val: String::new(),
+            tokenizer: String::new(),
+            lora_rank: 0,
+            lora_alpha: 0.0,
+            lora_dropout: 0.0,
+            lora_rslora: false,
+            lora_targets: String::new(),
         };
         for (k, d, _) in KEYS {
             // the defaults in KEYS are valid by construction (unit test `defaults_parse`)
@@ -347,6 +411,17 @@ impl TrainConfig {
                     .map(|s| num::<u64>("debug_nan_at", s))
                     .collect::<Result<_, _>>()?
             }
+            "base" => self.base = v.into(),
+            "sft_data" => self.sft_data = v.into(),
+            "sft_val" => self.sft_val = v.into(),
+            "tokenizer" => self.tokenizer = v.into(),
+            "lora_rank" => self.lora_rank = num(&key, v)?,
+            "lora_alpha" => self.lora_alpha = num(&key, v)?,
+            "lora_dropout" => self.lora_dropout = num(&key, v)?,
+            "lora_rslora" => {
+                self.lora_rslora = parse_bool(v).map_err(|e| format!("lora_rslora: {e}"))?
+            }
+            "lora_targets" => self.lora_targets = v.into(),
             other => {
                 let known: Vec<&str> = KEYS.iter().map(|k| k.0).collect();
                 return Err(format!(
@@ -411,6 +486,15 @@ impl TrainConfig {
                 .map(u64::to_string)
                 .collect::<Vec<_>>()
                 .join(","),
+            "base" => self.base.clone(),
+            "sft_data" => self.sft_data.clone(),
+            "sft_val" => self.sft_val.clone(),
+            "tokenizer" => self.tokenizer.clone(),
+            "lora_rank" => self.lora_rank.to_string(),
+            "lora_alpha" => format!("{:?}", self.lora_alpha),
+            "lora_dropout" => format!("{:?}", self.lora_dropout),
+            "lora_rslora" => self.lora_rslora.to_string(),
+            "lora_targets" => self.lora_targets.clone(),
             _ => String::new(),
         }
     }
@@ -441,7 +525,7 @@ impl TrainConfig {
 
     /// Apply `--key value` flags. Returns an error on unknown keys or missing values.
     pub fn apply_flags(&mut self, flags: &[String]) -> Result<(), String> {
-        let bool_keys = ["llama", "verify_data", "bias"];
+        let bool_keys = ["llama", "verify_data", "bias", "lora_rslora"];
         let mut i = 0;
         while i < flags.len() {
             let f = &flags[i];
@@ -572,6 +656,38 @@ impl TrainConfig {
         if self.data.is_empty() {
             return Err("no dataset: set data = <dir> (built by `ferrite-train tokenize`)".into());
         }
+        self.validate_optimization()
+    }
+
+    /// Checks of the `finetune` settings: base model, examples, the LoRA keys and the shared
+    /// optimizer / schedule / batch keys.
+    pub fn validate_finetune(&self) -> Result<(), String> {
+        if self.base.is_empty() {
+            return Err("no base model: set base = <ckpt.safetensors | model.safetensors>".into());
+        }
+        if self.sft_data.is_empty() {
+            return Err("no training examples: set sft_data = <file.jsonl>".into());
+        }
+        if self.ctx_len == 0 {
+            return Err("ctx_len (the row length) must be at least 1".into());
+        }
+        self.lora_config().validate()?;
+        self.validate_optimization()
+    }
+
+    /// The adapters `finetune` attaches (init seed = `seed`).
+    pub fn lora_config(&self) -> ferrite_nn::LoraConfig {
+        ferrite_nn::LoraConfig {
+            rank: self.lora_rank,
+            alpha: self.lora_alpha,
+            dropout: self.lora_dropout,
+            rslora: self.lora_rslora,
+            targets: self.lora_targets.clone(),
+            seed: self.seed,
+        }
+    }
+
+    fn validate_optimization(&self) -> Result<(), String> {
         if self.out.is_empty() {
             return Err("out (run directory) must not be empty".into());
         }
@@ -663,6 +779,32 @@ mod tests {
         let mut d = TrainConfig::default();
         d.apply_file_text(&c.render_all(), "rendered").unwrap();
         assert_eq!(c, d);
+    }
+
+    #[test]
+    fn finetune_keys_parse_and_validate() {
+        let mut c = TrainConfig::default();
+        assert_eq!(c.lora_rank, 8);
+        assert_eq!(c.lora_targets, "q,v");
+        assert!(c.validate_finetune().unwrap_err().contains("base"));
+        c.apply_flags(&[
+            "--base".into(),
+            "b.safetensors".into(),
+            "--sft-data".into(),
+            "d.jsonl".into(),
+            "--lora-rslora".into(),
+            "--lora-targets".into(),
+            "all".into(),
+        ])
+        .unwrap();
+        assert!(c.lora_rslora);
+        assert!(c.validate_finetune().is_ok());
+        assert_eq!(c.lora_config().scaling(), 16.0 / 8f32.sqrt());
+        c.lora_targets = "q,bogus".into();
+        assert!(c.validate_finetune().unwrap_err().contains("bogus"));
+        c.lora_targets = "q".into();
+        c.lora_dropout = 1.0;
+        assert!(c.validate_finetune().is_err());
     }
 
     #[test]
