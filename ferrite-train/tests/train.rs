@@ -558,6 +558,8 @@ fn train_tokenizer_extra_special_tokens() {
         tok.to_str().unwrap(),
         "--input",
         c,
+        "--val-every",
+        "10",
         "--out",
         ds.to_str().unwrap(),
     ]);
