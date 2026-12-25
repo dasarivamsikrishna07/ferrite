@@ -631,7 +631,16 @@ fn lora_on_gpu_matches_cpu() {
                 );
                 let mut worst = 0.0f32;
                 for ((n, pc), (_, pg)) in cpu.parameters().into_iter().zip(m.parameters()) {
-                    let (gc, gg) = (pc.grad().unwrap(), pg.grad().unwrap());
+                    // add_lora freezes the base: frozen parameters have no gradient on either side
+                    let (gc, gg) = match (pc.grad(), pg.grad()) {
+                        (Some(gc), Some(gg)) => (gc, gg),
+                        (None, None) => continue,
+                        (c, g) => panic!(
+                            "{what} {n}: gradient on cpu {} / gpu {}",
+                            c.is_some(),
+                            g.is_some()
+                        ),
+                    };
                     let scale = gc.iter().fold(0.0f32, |s, v| s.max(v.abs())).max(1e-6);
                     for (a, b) in gg.iter().zip(&gc) {
                         let e = (a - b).abs() / scale;
