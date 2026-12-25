@@ -1,6 +1,6 @@
 //! Device tensors on CUDA GPUs (feature `cuda`): the per-thread runtime, device storage with a
 //! caching allocator, transfers, and gradient accumulation. The GPU forward passes are in
-//! [`ops`], the backward passes in [`backward`].
+//! [`ops`], the backward passes in [`backward`], the optimizer primitives in [`optim`].
 //!
 //! - **Runtime.** `Tensor` is `Rc`-based and single-threaded, so each thread lazily creates one
 //!   `{ Context, Stream, Blas, Kernels }` per device, in a thread-local. All work for a device is
@@ -20,6 +20,7 @@
 
 pub(crate) mod backward;
 pub(crate) mod ops;
+pub(crate) mod optim;
 
 use std::any::Any;
 use std::cell::{Ref, RefCell};
@@ -254,6 +255,23 @@ pub(crate) fn device_error(e: CudaError) -> DeviceError {
     }
 }
 
+/// Wait for this thread's stream on device `ordinal` (see `crate::cuda_synchronize`).
+pub(crate) fn synchronize(ordinal: usize) -> Result<(), DeviceError> {
+    let rt = runtime(ordinal).map_err(device_error)?;
+    rt.stream.synchronize().map_err(device_error)?;
+    rt.synchronized();
+    Ok(())
+}
+
+/// The driver's `(free, total)` for device `ordinal` (see `crate::cuda_memory_info`).
+pub(crate) fn memory_info(ordinal: usize) -> Result<(usize, usize), DeviceError> {
+    runtime(ordinal)
+        .map_err(device_error)?
+        .ctx
+        .memory_info()
+        .map_err(device_error)
+}
+
 /// Upload host values to CUDA device `ordinal`.
 pub(crate) fn upload(ordinal: usize, v: &[f32]) -> Result<CudaBuf, CudaError> {
     runtime(ordinal)?.upload(v)
@@ -307,16 +325,6 @@ pub(crate) fn gpu(ts: &[&Tensor], op: &str) -> Option<Rc<Runtime>> {
         );
     }
     Some(rt)
-}
-
-/// Panic if any of `ts` is on a GPU: for the ops that have no GPU implementation yet.
-pub(crate) fn require_cpu(ts: &[&Tensor], op: &str) {
-    if let Some(t) = ts.iter().find(|t| t.device().is_cuda()) {
-        panic!(
-            "{op} is not implemented on the GPU (operand on {}); move it with to(Device::Cpu)",
-            t.device()
-        );
-    }
 }
 
 /// The device buffer of a GPU tensor.

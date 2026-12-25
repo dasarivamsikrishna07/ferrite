@@ -46,9 +46,12 @@ pub(crate) enum OpK {
     CeBwd,
     AdamW,
     SumSqPartial,
+    SumFinishF64,
+    ScaleInplace,
+    MaxDim,
 }
 
-const _: () = assert!(OpK::SumSqPartial as usize + 1 == OP_KERNEL_NAMES.len());
+const _: () = assert!(OpK::MaxDim as usize + 1 == OP_KERNEL_NAMES.len());
 
 /// One kernel parameter. The driver reads each parameter through a pointer, as many bytes as the
 /// C type has, from offset 0 of the slot: every field of the union starts there.
@@ -1382,4 +1385,145 @@ impl Kernels {
             )
         }
     }
+
+    /// Floats of `out` that [`Kernels::sum_squares_slot`] needs for `slots` f64 results (two
+    /// floats hold one f64).
+    pub fn f64_slots_len(slots: usize) -> usize {
+        2 * slots
+    }
+
+    /// `out` slot `slot` (an f64 occupying floats `2·slot` and `2·slot + 1`) = `Σ x²`,
+    /// accumulated in f64 (one parameter's squared gradient norm). Queue one call per gradient
+    /// into the same `out`, read it back once and decode it with [`f64_values`]: a whole global
+    /// norm costs one device-to-host copy. `scratch` as in [`Kernels::sum_all`]; one scratch
+    /// buffer can serve every call (stream order).
+    pub fn sum_squares_slot(
+        &self,
+        stream: &Stream,
+        x: &DeviceBuffer<f32>,
+        scratch: &mut DeviceBuffer<f32>,
+        out: &mut DeviceBuffer<f32>,
+        slot: usize,
+    ) -> Result<()> {
+        self.ctx_check(stream, &[x.context(), scratch.context(), out.context()])?;
+        let need = slot
+            .checked_add(1)
+            .map(Self::f64_slots_len)
+            .ok_or_else(|| bad(format!("sum_squares_slot: slot {slot}")))?;
+        if out.len() < need {
+            return Err(bad(format!(
+                "sum_squares_slot: slot {slot} needs {need} floats, out has {}",
+                out.len()
+            )));
+        }
+        let blocks = sum_blocks(x.len());
+        if scratch.len() < 2 * blocks {
+            return Err(bad(format!(
+                "sum_squares_slot: scratch of {} floats, need {} (sum_scratch_len)",
+                scratch.len(),
+                2 * blocks
+            )));
+        }
+        let mut s1 = [p(x), i(x.len())?, pm(scratch)];
+        // SAFETY: (const float*, long long, double*); `blocks` blocks each write one double
+        // part[blockIdx], inside the 2·blocks floats checked above (cuMemAlloc aligns to 256 B).
+        unsafe {
+            self.go(
+                OpK::SumSqPartial,
+                stream,
+                blocks as u32,
+                ELEMENTWISE_BLOCK,
+                &mut s1,
+                None,
+            )?;
+        }
+        let mut s2 = [p(scratch), i(blocks)?, pm(out), i(slot)?];
+        // SAFETY: (const double*, long long, double*, long long); scratch holds `blocks` doubles
+        // and out at least slot + 1 (checked above; 8-byte aligned since the base is).
+        unsafe {
+            self.go(
+                OpK::SumFinishF64,
+                stream,
+                1,
+                ELEMENTWISE_BLOCK,
+                &mut s2,
+                None,
+            )
+        }
+    }
+
+    /// `x *= s` in place. CPU twin: the rescaling in ferrite-nn's `clip_grad_norm`.
+    pub fn scale_inplace(&self, stream: &Stream, x: &mut DeviceBuffer<f32>, s: f32) -> Result<()> {
+        self.ctx_check(stream, &[x.context()])?;
+        if x.is_empty() {
+            return Ok(());
+        }
+        let n = x.len();
+        let mut sl = [pm(x), f(s), i(n)?];
+        // SAFETY: (float*, float, long long); x holds n.
+        unsafe {
+            self.go(
+                OpK::ScaleInplace,
+                stream,
+                elementwise_grid(n),
+                ELEMENTWISE_BLOCK,
+                &mut sl,
+                None,
+            )
+        }
+    }
+
+    /// Max over the middle dim of `x` viewed as `[outer, n, inner]`: `vals` and `idx` get, per
+    /// `[outer, inner]` position, the maximum and its index along the dim (the first maximum; the
+    /// first NaN if there is one). CPU twin: `Tensor::max_dim` / `argmax_dim`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn max_dim(
+        &self,
+        stream: &Stream,
+        x: &DeviceBuffer<f32>,
+        outer: usize,
+        n: usize,
+        inner: usize,
+        vals: &mut DeviceBuffer<f32>,
+        idx: &mut DeviceBuffer<u32>,
+    ) -> Result<()> {
+        self.ctx_check(stream, &[x.context(), vals.context(), idx.context()])?;
+        let (full, m) = Self::dim_check("max_dim", outer, n, inner)?;
+        if x.len() != full || vals.len() != m || idx.len() != m {
+            return Err(bad(format!(
+                "max_dim: x {}, vals {}, idx {} for [{outer}, {n}, {inner}]",
+                x.len(),
+                vals.len(),
+                idx.len()
+            )));
+        }
+        if m == 0 {
+            return Ok(());
+        }
+        if n == 0 || u32::try_from(n).is_err() {
+            return Err(bad(format!("max_dim: reduction dim of size {n}")));
+        }
+        let mut s = [p(x), pm(vals), pm(idx), i(outer)?, i(n)?, i(inner)?];
+        // SAFETY: (const float*, float*, unsigned*, long long x3); x holds outer·n·inner, vals and
+        // idx outer·inner (checked above), and every index the kernel writes is < n ≤ u32::MAX.
+        unsafe {
+            self.go(
+                OpK::MaxDim,
+                stream,
+                elementwise_grid(m),
+                ELEMENTWISE_BLOCK,
+                &mut s,
+                None,
+            )
+        }
+    }
+}
+
+/// Decode the f64 results [`Kernels::sum_squares_slot`] wrote (read back as floats): two floats
+/// per value, the low word first (both the GPU and the host are little-endian). The bits are
+/// moved, never computed with, so every value (NaN payloads included) arrives exactly.
+pub fn f64_values(raw: &[f32]) -> Vec<f64> {
+    raw.chunks_exact(2)
+        .map(|w| f64::from_bits(u64::from(w[0].to_bits()) | (u64::from(w[1].to_bits()) << 32)))
+        .collect()
 }

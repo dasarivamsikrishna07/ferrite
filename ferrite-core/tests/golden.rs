@@ -6,8 +6,8 @@
 //! or if a file is present that the manifest does not list. It never passes by checking nothing.
 //!
 //! With the `cuda` feature the same cases run a second time with every input on the GPU
-//! (`all_ops_match_pytorch_on_gpu`), against the same PyTorch values and tolerances; the ops that
-//! have no GPU implementation (`max_dim`, `index_select`, `gather`) are listed as skipped there.
+//! (`all_ops_match_pytorch_on_gpu`), against the same PyTorch values and tolerances. Every op
+//! case runs on both devices.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -79,9 +79,6 @@ fn ints(st: &SafeTensors, name: &str) -> Vec<usize> {
         .map(|&x| x as usize)
         .collect()
 }
-
-/// Ops whose golden cases run only on the CPU (no GPU implementation yet).
-const CPU_ONLY_OPS: &[&str] = &["max_dim", "index_select", "gather"];
 
 /// Run one case with its inputs on `device`. Returns the inputs that should receive gradients
 /// plus the output.
@@ -318,10 +315,9 @@ fn check_all(device: Device) {
         )
     });
     let listed = manifest();
-    let runs_here = |op: &str| device == Device::Cpu || !CPU_ONLY_OPS.contains(&op);
     let expected: BTreeSet<&str> = listed
         .iter()
-        .filter(|(_, op)| !is_model_case(op) && runs_here(op.as_str()))
+        .filter(|(_, op)| !is_model_case(op))
         .map(|(case, _)| case.as_str())
         .collect();
     let mut files: Vec<PathBuf> = entries
@@ -350,10 +346,6 @@ fn check_all(device: Device) {
         }
         if is_model_case(&op) {
             skipped.push(format!("{case} ({op}; ferrite-nn/tests/gpt.rs)"));
-            continue;
-        }
-        if !runs_here(op.as_str()) {
-            skipped.push(format!("{case} ({op} has no GPU implementation)"));
             continue;
         }
         let params: Value = st
@@ -398,7 +390,7 @@ fn check_all(device: Device) {
     );
     assert_eq!(ran, expected);
     eprintln!(
-        "{} golden cases matched PyTorch on {device} (all {} op cases in MANIFEST.txt that run there)",
+        "{} golden cases matched PyTorch on {device} (all {} op cases in MANIFEST.txt)",
         ran.len(),
         expected.len()
     );

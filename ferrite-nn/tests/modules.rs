@@ -438,7 +438,8 @@ fn adamw_does_not_touch_frozen_parameters() {
     assert_eq!(opt.steps_taken(), 3);
     for (i, n) in names.iter().enumerate() {
         let w = bits(&params[i].to_vec());
-        let (mm, vv) = (&opt.moments()[i].0, &opt.moments()[i].1);
+        let mo = opt.moments();
+        let (mm, vv) = (&mo[i].0, &mo[i].1);
         if is_frozen(n) {
             assert!(
                 params[i].grad().is_some(),

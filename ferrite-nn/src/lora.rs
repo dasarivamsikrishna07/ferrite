@@ -721,19 +721,19 @@ pub fn save_adapters(
     let mut adam = String::new();
     let mut steps = String::new();
     if let Some(opt) = opt {
-        if opt.moments().len() != params.len() {
+        if opt.num_params() != params.len() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!(
                     "the optimizer tracks {} tensors, the model has {} adapter tensors",
-                    opt.moments().len(),
+                    opt.num_params(),
                     params.len()
                 ),
             ));
         }
-        let moment = |x: &Vec<f32>, p: &Tensor| {
+        let moment = |x: Vec<f32>, p: &Tensor| {
             if x.len() == p.numel() {
-                Tensor::from_vec(x.clone(), p.shape())
+                Tensor::from_vec(x, p.shape())
             } else {
                 Tensor::zeros(p.shape())
             }
@@ -825,10 +825,10 @@ fn load_adapters_from(
     }
     let mut adam = None;
     if let Some(o) = &opt {
-        if o.moments().len() != params.len() {
+        if o.num_params() != params.len() {
             problems.push(format!(
                 "the optimizer tracks {} tensors, the model has {} adapter tensors",
-                o.moments().len(),
+                o.num_params(),
                 params.len()
             ));
         }

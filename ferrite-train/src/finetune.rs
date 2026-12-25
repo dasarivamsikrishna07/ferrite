@@ -24,6 +24,10 @@
 //! tokens; the step's loss is the mean of the micro-batch losses. Validation (`sft_val`, or the
 //! training examples if empty) is the token-weighted mean over at most `eval_iters` batches.
 //!
+//! `device = cuda` puts the base model and the adapters on the GPU after the adapters are added
+//! (the frozen base included), keeps the adapters' AdamW state there, and writes adapter files
+//! from host copies, as `train` does; samples are generated on the CPU.
+//!
 //! # Run directory
 //!
 //! | file                       | contents                                                          |
@@ -50,7 +54,7 @@ use ferrite_nn::{AdamW, Config, Gpt, IGNORE_INDEX, Module, clip_grad_norm, cosin
 use ferrite_tok::Tokenizer;
 
 use crate::config::TrainConfig;
-use crate::trainer::{LOG_HEADER, Summary, meta};
+use crate::trainer::{LOG_HEADER, Summary, meta, on_cpu, place};
 use crate::{load_model, load_tokenizer};
 
 /// Metadata keys of adapter files written by `finetune`.
@@ -371,6 +375,7 @@ pub fn finetune(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary,
 
     let lcfg = cfg.lora_config();
     let adapted = model.add_lora(&lcfg)?;
+    place(&model, cfg.device)?;
     let named = model.lora_parameters();
     let params: Vec<Tensor> = named.iter().map(|(_, p)| p.clone()).collect();
     let mut opt = AdamW::new(&params, cfg.weight_decay);
@@ -526,11 +531,12 @@ pub fn finetune(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary,
         .map_err(err(&log_path))?;
 
     say(&format!(
-        "fine-tuning {} adapter params ({:.3}% of {}) on {} layers; batch {b} x {accum} accum x {t} ctx; {} threads",
+        "fine-tuning {} adapter params ({:.3}% of {}) on {} layers; batch {b} x {accum} accum x {t} ctx; on {}, {} threads",
         model.trainable_parameter_count(),
         100.0 * model.trainable_parameter_count() as f64 / model.parameter_count() as f64,
         model.parameter_count(),
         adapted.len(),
+        cfg.device,
         rayon::current_num_threads()
     ));
 
@@ -685,7 +691,9 @@ pub fn finetune(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary,
                 ],
             )?;
             if cfg.sample_tokens > 0 {
-                let ids = model.generate(&sample_prompt, cfg.sample_tokens, 0.0, 0, 0);
+                let ids = on_cpu(&model, cfg.device, || {
+                    model.generate(&sample_prompt, cfg.sample_tokens, 0.0, 0, 0)
+                })?;
                 let ids: Vec<u32> = ids.iter().map(|&i| i as u32).collect();
                 let text = tok
                     .decode(&ids)

@@ -465,9 +465,36 @@ pub(crate) fn run(op: &Op, out: &Tensor, g: &CudaBuf) {
             }
         }
         Op::ToDevice { a } => super::grad_to_device(a, &Storage::Cuda(ok(g.duplicate(), what))),
-        // their forward passes refuse GPU operands, so no GPU gradient can reach them
-        Op::MaxDim { .. } | Op::IndexSelect { .. } | Op::Gather { .. } => {
-            panic!("internal: {} has no GPU backward", op.name())
+        // each output element's gradient goes to the input element it was read from; repeated
+        // sources (index_select, gather) sum, in output order, as the CPU's scatter-add does
+        Op::MaxDim { a, dim, idx } => {
+            if a.is_tracked() {
+                let (_, n, inner) = split_dims(a.shape(), *dim);
+                let src: Vec<usize> = idx
+                    .iter()
+                    .enumerate()
+                    .map(|(p, &j)| ((p / inner) * n + j) * inner + p % inner)
+                    .collect();
+                scatter_add_rows(&rt, a, a.numel(), 1, &src, g, what);
+            }
+        }
+        Op::IndexSelect { a, dim, index } => {
+            if a.is_tracked() {
+                let (outer, n, inner) = split_dims(a.shape(), *dim);
+                let rows = super::ops::select_rows(outer, n, index);
+                scatter_add_rows(&rt, a, outer * n, inner, &rows, g, what);
+            }
+        }
+        Op::Gather {
+            a,
+            dim,
+            index,
+            index_shape,
+        } => {
+            if a.is_tracked() {
+                let src = crate::ops_ext::gather_sources(a.shape(), *dim, index, index_shape);
+                scatter_add_rows(&rt, a, a.numel(), 1, &src, g, what);
+            }
         }
     }
 }
@@ -487,8 +514,23 @@ fn unary_bwd(
 /// Scatter-add `g` (`[ids, C]`) into the table's gradient rows, deterministically.
 fn embedding_backward(rt: &Rc<Runtime>, table: &Tensor, ids: &[usize], g: &CudaBuf, what: &str) {
     let (v, c) = (table.shape()[0], table.shape()[1]);
-    let groups = ok(EmbeddingGroups::upload(&rt.stream, ids, v), what);
-    let mut slot = table.0.grad.borrow_mut();
+    scatter_add_rows(rt, table, v, c, ids, g, what);
+}
+
+/// Scatter-add `g` (`[rows.len(), c]`) into `t`'s gradient viewed as `[v, c]`: row `rows[i]`
+/// receives gradient row `i`; a repeated row gets the sum of its gradient rows in order. No
+/// atomics (the ids are grouped on the host), so the result is deterministic.
+fn scatter_add_rows(
+    rt: &Rc<Runtime>,
+    t: &Tensor,
+    v: usize,
+    c: usize,
+    rows: &[usize],
+    g: &CudaBuf,
+    what: &str,
+) {
+    let groups = ok(EmbeddingGroups::upload(&rt.stream, rows, v), what);
+    let mut slot = t.0.grad.borrow_mut();
     if slot.is_none() {
         *slot = Some(Storage::Cuda(ok(rt.zeros(v * c), what)));
     }
@@ -498,7 +540,7 @@ fn embedding_backward(rt: &Rc<Runtime>, table: &Tensor, ids: &[usize], g: &CudaB
                 .embedding_backward(&rt.stream, g.buf(), &groups, c, acc.buf_mut()),
             what,
         ),
-        _ => panic!("internal: GPU embedding gradient for a CPU gradient slot"),
+        _ => panic!("internal: {what}: GPU gradient for a CPU gradient slot"),
     }
     rt.defer_drop(Box::new(groups));
 }

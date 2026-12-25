@@ -30,16 +30,27 @@
 //! (gradients accumulate in the leaves), which makes the summed gradient the gradient of the
 //! mean loss over all `batch_size * grad_accum` rows. The logged train loss is the mean of the
 //! micro-batch losses.
+//!
+//! # Device
+//!
+//! `device = cuda` (a build with `--features cuda`) puts the model, its gradients and the AdamW
+//! moments on the GPU; each step's token ids are uploaded with the forward pass, and clipping
+//! and the optimizer run there too (ferrite-nn's device path), so a step reads back only the
+//! per-parameter gradient norms and the loss. Evaluation runs on the GPU. Checkpoints and
+//! `best.safetensors` are written from host copies in the same format, so a run started on one
+//! device resumes on the other (`device` is not a trajectory key; resuming on the same device
+//! is bit-identical, on the other it continues within rounding). Samples are generated on the
+//! CPU (the KV cache is CPU-only): the model is copied to the host for the sample and back.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ferrite_core::{Tensor, no_grad};
+use ferrite_core::{Device, DeviceError, Tensor, no_grad};
 use ferrite_data::sampler::splitmix64;
 use ferrite_data::{Dataset, Sampler, SamplerState, Which};
-use ferrite_nn::{AdamW, Gpt, checkpoint, clip_grad_norm, cosine_lr};
+use ferrite_nn::{AdamW, Gpt, Module, checkpoint, clip_grad_norm, cosine_lr};
 
 use crate::config::{MODEL_KEYS, TRAJECTORY_KEYS, TrainConfig};
 
@@ -82,19 +93,60 @@ pub struct Summary {
 ///
 /// Each loss is scaled by `1 / micro.len()` before backward, so the accumulated gradient is the
 /// gradient of the mean over all rows (micro-batches must have equal row counts).
+///
+/// With the model on a GPU the losses are summed there (the same f32 additions in the same
+/// order) and read back once, so the host never waits for a forward pass before queueing the
+/// next micro-batch.
 pub fn accumulate(model: &Gpt, micro: &[(Vec<usize>, Vec<usize>)], b: usize, t: usize) -> f32 {
     let n = micro.len();
     let mut sum = 0.0f32;
+    let mut on_gpu: Option<Tensor> = None;
     for (x, y) in micro {
         let loss = model.loss(x, y, b, t);
-        sum += loss.item();
+        if loss.device().is_cuda() {
+            on_gpu = Some(match on_gpu.take() {
+                None => loss.detach(),
+                Some(s) => no_grad(|| s.add(&loss)),
+            });
+        } else {
+            sum += loss.item();
+        }
         if n == 1 {
             loss.backward();
         } else {
             loss.scale(1.0 / n as f32).backward();
         }
     }
+    if let Some(s) = on_gpu {
+        sum = s.item();
+    }
     sum / n as f32
+}
+
+/// Put `model` on `device`, with an error that says how to get CUDA support when it is missing.
+pub fn place(model: &impl Module, device: Device) -> Result<(), String> {
+    model.try_move_to(device).map_err(|e| match e {
+        DeviceError::NotCompiled { .. } => format!(
+            "device = {device}: this ferrite-train was built without CUDA support; build it with \
+             `cargo build --release -p ferrite-train --features cuda` (needs the CUDA toolkit \
+             and an NVIDIA driver)"
+        ),
+        e => format!("device = {device}: {e}"),
+    })
+}
+
+/// Run `f` with `model` on the CPU and then put it back on `device` (KV-cache generation, used
+/// for the checkpoint samples, is CPU-only). On the CPU this is just `f()`.
+pub fn on_cpu<R>(model: &impl Module, device: Device, f: impl FnOnce() -> R) -> Result<R, String> {
+    if !device.is_cuda() {
+        return Ok(f());
+    }
+    model
+        .try_move_to(Device::Cpu)
+        .map_err(|e| format!("copying the model to the CPU for a sample: {e}"))?;
+    let r = f();
+    place(model, device)?;
+    Ok(r)
 }
 
 fn err<E: std::fmt::Display>(ctx: &str) -> impl FnOnce(E) -> String + '_ {
@@ -156,6 +208,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     let ckpt_path = files.path("ckpt.safetensors");
 
     let model = Gpt::new(mcfg, cfg.seed);
+    place(&model, cfg.device)?;
     let params: Vec<Tensor> = model.parameters().into_iter().map(|(_, p)| p).collect();
     let mut opt = AdamW::new(&params, cfg.weight_decay);
 
@@ -309,6 +362,18 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         .map_err(|e| e.0)?;
     let eval = || {
         no_grad(|| {
+            if cfg.device.is_cuda() {
+                // sum on the device (the same f32 additions in order), one copy back
+                let mut sum: Option<Tensor> = None;
+                for (x, y) in &val_set {
+                    let l = model.loss(x, y, b, t);
+                    sum = Some(match sum.take() {
+                        None => l,
+                        Some(s) => s.add(&l),
+                    });
+                }
+                return sum.map_or(0.0, |s| s.item()) / val_set.len() as f32;
+            }
             val_set
                 .iter()
                 .map(|(x, y)| model.loss(x, y, b, t).item())
@@ -327,20 +392,24 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         }
         p
     };
-    let sample = |n: usize| -> String {
-        let ids = model.generate(&prompt, n, 0.8, 40, 7);
+    let sample = |n: usize| -> Result<String, String> {
+        let ids = on_cpu(&model, cfg.device, || {
+            model.generate(&prompt, n, 0.8, 40, 7)
+        })?;
         let ids: Vec<u32> = ids.iter().map(|&i| i as u32).collect();
-        tok.decode(&ids)
-            .unwrap_or_else(|e| format!("(decode failed: {e})"))
+        Ok(tok
+            .decode(&ids)
+            .unwrap_or_else(|e| format!("(decode failed: {e})")))
     };
 
     say(&format!(
-        "model {:.3}M params ({}), vocab {vocab}; batch {b} x {accum} accum x {t} ctx = {} tokens/step; {} train / {} val tokens; {} threads",
+        "model {:.3}M params ({}), vocab {vocab}; batch {b} x {accum} accum x {t} ctx = {} tokens/step; {} train / {} val tokens; on {}, {} threads",
         model.num_params() as f64 / 1e6,
         mcfg.describe(),
         b * accum * t,
         ds.manifest.train.tokens,
         ds.manifest.val.tokens,
+        cfg.device,
         rayon::current_num_threads()
     ));
 
@@ -484,7 +553,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             checkpoint::save(&ckpt_path, &model, &opt, done, cfg.data_seed, &extra)
                 .map_err(err(&ckpt_path))?;
             if cfg.sample_tokens > 0 {
-                let s = sample(cfg.sample_tokens);
+                let s = sample(cfg.sample_tokens)?;
                 let mut f = OpenOptions::new()
                     .append(true)
                     .open(&samples_path)
