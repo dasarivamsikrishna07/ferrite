@@ -53,7 +53,7 @@ Results are recorded under [results/](results/) and summarised in
   `truncate(raw, stops)`, re-applied by `evaluate`, so Ferrite and transformers runs are cut
   identically. The raw text is kept in the completions file.
 * Execution: `python -I -B prog.py` in a fresh temp dir, own process group, a wall-clock timeout
-  (20 s default, the smallest round value at which every canonical solution passes; Mbpp/123's reference takes over 5 s with 4 parallel workers; the group is SIGKILLed), on Linux RLIMIT_AS/DATA 4 GiB, RLIMIT_CPU timeout+1 s, RLIMIT_FSIZE 16 MiB,
+  (20 s default: at 5 s Mbpp/123's reference solution timed out with 4 programs in parallel, at 20 s every canonical solution passes; the group is SIGKILLed), on Linux RLIMIT_AS/DATA 4 GiB, RLIMIT_CPU timeout+1 s, RLIMIT_FSIZE 16 MiB,
   no core dumps, `unshare -rn`/`-n` when it works (recorded as `execution.network_isolation`).
   Status: `passed`, `failed` (AssertionError), `error` (other exception), `timeout`.
 
