@@ -512,3 +512,45 @@ extern "C" __global__ void ferrite_sumsq_partial(const float* x, long long n, do
     s = ferrite_block_sum_d(s, sh);
     if (threadIdx.x == 0) part[blockIdx.x] = s;
 }
+
+// ---- M7 step 3: the optimizer on the device, and the last CPU-only ops ----------------------
+
+// Stage 2 of one tensor's Σx² (stage 1 is ferrite_sumsq_partial): out[slot] = Σ part, kept in
+// f64. One launch pair per gradient, all into one buffer, so a whole gradient-norm computation
+// is read back with a single copy; the host then adds the per-tensor sums in parameter order,
+// exactly as ferrite-nn's CPU clip_grad_norm does.
+extern "C" __global__ void ferrite_sum_finish_f64(const double* part, long long nparts,
+                                                  double* out, long long slot) {
+    __shared__ double sh[32];
+    double s = 0.0;
+    for (long long i = threadIdx.x; i < nparts; i += blockDim.x) s += part[i];
+    s = ferrite_block_sum_d(s, sh);
+    if (threadIdx.x == 0) out[slot] = s;
+}
+
+// x *= s in place (gradient clipping: the CPU's `g * s` in f32)
+extern "C" __global__ void ferrite_scale_inplace(float* x, float s, long long n) {
+    FERRITE_GRID_STRIDE(i, n) x[i] = x[i] * s;
+}
+
+// max over the middle dim of [outer, n, inner] (ops_ext.rs max_with_index): the first maximum
+// wins (strictly greater replaces), and the first NaN wins and stays. `x != x` is the NaN test
+// (no fast-math, so it is not folded away).
+extern "C" __global__ void ferrite_max_dim(const float* x, float* vals, unsigned int* idx,
+                                           long long outer, long long n, long long inner) {
+    FERRITE_GRID_STRIDE(p, outer * inner) {
+        long long o = p / inner, i = p - o * inner;
+        const float* base = x + o * n * inner + i;
+        float best = base[0];
+        long long bj = 0;
+        for (long long j = 1; j < n; ++j) {
+            float v = base[j * inner];
+            if (best == best && (v > best || v != v)) {
+                best = v;
+                bj = j;
+            }
+        }
+        vals[p] = best;
+        idx[p] = (unsigned int)bj;
+    }
+}

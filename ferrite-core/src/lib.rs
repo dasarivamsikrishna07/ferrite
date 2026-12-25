@@ -15,8 +15,9 @@
 //! `ferrite-cuda` (cuBLAS for matmuls, Ferrite's own NVRTC kernels for the rest). The graph, the
 //! `Op` records, version counters and the backward walk are the same on both devices; each op
 //! dispatches on its operands' device at the kernel boundary. Operands on different devices are a
-//! panic, never an implicit copy. Ops without a GPU implementation (`max_dim`, `argmax_dim`,
-//! `index_select`, `gather`) panic on GPU tensors with a message naming the op.
+//! panic, never an implicit copy. Every op has a GPU implementation. [`optim`] holds the
+//! optimizer primitives (fused AdamW, per-tensor gradient norms, gradient scaling) that let
+//! ferrite-nn's optimizer run on the device too.
 //!
 //! In-place safety: [`Tensor::update_data`] bumps a per-tensor version counter. Ops record the
 //! versions of the tensors their backward reads, and backward fails with
@@ -38,9 +39,11 @@ pub mod error;
 pub mod kernels;
 mod ops;
 mod ops_ext;
+pub mod optim;
 pub mod safetensors;
 mod tensor;
 
-pub use device::Device;
+pub use device::{Device, cuda_memory_info, cuda_synchronize};
 pub use error::{AutogradError, DeviceError, ShapeError};
+pub use optim::{AdamWHyper, grad_squared_norms};
 pub use tensor::{Tensor, checked_numel, is_grad_enabled, no_grad};

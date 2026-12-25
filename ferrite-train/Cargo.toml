@@ -6,6 +6,12 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# `device = cuda` training and fine-tuning on a GPU through ferrite-core's device tensors (needs
+# the CUDA toolkit and an NVIDIA driver). Without it the binary is CPU-only and `device = cuda`
+# is refused with an error saying how to build it.
+cuda = ["ferrite-core/cuda", "ferrite-nn/cuda"]
+
 [lib]
 path = "src/lib.rs"
 

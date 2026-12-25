@@ -3,6 +3,17 @@
 Dependency-ordered milestones. A milestone is done only when its acceptance tests pass. Current
 status lives in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
+## Main goal: Ember (decided 2026-12-25)
+Ember is a small Python code model (target about 100-150M parameters) trained entirely with Ferrite
+and published on Hugging Face with a model card and honestly measured HumanEval and MBPP scores.
+The aim is efficiency, not scale: a model that runs on an ordinary laptop CPU (INT4 weights,
+speculative decoding), with mixture-of-experts as a later option. Data plan:
+[ember/code-data.md](ember/code-data.md).
+
+Critical path: GPU optimizer, remaining GPU ops and GPU training in the CLI (M7 step 3), faster CPU
+matmul, an evaluation harness, FP16 training (M8), a 20-30M pilot, then the full run on Kaggle T4s
+(estimated 30-60 GPU-hours), then INT4 quantization (M10) and release (M12).
+
 | # | Milestone | Status | Depends on |
 |---|---|---|---|
 | M0 | Preserve and verify existing work, including the uncommitted Llama switches | **Done**, committed in `f5f68b3` | none |
@@ -12,7 +23,7 @@ status lives in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 | M4 | `ferrite-data` (token shards, manifests, deterministic resumable sampler) and `ferrite-train` (config, CLI, gradient accumulation) | **Done** (178 tests pass) | M1, M3 |
 | M5 | First SLM: 5–10M parameters on TinyStories, full run, validation loss and perplexity, report | **In progress**: 6,000-step CPU run started 2026-12-25 | M4 |
 | M6 | Benchmark harness: JSON results; Ferrite vs PyTorch / Candle / Burn on CPU | **Done** (2026-12-25): `benchmarks/` workspace, one Kaggle CPU session, all five frameworks share weights and inputs; results in `benchmarks/results/2026-12-25-kaggle-cpu/` | M2 |
-| M7 | CUDA backend: device storage, cuBLAS, FP32 kernels, CPU/GPU parity on a real T4 | **In progress**: step 1 (ferrite-cuda kernels, SGEMM) and step 2 (device tensors in autograd; GPT-2/Llama/LoRA forward and backward on a T4, `b94aade`) done. Next: GPU optimizer and clipping, remaining ops, GPU training in the CLI | M2 |
+| M7 | CUDA backend: device storage, cuBLAS, FP32 kernels, CPU/GPU parity on a real T4 | **In progress**: step 1 (ferrite-cuda kernels, SGEMM) and step 2 (device tensors in autograd, `b94aade`) and step 3 (GPU optimizer, all ops, `--device cuda` training, `484fa0e`) done. Remaining: GPU generation, second-GPU use | M2 |
 | M8 | FP16 with FP32 master weights, loss scaling; 20–30M SLM on a T4 | Planned (T4 needed) | M7 |
 | M9 | PEFT: SFT, LoRA, RSLoRA, then QLoRA (after quantization), DoRA | **Part 1 done** (`f7b726a`, 222 tests on Kaggle): LoRA, RSLoRA, SFT, finetune/merge CLI. QLoRA and DoRA later | M3, M4 |
 | M10 | Inference: top-p, repetition penalty, EOS, streaming, batched KV cache; INT8/INT4 | **Part 1 done** (`0860b6b`, 200 tests on Kaggle): sampling, streaming, batched KV cache. INT8/INT4 next | M3 |

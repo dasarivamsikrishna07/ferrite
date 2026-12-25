@@ -1,6 +1,6 @@
 //! Device tensors on CUDA GPUs (feature `cuda`): the per-thread runtime, device storage with a
 //! caching allocator, transfers, and gradient accumulation. The GPU forward passes are in
-//! [`ops`], the backward passes in [`backward`].
+//! [`ops`], the backward passes in [`backward`], the optimizer primitives in [`optim`].
 //!
 //! - **Runtime.** `Tensor` is `Rc`-based and single-threaded, so each thread lazily creates one
 //!   `{ Context, Stream, Blas, Kernels }` per device, in a thread-local. All work for a device is
@@ -20,6 +20,7 @@
 
 pub(crate) mod backward;
 pub(crate) mod ops;
+pub(crate) mod optim;
 
 use std::any::Any;
 use std::cell::{Ref, RefCell};
@@ -100,7 +101,8 @@ impl Runtime {
                 Ok(b) => b,
                 Err(e) if is_out_of_memory(&e) => {
                     self.release_cached()?;
-                    DeviceBuffer::uninit(&self.ctx, n)?
+                    DeviceBuffer::uninit(&self.ctx, n)
+                        .map_err(|e| self.describe_out_of_memory(e, n))?
                 }
                 Err(e) => return Err(e),
             },
@@ -109,6 +111,48 @@ impl Runtime {
             buf,
             rt: Rc::clone(self),
         })
+    }
+
+    /// An out-of-memory error from a retried allocation, with what was asked for and what the
+    /// driver had left once Ferrite's cache was freed (so a log line says how far over it was).
+    fn describe_out_of_memory(&self, e: CudaError, n: usize) -> CudaError {
+        let CudaError::Driver {
+            call,
+            code,
+            name,
+            message,
+        } = e
+        else {
+            return e;
+        };
+        if name != "CUDA_ERROR_OUT_OF_MEMORY" {
+            return CudaError::Driver {
+                call,
+                code,
+                name,
+                message,
+            };
+        }
+        let mib = |b: usize| b as f64 / (1024.0 * 1024.0);
+        let need = n.saturating_mul(std::mem::size_of::<f32>());
+        let left = match self.ctx.memory_info() {
+            Ok((free, total)) => format!(
+                "{:.1} MiB free of {:.1} MiB after freeing Ferrite's cache",
+                mib(free),
+                mib(total)
+            ),
+            Err(_) => "free memory unknown".into(),
+        };
+        CudaError::Driver {
+            call,
+            code,
+            name,
+            message: format!(
+                "{message}; requested {n} f32 ({:.1} MiB) on cuda:{}, {left}",
+                mib(need),
+                self.ordinal
+            ),
+        }
     }
 
     /// `n` zeros.
@@ -254,6 +298,23 @@ pub(crate) fn device_error(e: CudaError) -> DeviceError {
     }
 }
 
+/// Wait for this thread's stream on device `ordinal` (see `crate::cuda_synchronize`).
+pub(crate) fn synchronize(ordinal: usize) -> Result<(), DeviceError> {
+    let rt = runtime(ordinal).map_err(device_error)?;
+    rt.stream.synchronize().map_err(device_error)?;
+    rt.synchronized();
+    Ok(())
+}
+
+/// The driver's `(free, total)` for device `ordinal` (see `crate::cuda_memory_info`).
+pub(crate) fn memory_info(ordinal: usize) -> Result<(usize, usize), DeviceError> {
+    runtime(ordinal)
+        .map_err(device_error)?
+        .ctx
+        .memory_info()
+        .map_err(device_error)
+}
+
 /// Upload host values to CUDA device `ordinal`.
 pub(crate) fn upload(ordinal: usize, v: &[f32]) -> Result<CudaBuf, CudaError> {
     runtime(ordinal)?.upload(v)
@@ -307,16 +368,6 @@ pub(crate) fn gpu(ts: &[&Tensor], op: &str) -> Option<Rc<Runtime>> {
         );
     }
     Some(rt)
-}
-
-/// Panic if any of `ts` is on a GPU: for the ops that have no GPU implementation yet.
-pub(crate) fn require_cpu(ts: &[&Tensor], op: &str) {
-    if let Some(t) = ts.iter().find(|t| t.device().is_cuda()) {
-        panic!(
-            "{op} is not implemented on the GPU (operand on {}); move it with to(Device::Cpu)",
-            t.device()
-        );
-    }
 }
 
 /// The device buffer of a GPU tensor.

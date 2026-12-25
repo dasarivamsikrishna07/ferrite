@@ -594,3 +594,136 @@ pub(crate) fn concat(tensors: &[&Tensor], dim: usize, shape: Vec<usize>) -> Opti
         },
     ))
 }
+
+// ---- max_dim, argmax_dim, index_select, gather (M7 step 3) ------------------------------------
+
+/// The maxima of `a` along `dim` and their indices. The indices are copied to the host (one
+/// synchronisation): `argmax_dim` returns them, and `Op::MaxDim` keeps them for the backward,
+/// exactly as on the CPU. Asserts the CPU path's non-empty-dim rule first.
+fn max_with_index(rt: &Rc<Runtime>, a: &Tensor, dim: usize) -> (CudaBuf, Vec<usize>) {
+    let (outer, n, inner) = split_dims(a.shape(), dim);
+    assert!(
+        n > 0 || outer * inner == 0,
+        "max_dim: reduction dim {dim} of shape {:?} has size 0",
+        a.shape()
+    );
+    let run = || -> Result<(CudaBuf, Vec<usize>), CudaError> {
+        let m = outer * inner;
+        let mut vals = rt.alloc(m)?;
+        let mut idx = ferrite_cuda::DeviceBuffer::<u32>::uninit(rt.stream.context(), m)?;
+        rt.kernels.max_dim(
+            &rt.stream,
+            dbuf(a).buf(),
+            outer,
+            n,
+            inner,
+            vals.buf_mut(),
+            &mut idx,
+        )?;
+        let host = idx.to_host(&rt.stream)?;
+        rt.synchronized();
+        Ok((vals, host.into_iter().map(|j| j as usize).collect()))
+    };
+    ok(run(), "max_dim")
+}
+
+/// `max_dim` into `shape` (the reduced shape, already computed).
+pub(crate) fn max_dim(a: &Tensor, dim: usize, shape: Vec<usize>) -> Option<Tensor> {
+    let rt = gpu(&[a], "max_dim")?;
+    let (vals, idx) = max_with_index(&rt, a, dim);
+    Some(out(
+        vals,
+        shape,
+        Op::MaxDim {
+            a: a.clone(),
+            dim,
+            idx,
+        },
+    ))
+}
+
+pub(crate) fn argmax_dim(a: &Tensor, dim: usize) -> Option<Vec<usize>> {
+    let rt = gpu(&[a], "argmax_dim")?;
+    Some(max_with_index(&rt, a, dim).1)
+}
+
+/// Rows `rows[i]` of `table` viewed as `[v, c]`, stacked: the embedding gather kernel on any
+/// tensor flattened to rows (ids validated against `v` on upload).
+pub(crate) fn gather_rows(
+    rt: &Rc<Runtime>,
+    table: &CudaBuf,
+    v: usize,
+    c: usize,
+    rows: &[usize],
+) -> Result<CudaBuf, CudaError> {
+    let mut o = rt.alloc(rows.len() * c)?;
+    if o.len() == 0 {
+        return Ok(o);
+    }
+    let ids = ferrite_cuda::token_ids(&rt.stream, rows, v)?;
+    rt.kernels
+        .embedding(&rt.stream, table.buf(), v, c, &ids, o.buf_mut())?;
+    rt.defer_drop(Box::new(ids));
+    Ok(o)
+}
+
+/// For `index_select` along a dim split as `(outer, n, inner)`: the row of `a` (viewed as
+/// `[outer·n, inner]`) that each output row (viewed as `[outer·index.len(), inner]`) copies.
+pub(crate) fn select_rows(outer: usize, n: usize, index: &[usize]) -> Vec<usize> {
+    let mut rows = Vec::with_capacity(outer * index.len());
+    for o in 0..outer {
+        rows.extend(index.iter().map(|&i| o * n + i));
+    }
+    rows
+}
+
+/// `index_select` into `shape` (indices already range-checked). Gives `shape` back (`Err`) when
+/// `a` is on the CPU.
+pub(crate) fn index_select(
+    a: &Tensor,
+    dim: usize,
+    index: &[usize],
+    shape: Vec<usize>,
+) -> Result<Tensor, Vec<usize>> {
+    let Some(rt) = gpu(&[a], "index_select") else {
+        return Err(shape);
+    };
+    let (outer, n, inner) = split_dims(a.shape(), dim);
+    let rows = select_rows(outer, n, index);
+    let o = ok(
+        gather_rows(&rt, &dbuf(a), outer * n, inner, &rows),
+        "index_select",
+    );
+    Ok(out(
+        o,
+        shape,
+        Op::IndexSelect {
+            a: a.clone(),
+            dim,
+            index: index.to_vec(),
+        },
+    ))
+}
+
+/// `gather`: output element `i` is element `sources[i]` of `a` (flat offsets computed and
+/// checked by the public op).
+pub(crate) fn gather(
+    a: &Tensor,
+    dim: usize,
+    index: &[usize],
+    index_shape: &[usize],
+    sources: &[usize],
+) -> Option<Tensor> {
+    let rt = gpu(&[a], "gather")?;
+    let o = ok(gather_rows(&rt, &dbuf(a), a.numel(), 1, sources), "gather");
+    Some(out(
+        o,
+        index_shape.to_vec(),
+        Op::Gather {
+            a: a.clone(),
+            dim,
+            index: index.to_vec(),
+            index_shape: index_shape.to_vec(),
+        },
+    ))
+}

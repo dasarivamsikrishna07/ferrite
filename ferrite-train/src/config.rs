@@ -12,6 +12,7 @@
 //! keys mean what they mean for `train`, `ctx_len` is the length of each prompt+response row, and
 //! the `sft_*` / `lora_*` keys configure the data and the adapters.
 
+use ferrite_core::Device;
 use ferrite_nn::{Arch, Config, Mlp, Norm, Pos};
 
 /// (key, default, help)
@@ -119,6 +120,11 @@ pub const KEYS: &[(&str, &str, &str)] = &[
         "tokens per checkpoint sample (0 = no samples)",
     ),
     ("threads", "0", "rayon threads (0 = all cores)"),
+    (
+        "device",
+        "cpu",
+        "cpu | cuda | cuda:N: where the model, gradients, optimizer state and batches live (cuda needs a build with --features cuda); checkpoints resume on either",
+    ),
     (
         "verify_data",
         "true",
@@ -251,6 +257,7 @@ pub struct TrainConfig {
     pub sample_prompt: String,
     pub sample_tokens: usize,
     pub threads: usize,
+    pub device: Device,
     pub verify_data: bool,
     pub stop_after: u64,
     pub debug_nan_at: Vec<u64>,
@@ -299,6 +306,7 @@ impl Default for TrainConfig {
             sample_prompt: String::new(),
             sample_tokens: 0,
             threads: 0,
+            device: Device::Cpu,
             verify_data: true,
             stop_after: 0,
             debug_nan_at: Vec::new(),
@@ -322,6 +330,19 @@ impl Default for TrainConfig {
 
 fn canon(key: &str) -> String {
     key.trim().replace('-', "_")
+}
+
+/// `cpu`, `cuda` (device 0) or `cuda:N`.
+fn parse_device(v: &str) -> Result<Device, String> {
+    match v {
+        "cpu" => Ok(Device::Cpu),
+        "cuda" | "gpu" => Ok(Device::Cuda(0)),
+        o => o
+            .strip_prefix("cuda:")
+            .and_then(|n| n.parse().ok())
+            .map(Device::Cuda)
+            .ok_or_else(|| format!("device = {o:?}: expected cpu, cuda or cuda:N")),
+    }
 }
 
 fn parse_bool(v: &str) -> Result<bool, String> {
@@ -399,6 +420,7 @@ impl TrainConfig {
             "sample_prompt" => self.sample_prompt = v.into(),
             "sample_tokens" => self.sample_tokens = num(&key, v)?,
             "threads" => self.threads = num(&key, v)?,
+            "device" => self.device = parse_device(v)?,
             "verify_data" => {
                 self.verify_data = parse_bool(v).map_err(|e| format!("verify_data: {e}"))?
             }
@@ -478,6 +500,7 @@ impl TrainConfig {
             "sample_prompt" => self.sample_prompt.clone(),
             "sample_tokens" => self.sample_tokens.to_string(),
             "threads" => self.threads.to_string(),
+            "device" => self.device.to_string(),
             "verify_data" => self.verify_data.to_string(),
             "stop_after" => self.stop_after.to_string(),
             "debug_nan_at" => self
@@ -805,6 +828,30 @@ mod tests {
         c.lora_targets = "q".into();
         c.lora_dropout = 1.0;
         assert!(c.validate_finetune().is_err());
+    }
+
+    #[test]
+    fn device_key() {
+        let mut c = TrainConfig::default();
+        assert_eq!(c.device, Device::Cpu);
+        for (text, want) in [
+            ("cpu", Device::Cpu),
+            ("cuda", Device::Cuda(0)),
+            ("cuda:1", Device::Cuda(1)),
+        ] {
+            c.set("device", text).unwrap();
+            assert_eq!(c.device, want);
+            let mut d = TrainConfig::default();
+            d.set("device", &c.get("device")).unwrap();
+            assert_eq!(d.device, want, "{text} round-trips");
+        }
+        c.apply_flags(&["--device".into(), "cuda".into()]).unwrap();
+        assert_eq!(c.device, Device::Cuda(0));
+        assert!(c.set("device", "tpu").is_err());
+        assert!(c.set("device", "cuda:x").is_err());
+        // the device is not part of a run's identity: a checkpoint resumes on either
+        assert!(!TRAJECTORY_KEYS.contains(&"device"));
+        assert!(!MODEL_KEYS.contains(&"device"));
     }
 
     #[test]

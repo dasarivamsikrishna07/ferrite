@@ -63,10 +63,9 @@ fn linear_shapes_names_and_values() {
     let (xv, wv, yv) = (x.to_vec(), l.w.to_vec(), y.to_vec());
     for r in 0..8 {
         for j in 0..5 {
-            let mut s = 0.0f32;
-            for k in 0..3 {
-                s += xv[r * 3 + k] * wv[k * 5 + j];
-            }
+            // x · w column j with the matmul kernels' multiply-add (fused on FMA CPUs)
+            let col = [wv[j], wv[5 + j], wv[10 + j]];
+            let s = ferrite_core::kernels::dot(&xv[r * 3..r * 3 + 3], &col);
             assert_eq!(yv[r * 5 + j], s + (j + 1) as f32);
         }
     }
@@ -438,7 +437,8 @@ fn adamw_does_not_touch_frozen_parameters() {
     assert_eq!(opt.steps_taken(), 3);
     for (i, n) in names.iter().enumerate() {
         let w = bits(&params[i].to_vec());
-        let (mm, vv) = (&opt.moments()[i].0, &opt.moments()[i].1);
+        let mo = opt.moments();
+        let (mm, vv) = (&mo[i].0, &mo[i].1);
         if is_frozen(n) {
             assert!(
                 params[i].grad().is_some(),

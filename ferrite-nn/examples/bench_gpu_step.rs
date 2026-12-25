@@ -2,12 +2,12 @@
 //! `cargo run -p ferrite-nn --features cuda --release --example bench_gpu_step`.
 //!
 //! A step is forward + loss, backward, gradient clipping and AdamW, exactly as a training loop runs
-//! it. With parameters on the GPU, forward and backward run there; `clip_grad_norm` and AdamW
-//! still run on the host (each gradient is copied down and each updated weight copied back), so
+//! it. With parameters on the GPU all of it runs there (since M7 step 3 `clip_grad_norm` and
+//! AdamW have a device path: per-parameter norms read back together, fused AdamW kernels), and
 //! the step is also timed without them ("fwd+bwd"). Wall-clock time (`Instant`), after warm-up
-//! steps, median of the timed steps. The GPU timings end with a device-to-host copy (the loss and
-//! one gradient), which waits for all queued GPU work, so they include the kernels, not just
-//! their launches.
+//! steps, median of the timed steps. The GPU timings end with a stream synchronisation, so they
+//! include the kernels, not just their launches. (`ferrite-train`'s `bench_train_step` example
+//! times the trainer's own step, gradient accumulation included, on configurable models.)
 //!
 //! The first-step losses on both devices are printed side by side as a sanity check.
 
@@ -35,6 +35,12 @@ fn batch(vocab: usize, b: usize, t: usize) -> (Vec<usize>, Vec<usize>) {
     (ids, tgt)
 }
 
+fn sync(device: Device) {
+    if let Device::Cuda(i) = device {
+        ferrite_core::cuda_synchronize(i).unwrap_or_else(|e| panic!("synchronize: {e}"));
+    }
+}
+
 struct Timing {
     first_loss: f32,
     fwd_bwd_ms: f64,
@@ -54,12 +60,12 @@ fn run(cfg: Config, device: Device, b: usize, t: usize, warmup: usize, steps: us
         let loss = model.loss(&ids, &tgt, b, t);
         loss.backward();
         let l = loss.item();
-        let _ = params[0].grad(); // waits for the backward kernels
+        sync(device); // waits for the backward kernels
         let t1 = Instant::now();
         clip_grad_norm(&params, 1.0).expect("finite gradients");
         opt.step(&params, 1e-4);
         params.iter().for_each(|p| p.zero_grad());
-        let _ = params[0].to_vec(); // waits for the last weight upload
+        sync(device); // waits for the optimizer kernels
         let t2 = Instant::now();
         if i == 0 {
             first_loss = l;
@@ -113,7 +119,7 @@ fn main() {
             cpu.fwd_bwd_ms / gpu.fwd_bwd_ms
         );
         println!(
-            "BENCH {name} full step (+clip +AdamW on host): cpu {:.1} ms, gpu {:.1} ms ({:.1}x)",
+            "BENCH {name} full step (+clip +AdamW, on the step's device): cpu {:.1} ms, gpu {:.1} ms ({:.1}x)",
             cpu.step_ms,
             gpu.step_ms,
             cpu.step_ms / gpu.step_ms

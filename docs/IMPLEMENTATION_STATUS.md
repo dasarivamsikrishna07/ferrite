@@ -33,7 +33,8 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Inference | INT8 / INT4 | Missing | |
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
 | Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
-| Backend | CUDA / GPU | **Partial** (M7 step 2, 2026-12-25): device tensors in autograd behind the `cuda` feature; GPT-2 and Llama models (and LoRA) run forward and backward on a T4 and match PyTorch. Optimizer, generation, checkpoints and the CLIs are still CPU-side | `ferrite-core/tests/cuda.rs`, GPU golden run (121/121 eligible cases), see M7 step 2 below |
+| Tokenizer | extra special tokens at training time (`train-tokenizer --special-tokens`), Ember 16k code tokenizer | **Verified** (2026-12-25) | CLI test; [ember/data-pipeline.md](ember/data-pipeline.md) |
+| Backend | CUDA / GPU | **Verified for f32 training** (M7 step 3, 2026-12-25): device tensors in autograd behind the `cuda` feature; forward, backward, clipping and AdamW on the GPU; `ferrite-train train/finetune --device cuda`; checkpoints move between CPU and GPU. Generation is CPU-only; no FP16 yet | `ferrite-core/tests/cuda.rs`, GPU golden run (121/121 eligible cases), see M7 step 2 below |
 | Precision | FP16 / mixed precision | Missing | |
 | PEFT | LoRA and RSLoRA adapters (column blocks for fused qkv), merge/unmerge, adapter-only checkpoints, loss-masked SFT, `ferrite-train finetune` / `merge` | **Verified** (M9 part 1, 2026-12-25) | `ferrite-nn/tests/lora.rs` (13 tests), `ferrite-train/tests/finetune.rs` (3 end-to-end); no PyTorch PEFT golden yet |
 | PEFT | QLoRA, DoRA, full fine-tuning | Missing | |
@@ -57,6 +58,8 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-25 | M10 part 1, `0860b6b` (Kaggle CPU, 4 threads; CI steps mirrored) | `cargo test --workspace --release --locked` | **200 passed, 1 ignored**; GPT-2 weights test run separately: passed (max error 3.815e-4); fmt, clippy, rustdoc `-D warnings` clean |
 | 2026-12-25 | M9 part 1 merged with main, `f7b726a` (Kaggle CPU; CI steps mirrored) | `cargo test --workspace --release --locked` | **222 passed, 1 ignored**; fmt, clippy, rustdoc `-D warnings` clean |
 | 2026-12-25 | M7 step 2 merged with main, `12d9965` (Kaggle T4) | default `cargo test --workspace --release --locked`; then `--features cuda` for ferrite-cuda / core / nn | **227 passed, 1 ignored** (default); cuda: **23 + 106 + 89 passed, 1 ignored**, 0 failed; clippy and rustdoc clean both ways |
+| 2026-12-25 | CPU GEMM (FMA) merged with main, `f605a2e` (Kaggle CPU and T4) | default workspace tests; 1-thread subset; cuda suites | **243 passed, 1 ignored**; 1 thread: 44 passed; cuda: **26 + 122 + 95 + 15 passed, 1 ignored**, 0 failed; GPU golden 134/134 |
+| 2026-12-25 | M7 step 3 merged with main, `484fa0e` (Kaggle T4) | default workspace tests; `--features cuda` for ferrite-cuda / core / nn / train | **232 passed, 1 ignored** (default); cuda: **26 + 111 + 95 + 15 passed, 1 ignored**, 0 failed; GPU golden run 134/134 |
 
 ## Completed tasks
 
@@ -193,6 +196,39 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Measured:** f32 SGEMM at 4.2–5.0 TFLOP/s (2048³: 4,241 GFLOP/s, against 22 GFLOP/s for Ferrite's CPU kernel on the same 4-vCPU machine) and `add` at 230 GB/s. Softmax and LayerNorm are well below bandwidth (84 and 65 GB/s). Full tables are in §7.1.
 - **GPU time used:** three short T4 sessions (a library probe, then two test-and-benchmark runs of about 130 s of script time each), well under 0.5 GPU-hours.
 - **Not done:** device tensors in autograd. The design is in [guide/07-gpu.md §7.2](guide/07-gpu.md), marked planned. fp16 is M8.
+
+### CPU GEMM rewrite (2026-12-25, `5bd65be`..`f605a2e`)
+- **Design:** one packed, cache-blocked GEMM (Goto/BLIS style; MR 6, NR 16, KC 256, MC 72, NC 4096) behind every f32 matmul kernel, including the transposed-operand gradient kernels (strided packing, no transposed copies). Runtime kernel choice: AVX2+FMA, AVX, or portable Rust. Rayon tasks over row blocks and column slivers.
+- **Determinism:** every output element is accumulated in strict k order with the same operation in every code path, so results do not depend on m, the row's position, the thread count or edge tiles (new bit-identity tests). The KV cache's hand-written dot/axpy loops now call the same `kernels::dot` / `axpy` / `dot_rows`, so cached logits stay bit-identical to the full forward.
+- **Numerics change:** on x86-64 with FMA, results use fused multiply-add and differ from earlier Ferrite by about 1e-7 (closer to PyTorch: logits max difference 3.3e-7 vs 6.0e-7). Machines without FMA use multiply-then-add; each machine is self-consistent.
+- **Measured** (one Kaggle CPU session, Xeon 2.20 GHz, 4 threads, median): SGEMM 2048 old 28.0, new **94.4** GFLOP/s (Candle 101.6, PyTorch 130.5); forward 1,844.9 to **1,193.4** ms (Candle 703.9, PyTorch 390.6); training 351.8 to **536.8** tokens/s (Candle 426.9, PyTorch 2,031.6). Kaggle sessions vary by up to about 20%.
+- **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
+- **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
+
+### M7 step 3, GPU training (2026-12-25, `e7e1c34`..`484fa0e`)
+- **Optimizer on the device:** fused AdamW kernel (bit-identical to the CPU loop over 7 steps, including frozen parameters and skipped gradients), moments on the parameter's device, global-norm clipping and non-finite refusal with one f64 read-back per step.
+- **Remaining ops:** max_dim, argmax_dim, index_select, gather on the GPU; golden run now 134/134 on cuda:0.
+- **CLI:** `device` config key / `--device cpu|cuda|cuda:N` for `train` and `finetune`; not a trajectory key, so a run can resume on the other device. GPU kill-and-resume is bit-identical. Samples and `generate` run on the CPU. Out-of-memory errors now report the requested size and free memory.
+- **Measured on a T4** (Llama-style, f32, median of 10 steps):
+
+| Config | Params | Batch x ctx | Step | Tokens/s | GPU memory |
+|---|---|---|---|---|---|
+| M5 | 5.36M | 8x4 accum x 256 | 147.8 ms | 55,432 | 1.0 GB |
+| 30M (8L, 512 wide, vocab 16k) | 31.5M | 8 x 512 | 292.5 ms | 14,003 | 5.3 GB |
+| 100M (12L, 768 wide, 12h/4kv, vocab 16k) | 88.1M | 8 x 512 | 753.3 ms | 5,437 | 10.4 GB |
+| 100M | 88.1M | 12 x 512 | 1,248.8 ms | 4,920 | 14.4 GB (batch 16 does not fit) |
+
+  Same-session CPU (4 vCPUs): M5 485 tokens/s (T4 is 114x faster), 30M 87 tokens/s (161x). The step-2 bench model's full step fell from 979 ms to 68.1 ms. A 200-step CLI run with `--device cuda` took 31.8 s (validation loss 8.356 to 4.204).
+- **Implication for Ember:** f32 SGEMM without tensor cores reaches about 2.9 TFLOP/s on the 100M model, about 19.6M tokens per T4-hour, so 1B tokens would need about 51 T4-hours. FP16 with loss scaling (M8) is the next speed-up.
+- **Logs:** `C:\Users\dasari\audit\kaggle\m7c\final\` (benchmarks) and `final_merged\` (tests).
+
+### Ember data, first corpus and code tokenizer (2026-12-25, `73df33a`..`f3540c3`)
+- **Source:** `bigcode/the-stack-smol` `data/python/data.json`, commit `4a6938ce`, 86,969,704 bytes, sha256 `9c40af89...4d12`.
+- **Filtering** (Kaggle CPU): 10,000 files / 80.9 MB to 9,336 files / 59.8 MB (auto-generated files are the largest drop, 364; MinHash near-dedupe removed 53). Validation split by repository (no repo in both splits): 187 files, 1.10 MB.
+- **Tokenizer:** byte-level BPE, 16,384 tokens (`ember-code-16k.json`, sha256 `0eee8445...dcd4`): `<|endoftext|>` plus three reserved FIM tokens. Validation tokens per byte: GPT-2 0.4572, 8k 0.3047, **16k 0.2885**, 32k 0.2789. A newline plus up to 32 spaces is one token; whitespace is 8.9% of tokens (GPT-2: 39.5%).
+- **Shards:** 16,246,565 train and 317,652 validation tokens (u16), verified with `inspect`; byte-identical across two runs. Private Kaggle dataset `ember-smol-tokens`.
+- **Assessment:** 16M tokens is enough to shake out GPU training and evaluation, not for a meaningful pilot (a 20-30M model wants 400-600M tokens). The full run needs about 2-3B tokens (7-10 GB of filtered Python); access to `BEE-spoke-data/smollm-corpus-python` is still awaiting the authors' review, fallback `bigcode/starcoderdata`.
+- Tests: 228 passed on Kaggle (CI steps mirrored).
 
 ### M7 step 2, device tensors in autograd (2026-12-25, `846325a`..`b94aade`)
 - **Design:** `Device` (`Cpu` / `Cuda(i)`) in ferrite-core behind the `cuda` feature; tensor data and gradients live on either device. `to(device)` is a differentiable copy; `move_to` moves leaves (and their gradients) in place; mixing devices in one op panics (no implicit copies). Per-thread runtime per device: stream, cuBLAS handle, NVRTC module, caching allocator. Default builds are unchanged (`to(Cuda)` returns `DeviceError::NotCompiled`).

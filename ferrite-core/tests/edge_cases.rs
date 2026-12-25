@@ -245,3 +245,57 @@ fn inf_upstream_grad_with_zero_activation_gives_nan_dw() {
         assert_eq!(dw[kk * n + 1], 0.0);
     }
 }
+
+/// Without the `cuda` feature the device queries are errors, not panics.
+#[cfg(not(feature = "cuda"))]
+#[test]
+fn cuda_queries_without_the_feature() {
+    use ferrite_core::{Device, DeviceError, cuda_memory_info, cuda_synchronize};
+    let want = DeviceError::NotCompiled {
+        device: Device::Cuda(0),
+    };
+    assert_eq!(cuda_synchronize(0), Err(want.clone()));
+    assert_eq!(cuda_memory_info(0), Err(want));
+}
+
+/// The optimizer primitives on the CPU are the ferrite-nn AdamW / clipping arithmetic.
+#[test]
+fn optimizer_primitives_on_the_cpu() {
+    use ferrite_core::{AdamWHyper, Tensor, grad_squared_norms};
+    let w = Tensor::from_vec(vec![0.5, -1.0, 2.0], &[3]);
+    let (m, v) = (Tensor::zeros(&[3]), Tensor::zeros(&[3]));
+    assert!(!w.has_grad());
+    assert_eq!(grad_squared_norms(&[&w]), vec![None]);
+    w.set_grad(vec![0.1, -0.2, 0.3]);
+    assert!(w.has_grad());
+    let sq = grad_squared_norms(&[&w])[0].unwrap();
+    let want: f64 = [0.1f32, -0.2, 0.3]
+        .iter()
+        .map(|&x| (x as f64) * (x as f64))
+        .sum();
+    assert_eq!(sq, want);
+    let h = AdamWHyper {
+        lr: 0.01,
+        beta1: 0.9,
+        beta2: 0.95,
+        eps: 1e-8,
+        weight_decay: 0.1,
+        bc1: 0.1,
+        bc2: 1.0 - 0.95,
+    };
+    let v0 = w.version();
+    w.adamw_update(&m, &v, &h);
+    assert_eq!(w.version(), v0 + 1);
+    let mut want_w = vec![0.5f32, -1.0, 2.0];
+    for (i, g) in [0.1f32, -0.2, 0.3].iter().enumerate() {
+        // the moments start at zero: β·0 + x is x exactly
+        let mi = (1.0 - 0.9) * g;
+        let vi = (1.0 - 0.95) * g * g;
+        want_w[i] -= 0.01 * ((mi / 0.1) / ((vi / (1.0 - 0.95)).sqrt() + 1e-8) + 0.1 * want_w[i]);
+        assert_eq!(m.to_vec()[i], mi);
+        assert_eq!(v.to_vec()[i], vi);
+    }
+    assert_eq!(w.to_vec(), want_w);
+    w.scale_grad(0.5);
+    assert_eq!(w.grad().unwrap(), vec![0.1 * 0.5, -0.2 * 0.5, 0.3 * 0.5]);
+}

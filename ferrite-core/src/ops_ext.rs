@@ -206,6 +206,23 @@ fn gather_strides(input_shape: &[usize], dim: usize) -> (Vec<usize>, usize) {
     (st, d)
 }
 
+/// The flat offset in the input of every element `gather` reads (the GPU path gathers and
+/// scatters through these).
+#[cfg(feature = "cuda")]
+pub(crate) fn gather_sources(
+    input_shape: &[usize],
+    dim: usize,
+    index: &[usize],
+    index_shape: &[usize],
+) -> Vec<usize> {
+    let (st, st_dim) = gather_strides(input_shape, dim);
+    let mut src = vec![0usize; index.len()];
+    for_each_offset(index_shape, &st, |i, off| {
+        src[i] = off + index[i] * st_dim;
+    });
+    src
+}
+
 pub(crate) fn gather_backward(
     a: &Tensor,
     dim: usize,
@@ -363,7 +380,11 @@ impl Tensor {
     pub fn max_dim(&self, dim: usize, keepdim: bool) -> Tensor {
         check_dim(self, dim, "max_dim");
         #[cfg(feature = "cuda")]
-        crate::cuda::require_cpu(&[self], "max_dim");
+        if let Some(t) =
+            crate::cuda::ops::max_dim(self, dim, reduced_shape(self.shape(), dim, keepdim))
+        {
+            return t;
+        }
         let (vals, idx) = self.max_with_index(dim);
         Tensor::from_op(
             vals,
@@ -384,7 +405,9 @@ impl Tensor {
     pub fn argmax_dim(&self, dim: usize) -> Vec<usize> {
         check_dim(self, dim, "argmax_dim");
         #[cfg(feature = "cuda")]
-        crate::cuda::require_cpu(&[self], "argmax_dim");
+        if let Some(idx) = crate::cuda::ops::argmax_dim(self, dim) {
+            return idx;
+        }
         self.max_with_index(dim).1
     }
 
@@ -484,8 +507,6 @@ impl Tensor {
     /// If `dim` is out of range or an index is `>= self.shape()[dim]`.
     pub fn index_select(&self, dim: usize, index: &[usize]) -> Tensor {
         check_dim(self, dim, "index_select");
-        #[cfg(feature = "cuda")]
-        crate::cuda::require_cpu(&[self], "index_select");
         let (outer, n, inner) = split_at_dim(self.shape(), dim);
         for &i in index {
             assert!(
@@ -498,6 +519,11 @@ impl Tensor {
         if let Err(e) = checked_numel(&shape) {
             panic!("index_select: {e}");
         }
+        #[cfg(feature = "cuda")]
+        let shape = match crate::cuda::ops::index_select(self, dim, index, shape) {
+            Ok(t) => return t,
+            Err(shape) => shape,
+        };
         let x = self.data();
         let mut out = Vec::with_capacity(outer * index.len() * inner);
         for o in 0..outer {
@@ -530,8 +556,6 @@ impl Tensor {
     /// `>= self.shape()[dim]`.
     pub fn gather(&self, dim: usize, index: &[usize], index_shape: &[usize]) -> Tensor {
         check_dim(self, dim, "gather");
-        #[cfg(feature = "cuda")]
-        crate::cuda::require_cpu(&[self], "gather");
         let s = self.shape();
         assert_eq!(
             index_shape.len(),
@@ -557,6 +581,13 @@ impl Tensor {
                 i < n,
                 "gather: index {i} out of range for dim {dim} of size {n}"
             );
+        }
+        #[cfg(feature = "cuda")]
+        if self.device().is_cuda() {
+            let sources = gather_sources(s, dim, index, index_shape);
+            if let Some(t) = crate::cuda::ops::gather(self, dim, index, index_shape, &sources) {
+                return t;
+            }
         }
         let (st, st_dim) = gather_strides(s, dim);
         let x = self.data();

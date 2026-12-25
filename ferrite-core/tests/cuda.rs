@@ -521,10 +521,194 @@ fn mixing_devices_in_an_op_panics() {
     let _ = a.add(&b);
 }
 
+/// The ops that were CPU-only until M7 step 3. Gradients are scattered back with repeated
+/// indices, so the sums are exercised; values are copies, so everything is bit-exact.
 #[test]
-#[should_panic(expected = "not implemented on the GPU")]
-fn ops_without_a_gpu_kernel_say_so() {
-    let _ = randn(&[2, 3], 1).to(GPU).max_dim(1, false);
+fn max_dim_index_select_and_gather() {
+    let cases: [(&[usize], usize); 3] = [(&[5, 7], 1), (&[4, 6, 3], 1), (&[3, 4, 5], 0)];
+    for (k, (shape, dim)) in cases.into_iter().enumerate() {
+        let x = randn(shape, 200 + k as u64);
+        for keep in [false, true] {
+            parity(
+                &format!("max_dim {shape:?} d{dim} keep={keep}"),
+                std::slice::from_ref(&x),
+                1e-6,
+                1e-6,
+                &|t| t[0].max_dim(dim, keep),
+            );
+        }
+        assert_eq!(
+            x.to(GPU).argmax_dim(dim),
+            x.argmax_dim(dim),
+            "argmax {shape:?}"
+        );
+    }
+    // ties and NaN follow the CPU rule (first maximum, first NaN)
+    let tied = Tensor::from_vec(
+        vec![
+            1.0,
+            3.0,
+            3.0,
+            0.0,
+            f32::NAN,
+            2.0,
+            f32::NAN,
+            5.0,
+            -0.0,
+            0.0,
+            -1.0,
+            0.0,
+        ],
+        &[3, 4],
+    );
+    assert_eq!(tied.to(GPU).argmax_dim(1), tied.argmax_dim(1));
+    assert_eq!(tied.to(GPU).argmax_dim(0), tied.argmax_dim(0));
+    let (g, c) = (
+        tied.to(GPU).max_dim(1, false).to_vec(),
+        tied.max_dim(1, false).to_vec(),
+    );
+    assert!(
+        g.iter()
+            .zip(&c)
+            .all(|(a, b)| a == b || (a.is_nan() && b.is_nan()))
+    );
+
+    let x = randn(&[5, 3], 210);
+    parity(
+        "index_select d0 repeated",
+        std::slice::from_ref(&x),
+        1e-6,
+        1e-6,
+        &|t| t[0].index_select(0, &[4, 0, 4, 2, 4]),
+    );
+    let y = randn(&[2, 6, 3], 211);
+    parity(
+        "index_select d1",
+        std::slice::from_ref(&y),
+        1e-6,
+        1e-6,
+        &|t| t[0].index_select(1, &[5, 1, 1]),
+    );
+    parity(
+        "index_select d2",
+        std::slice::from_ref(&y),
+        1e-6,
+        1e-6,
+        &|t| t[0].index_select(2, &[2, 2, 0, 1]),
+    );
+    let big = randn(&[1000, 64], 212);
+    let ids: Vec<usize> = (0..300).map(|i| (i * 37) % 1000).collect();
+    parity("index_select [1000,64] d0", &[big], 1e-6, 1e-6, &|t| {
+        t[0].index_select(0, &ids)
+    });
+    let z = randn(&[3, 4], 213);
+    parity("gather d1", std::slice::from_ref(&z), 1e-6, 1e-6, &|t| {
+        t[0].gather(1, &[3, 3, 0, 1, 2, 2, 0, 0, 1, 3, 3, 3], &[3, 4])
+    });
+    let w = randn(&[4, 3], 214);
+    parity("gather d0 smaller", &[w], 1e-6, 1e-6, &|t| {
+        t[0].gather(0, &[3, 0, 3, 1, 1, 2], &[3, 2])
+    });
+    let v = randn(&[2, 5, 3], 215);
+    parity("gather 3-d d1", &[v], 1e-6, 1e-6, &|t| {
+        t[0].gather(1, &[4, 4, 0, 1, 1, 1, 2, 3, 4, 0, 0, 0], &[2, 2, 3])
+    });
+    // empty selections
+    let e = randn(&[2, 3], 216).to(GPU);
+    assert_eq!(e.index_select(1, &[]).shape(), &[2, 0]);
+    assert_eq!(e.gather(0, &[], &[0, 3]).shape(), &[0, 3]);
+    assert_eq!(
+        Tensor::zeros(&[0, 3]).to(GPU).max_dim(1, false).shape(),
+        &[0]
+    );
+}
+
+#[test]
+#[should_panic(expected = "has size 0")]
+fn max_over_an_empty_dim_panics_on_gpu() {
+    let _ = Tensor::zeros(&[3, 0]).to(GPU).max_dim(1, false);
+}
+
+/// The fused AdamW update on a GPU against the same call on the CPU, over several steps with
+/// changing gradients and bias corrections: bit-identical.
+#[test]
+fn fused_adamw_matches_the_cpu_update() {
+    use ferrite_core::AdamWHyper;
+    let n = 4099;
+    let w0 = randn(&[n], 300);
+    let wc = w0.detach();
+    let wg = w0.to(GPU);
+    let (mc, vc) = (Tensor::zeros(&[n]), Tensor::zeros(&[n]));
+    let (mg, vg) = (mc.to(GPU), vc.to(GPU));
+    for t in 1..=6 {
+        let g = randn(&[n], 300 + t).to_vec();
+        wc.set_grad(g.clone());
+        wg.set_grad(g);
+        let h = AdamWHyper {
+            lr: 3e-3,
+            beta1: 0.9,
+            beta2: 0.95,
+            eps: 1e-8,
+            weight_decay: 0.1,
+            bc1: 1.0 - 0.9f32.powi(t as i32),
+            bc2: 1.0 - 0.95f32.powi(t as i32),
+        };
+        let before = wg.version();
+        wc.adamw_update(&mc, &vc, &h);
+        wg.adamw_update(&mg, &vg, &h);
+        assert_eq!(wg.version(), before + 1);
+    }
+    assert_eq!(wg.to_vec(), wc.to_vec(), "weights");
+    assert_eq!(mg.to_vec(), mc.to_vec(), "m");
+    assert_eq!(vg.to_vec(), vc.to_vec(), "v");
+}
+
+#[test]
+fn gradient_norms_and_scaling_on_gpu() {
+    let shapes: [&[usize]; 4] = [&[1], &[33, 17], &[0, 4], &[1 << 18]];
+    let cpu: Vec<Tensor> = shapes
+        .iter()
+        .enumerate()
+        .map(|(i, s)| leaf_on(&randn(s, 400 + i as u64), Device::Cpu))
+        .collect();
+    let gpu: Vec<Tensor> = cpu.iter().map(|t| leaf_on(t, GPU)).collect();
+    let no_grad_yet = leaf_on(&randn(&[3], 499), GPU);
+    for (c, g) in cpu.iter().zip(&gpu) {
+        let gr = randn(c.shape(), c.numel() as u64 + 1).to_vec();
+        c.set_grad(gr.clone());
+        g.set_grad(gr);
+    }
+    assert!(gpu[0].has_grad() && !no_grad_yet.has_grad());
+    let gl: Vec<&Tensor> = gpu.iter().chain(std::iter::once(&no_grad_yet)).collect();
+    let cl: Vec<&Tensor> = cpu.iter().collect();
+    let want = ferrite_core::grad_squared_norms(&cl);
+    let got = ferrite_core::grad_squared_norms(&gl);
+    assert_eq!(got.len(), want.len() + 1);
+    assert_eq!(got[want.len()], None, "a tensor without a gradient");
+    for (i, (g, w)) in got.iter().zip(&want).enumerate() {
+        let (g, w) = (g.unwrap(), w.unwrap());
+        assert!(
+            (g - w).abs() <= 1e-10 * w.max(1.0),
+            "tensor {i}: {g} vs {w}"
+        );
+    }
+    // a NaN and an infinity come through as non-finite sums
+    let mut bad = gpu[1].grad().unwrap();
+    bad[5] = f32::NAN;
+    gpu[1].set_grad(bad);
+    let mut inf = gpu[3].grad().unwrap();
+    inf[0] = f32::INFINITY;
+    gpu[3].set_grad(inf);
+    let got = ferrite_core::grad_squared_norms(&gl);
+    assert!(got[1].unwrap().is_nan() && got[3].unwrap() == f64::INFINITY);
+    assert!(got[0].unwrap().is_finite());
+    // scaling in place is the CPU product
+    let s = 0.123f32;
+    cpu[0].scale_grad(s);
+    gpu[0].scale_grad(s);
+    no_grad_yet.scale_grad(s); // no gradient: a no-op
+    assert_eq!(gpu[0].grad().unwrap(), cpu[0].grad().unwrap());
+    assert!(!no_grad_yet.has_grad());
 }
 
 #[test]
@@ -584,4 +768,13 @@ fn empty_tensors_on_gpu() {
     let l = leaf_on(&Tensor::zeros(&[0, 4]), GPU);
     l.sum().backward();
     assert_eq!(l.grad().unwrap(), Vec::<f32>::new());
+}
+
+/// Running out of device memory inside an op panics with the op, the CUDA error, the size asked
+/// for and what the driver had left (2^34 floats = 64 GiB, more than any GPU this runs on).
+#[test]
+#[should_panic(expected = "requested 17179869184 f32 (65536.0 MiB) on cuda:0")]
+fn out_of_memory_in_an_op_says_how_much() {
+    let x = Tensor::from_vec(vec![1.0; 1 << 4], &[1 << 4]).to(Device::Cuda(0));
+    let _ = x.repeat_interleave(0, 1 << 30);
 }

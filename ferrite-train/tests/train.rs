@@ -511,3 +511,189 @@ fn gradient_accumulation_matches_one_big_batch() {
         assert!(max_rel < 1e-3, "max rel grad diff {max_rel}");
     }
 }
+
+/// Without the `cuda` feature, `--device cuda` is refused with a message saying how to build
+/// with CUDA, not a panic.
+#[cfg(not(feature = "cuda"))]
+#[test]
+fn device_cuda_without_the_feature_is_a_clear_error() {
+    let dir = tmp("nocuda");
+    let ds = dataset(&dir);
+    let out = dir.join("run");
+    let mut a = train_args(ds.to_str().unwrap(), out.to_str().unwrap());
+    a.extend(["--device", "cuda"]);
+    let e = fails(&a);
+    assert!(e.contains("--features cuda"), "{e}");
+}
+
+/// `--device cuda` (needs a GPU): the run trains on the GPU (loss falls), a run killed and
+/// resumed on the GPU is bit-identical to one that never stopped (checkpoint files, logged
+/// losses, samples), a GPU checkpoint resumes on the CPU and a CPU checkpoint on the GPU, and
+/// `generate` reads a GPU run's checkpoint.
+#[cfg(feature = "cuda")]
+#[test]
+fn cli_gpu_training_resumes_bit_identically_and_across_devices() {
+    let dir = tmp("gpu");
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let gpu_args = |out: &Path| {
+        let mut a: Vec<String> = train_args(ds, out.to_str().unwrap())
+            .into_iter()
+            .map(String::from)
+            .collect();
+        a.extend(["--device".into(), "cuda".into()]);
+        a
+    };
+    let run_s = |a: &[String]| ok(&a.iter().map(String::as_str).collect::<Vec<_>>());
+    let (full, cut) = (dir.join("full"), dir.join("cut"));
+
+    let out = run_s(&gpu_args(&full));
+    assert!(out.contains("on cuda:0"), "{out}");
+    let mut a = gpu_args(&cut);
+    a.extend(["--stop-after".into(), "6".into()]);
+    run_s(&a);
+    let out = run_s(&gpu_args(&cut));
+    assert!(
+        out.contains("resumed from") && out.contains("at step 4"),
+        "{out}"
+    );
+    for f in ["ckpt.safetensors", "best.safetensors"] {
+        assert!(
+            fs::read(full.join(f)).unwrap() == fs::read(cut.join(f)).unwrap(),
+            "{f} differs between the uninterrupted and the resumed GPU run"
+        );
+    }
+    let (lf, lc) = (deterministic_log(&full), deterministic_log(&cut));
+    assert_eq!(lf, lc);
+    assert_eq!(
+        fs::read_to_string(full.join("samples.txt")).unwrap(),
+        fs::read_to_string(cut.join("samples.txt")).unwrap()
+    );
+    let val = |l: &str| l.split(',').nth(3).unwrap().parse::<f32>().unwrap();
+    assert!(val(&lf[1]) > val(&lf[7]) + 0.3, "{lf:?}");
+
+    // the same run on the CPU ends close to the GPU run (rounding differs, the trajectory not)
+    let cpu = dir.join("cpu");
+    ok(&train_args(ds, cpu.to_str().unwrap()));
+    let lcpu = deterministic_log(&cpu);
+    let last = |l: &[String]| val(&l[7]);
+    assert!(
+        (last(&lcpu) - last(&lf)).abs() < 0.02,
+        "final val loss cpu {} vs gpu {}",
+        last(&lcpu),
+        last(&lf)
+    );
+
+    // a GPU checkpoint (step 8) continues on the CPU, and a CPU checkpoint on the GPU
+    let g2c = dir.join("g2c");
+    let mut a = gpu_args(&g2c);
+    a.extend(["--stop-after".into(), "8".into()]);
+    run_s(&a);
+    let out = ok(&train_args(ds, g2c.to_str().unwrap()));
+    assert!(out.contains("resumed from"), "{out}");
+    assert!(out.contains("on cpu"), "{out}");
+    let c2g = dir.join("c2g");
+    let mut a = train_args(ds, c2g.to_str().unwrap());
+    a.extend(["--stop-after", "8"]);
+    ok(&a);
+    let out = run_s(&gpu_args(&c2g));
+    assert!(
+        out.contains("resumed from") && out.contains("on cuda:0"),
+        "{out}"
+    );
+    for d in [&g2c, &c2g] {
+        let l = deterministic_log(d);
+        assert_eq!(l.len(), lf.len(), "{d:?}: {l:?}");
+        assert!(
+            (last(&l) - last(&lf)).abs() < 0.02,
+            "{d:?}: {l:?} vs {lf:?}"
+        );
+    }
+
+    // generate (CPU) from the GPU run
+    let out = ok(&[
+        "generate",
+        "--run",
+        full.to_str().unwrap(),
+        "--tokens",
+        "12",
+        "--prompt",
+        "Once upon",
+    ]);
+    assert!(out.starts_with("Once upon"), "{out}");
+}
+
+#[test]
+fn train_tokenizer_extra_special_tokens() {
+    let dir = tmp("specials");
+    let mut text = String::new();
+    for i in 0..200 {
+        text.push_str(&format!(
+            "def f{i}(x):\n    if x:\n        return x + {i}\n    return 0\n"
+        ));
+        text.push_str(EOT);
+    }
+    let corpus = dir.join("code.txt");
+    fs::write(&corpus, &text).unwrap();
+    let c = corpus.to_str().unwrap();
+    let tok = dir.join("tok.json");
+    let fim = "<|fim_prefix|>,<|fim_middle|>,<|fim_suffix|>";
+    let out = ok(&[
+        "train-tokenizer",
+        "--input",
+        c,
+        "--vocab-size",
+        "300",
+        "--special-tokens",
+        fim,
+        "--out",
+        tok.to_str().unwrap(),
+    ]);
+    assert!(out.contains("trained vocab 300 (40 merges)"), "{out}");
+    let t = ferrite_tok::Tokenizer::load(&tok).unwrap();
+    // <|endoftext|> stays first, the extra tokens follow in the order given, all after the merges
+    for (i, s) in [EOT, "<|fim_prefix|>", "<|fim_middle|>", "<|fim_suffix|>"]
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(t.special_token_id(s), Some(296 + i as u32), "{s}");
+    }
+    let ids = t.encode("<|fim_prefix|>def<|fim_suffix|>x<|fim_middle|>");
+    assert_eq!(ids[0], 297);
+    assert!(ids.contains(&299) && ids.contains(&298), "{ids:?}");
+    // the dataset builder still uses <|endoftext|> as EOS with such a tokenizer
+    let ds = dir.join("ds");
+    ok(&[
+        "tokenize",
+        "--tokenizer",
+        tok.to_str().unwrap(),
+        "--input",
+        c,
+        "--val-every",
+        "10",
+        "--out",
+        ds.to_str().unwrap(),
+    ]);
+    let out = ok(&["inspect", ds.to_str().unwrap()]);
+    assert!(out.contains("eos Some(296)"), "{out}");
+    // bad lists are errors, not panics
+    for (list, msg) in [
+        ("<|a|>,,<|b|>", "empty token"),
+        ("<|a|>,<|a|>", "listed twice"),
+        (EOT, "listed twice"),
+    ] {
+        let e = fails(&[
+            "train-tokenizer",
+            "--input",
+            c,
+            "--vocab-size",
+            "300",
+            "--special-tokens",
+            list,
+            "--out",
+            dir.join("bad.json").to_str().unwrap(),
+        ]);
+        assert!(e.contains(msg), "{list}: {e}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
