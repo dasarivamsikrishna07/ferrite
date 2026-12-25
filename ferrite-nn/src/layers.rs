@@ -10,7 +10,7 @@
 //!
 //! | layer                     | parameters                         |
 //! |---------------------------|------------------------------------|
-//! | [`Linear`]                | `w` `[in, out]`, `b` `[out]` (optional) |
+//! | [`Linear`]                | `w` `[in, out]`, `b` `[out]` (optional), LoRA adapters `lora_*` (see [`crate::lora`]) |
 //! | [`Embedding`]             | `weight` `[n, dim]`                |
 //! | [`LayerNorm`]             | `w`, `b` `[dim]`                   |
 //! | [`RmsNorm`]               | `w` `[dim]`                        |
@@ -21,6 +21,7 @@
 use ferrite_core::Tensor;
 
 use crate::gpt::{Mlp, Norm};
+use crate::lora::LoraAdapter;
 use crate::module::{Module, visit_child};
 
 /// The epsilon GPT-2 and this crate use for both norms.
@@ -32,10 +33,15 @@ fn param(t: Tensor) -> Tensor {
 
 // ---- Linear ---------------------------------------------------------------------------------
 
-/// `y = x @ w + b` with `w` `[in, out]` and an optional bias `[out]`.
+/// `y = x @ w + b` with `w` `[in, out]` and an optional bias `[out]`, plus the low-rank updates
+/// of any LoRA adapters attached to it (none by default; see [`crate::lora`]).
 pub struct Linear {
     pub w: Tensor,
     pub b: Option<Tensor>,
+    /// LoRA adapters, each writing a block of output columns. Empty unless
+    /// [`Linear::add_adapter`] (or [`Gpt::add_lora`](crate::Gpt::add_lora)) attached some; with
+    /// none, [`Linear::forward`] is exactly `x @ w + b`.
+    pub lora: Vec<LoraAdapter>,
 }
 
 impl Linear {
@@ -44,6 +50,7 @@ impl Linear {
         Linear {
             w: param(Tensor::randn(&[in_features, out_features], std, seed)),
             b: bias.then(|| param(Tensor::zeros(&[out_features]))),
+            lora: Vec::new(),
         }
     }
 
@@ -68,7 +75,11 @@ impl Linear {
                 w.shape()
             );
         }
-        Linear { w, b }
+        Linear {
+            w,
+            b,
+            lora: Vec::new(),
+        }
     }
 
     pub fn in_features(&self) -> usize {
@@ -79,11 +90,16 @@ impl Linear {
         self.w.shape()[1]
     }
 
-    /// `x [.., in] -> [.., out]`.
+    /// `x [.., in] -> [.., out]`: `x @ w + b`, plus `scaling · dropout(x) @ A @ B` for every
+    /// attached adapter that is not merged into `w` (see [`crate::lora`]).
     pub fn forward(&self, x: &Tensor) -> Tensor {
         let y = x.matmul(&self.w);
-        match &self.b {
+        let y = match &self.b {
             Some(b) => y.add(b),
+            None => y,
+        };
+        match crate::lora::adapter_delta(self, x) {
+            Some(d) => y.add(&d),
             None => y,
         }
     }
@@ -94,6 +110,10 @@ impl Module for Linear {
         f("w", &self.w);
         if let Some(b) = &self.b {
             f("b", b);
+        }
+        for a in &self.lora {
+            f(&a.a_name(), &a.a);
+            f(&a.b_name(), &a.b);
         }
     }
 }

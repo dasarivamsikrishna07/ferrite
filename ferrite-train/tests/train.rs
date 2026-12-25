@@ -256,6 +256,69 @@ fn cli_resume_is_bit_identical() {
         "10",
     ]);
     assert_eq!(g1, g2, "sampling is deterministic for a seed");
+
+    // M10 sampling flags: --stream prints the same text; --prompt-file batches prompts, line i
+    // sampling like a single prompt with seed + i
+    let ck_s = ck.to_str().unwrap();
+    let gen_args = |extra: &[&str]| {
+        let mut a = vec![
+            "generate",
+            "--ckpt",
+            ck_s,
+            "--tokens",
+            "16",
+            "--top-p",
+            "0.9",
+            "--repetition-penalty",
+            "1.2",
+        ];
+        a.extend_from_slice(extra);
+        ok(&a)
+    };
+    let single = gen_args(&["--prompt", "Once upon", "--seed", "4"]);
+    assert!(single.starts_with("Once upon"), "{single}");
+    assert_eq!(
+        gen_args(&["--prompt", "Once upon", "--seed", "4", "--stream"]),
+        single
+    );
+    let second = gen_args(&["--prompt", "The cat", "--seed", "5"]);
+    let prompts = dir.join("prompts.txt");
+    fs::write(&prompts, "Once upon\n\nThe cat\n").unwrap();
+    let batch = gen_args(&["--prompt-file", prompts.to_str().unwrap(), "--seed", "4"]);
+    assert_eq!(
+        batch,
+        format!("=== 0 ===\n{single}=== 1 ===\n{second}"),
+        "batched rows equal single-prompt runs"
+    );
+    // greedy ignores the seed; the defaults (no top-p, no penalty) are the old sampler
+    let greedy = |seed: &str| {
+        ok(&[
+            "generate",
+            "--ckpt",
+            ck_s,
+            "--tokens",
+            "12",
+            "--temperature",
+            "0",
+            "--seed",
+            seed,
+        ])
+    };
+    assert_eq!(greedy("1"), greedy("2"));
+    let e = fails(&["generate", "--ckpt", ck_s, "--top-p", "0"]);
+    assert!(e.contains("top_p must be in (0, 1]"), "{e}");
+    let e = fails(&["generate", "--ckpt", ck_s, "--stop-ids", "1,x"]);
+    assert!(e.contains("comma-separated token ids"), "{e}");
+    let e = fails(&[
+        "generate",
+        "--ckpt",
+        ck_s,
+        "--prompt",
+        "a",
+        "--prompt-file",
+        prompts.to_str().unwrap(),
+    ]);
+    assert!(e.contains("not both"), "{e}");
     // the wrong tokenizer is refused
     let other = dir.join("other.json");
     ok(&[

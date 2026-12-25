@@ -1,0 +1,1 @@
+/usr/bin/python3 /tmp/ferrite/benchmarks/pytorch_bench.py --attn math --bench sgemm --n 1024 --warmup 3 --reps 20 --out /kaggle/working/results/2026-12-25-kaggle-cpu/raw/pytorch__sgemm1024.json

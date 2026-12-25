@@ -121,6 +121,7 @@ dependencies = [
  "ferrite-nn",
  "ferrite-tok",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]

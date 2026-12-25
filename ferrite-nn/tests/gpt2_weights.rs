@@ -14,7 +14,7 @@
 use std::path::PathBuf;
 
 use ferrite_core::safetensors::SafeTensors;
-use ferrite_nn::{Gpt, KvCache};
+use ferrite_nn::{Gpt, KvCache, SamplingConfig};
 
 fn manifest() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -143,6 +143,18 @@ fn gpt2_124m_matches_hugging_face() {
     let margins = g.values("greedy_margin").unwrap();
     let got = model.generate(&ids, want.len(), 0.0, 1, 0);
     let got = &got[t..];
+    // the batched path (with a second, shorter row so the rows are ragged) gives the same tokens
+    let batch = model
+        .generate_batch(
+            &[ids.clone(), ids[..t / 2].to_vec()],
+            &SamplingConfig::greedy(want.len()),
+        )
+        .unwrap();
+    assert_eq!(
+        batch[0].tokens, got,
+        "batched greedy vs single-sequence greedy"
+    );
+    eprintln!("batched greedy: row 0 identical to single-sequence greedy");
     match got.iter().zip(&want).position(|(a, b)| a != b) {
         None => eprintln!(
             "greedy: all {} tokens identical to Hugging Face",
