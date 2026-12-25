@@ -35,7 +35,8 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
 | Backend | CUDA / GPU | **Partial** (M7 step 1): `ferrite-cuda` kernels and SGEMM verified against the CPU on a T4; not yet used by autograd or training | `ferrite-cuda/tests/parity.rs` on Kaggle; see M7 below |
 | Precision | FP16 / mixed precision | Missing | |
-| PEFT | LoRA and others | Missing | |
+| PEFT | LoRA and RSLoRA adapters (column blocks for fused qkv), merge/unmerge, adapter-only checkpoints, loss-masked SFT, `ferrite-train finetune` / `merge` | **Verified** (M9 part 1, 2026-12-25) | `ferrite-nn/tests/lora.rs` (13 tests), `ferrite-train/tests/finetune.rs` (3 end-to-end); no PyTorch PEFT golden yet |
+| PEFT | QLoRA, DoRA, full fine-tuning | Missing | |
 | Quantization | any | Missing | |
 | Benchmarks | Ferrite vs Candle / Burn / PyTorch (CPU) | **Verified** (M6, 2026-12-25) | `benchmarks/results/2026-12-25-kaggle-cpu/`; all frameworks reproduce the PyTorch loss to 1.4e-6 or better on shared weights |
 
@@ -54,6 +55,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-25 | Kaggle T4, `2114a6f` | `cargo test -p ferrite-cuda --features cuda --release --locked` | **15 passed** (6 unit + 9 GPU parity) |
 | 2026-12-25 | main after merging M4 and M7 step 1 (`8bda294`) | `cargo test --workspace --release --locked --offline` | **184 passed, 1 ignored**; fmt, clippy and rustdoc `-D warnings` clean |
 | 2026-12-25 | M10 part 1, `0860b6b` (Kaggle CPU, 4 threads; CI steps mirrored) | `cargo test --workspace --release --locked` | **200 passed, 1 ignored**; GPT-2 weights test run separately: passed (max error 3.815e-4); fmt, clippy, rustdoc `-D warnings` clean |
+| 2026-12-25 | M9 part 1 merged with main, `f7b726a` (Kaggle CPU; CI steps mirrored) | `cargo test --workspace --release --locked` | **222 passed, 1 ignored**; fmt, clippy, rustdoc `-D warnings` clean |
 
 ## Completed tasks
 
@@ -190,6 +192,14 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Measured:** f32 SGEMM at 4.2–5.0 TFLOP/s (2048³: 4,241 GFLOP/s, against 22 GFLOP/s for Ferrite's CPU kernel on the same 4-vCPU machine) and `add` at 230 GB/s. Softmax and LayerNorm are well below bandwidth (84 and 65 GB/s). Full tables are in §7.1.
 - **GPU time used:** three short T4 sessions (a library probe, then two test-and-benchmark runs of about 130 s of script time each), well under 0.5 GPU-hours.
 - **Not done:** device tensors in autograd. The design is in [guide/07-gpu.md §7.2](guide/07-gpu.md), marked planned. fp16 is M8.
+
+### M9 part 1, LoRA and SFT (2026-12-25, `461a97d`..`f7b726a`)
+- **Adapters** (`ferrite-nn/src/lora.rs`): `LoraConfig` (rank, alpha, dropout, RSLoRA scaling alpha/sqrt(r), targets, seed). B starts at zero, so the adapted model equals the base at step 0 (bit-identical logits, tested for GPT-2, Llama and GQA). Targets `q,k,v,qkv,o,fc,gate,up,down` and groups `attn,mlp,all`; q/k/v adapt column blocks of the fused qkv matrix. `Gpt::add_lora` freezes every base parameter; only adapters reach AdamW.
+- **Merge and files:** merge/unmerge into base weights (merged equals unmerged within rel 1e-5), adapter-only safetensors with optional AdamW state (round trip bit-identical), `remove_lora(merge)` for a plain checkpoint. KV cache and batched KV cache apply unmerged adapters.
+- **SFT** (`sft.rs`): prompt and padding positions masked with `IGNORE_INDEX`; `Gpt::loss_masked` equals a manual loss over the supervised subset.
+- **CLI:** `ferrite-train finetune` (JSONL prompt/response data, ferrite or Hugging Face GPT-2 base, resumable bit-identically), `ferrite-train merge`, `generate --adapter`. Toy end-to-end run: validation loss 7.497 to 4.830 in 16 steps.
+- **Limits:** no PyTorch PEFT golden (adapter math checked by hand values and finite differences instead); no QLoRA/DoRA, no example packing, no full fine-tuning; fine-tuning quality on a real task not yet measured.
+- **Logs:** `C:\Users\dasari\audit\kaggle\m9\final\`. Guide: `docs/guide/10-peft.md`.
 
 ### M6, CPU benchmark harness (2026-12-25)
 - **Harness:** `benchmarks/` is a separate Cargo workspace (excluded from the main one) with Ferrite, Candle 0.11.1 and Burn 0.22.1 (Flex and NdArray backends) binaries, `pytorch_bench.py` (torch 2.11.0+cpu) and a driver `run_all.py` that writes raw JSON, `results.json` and `summary.md`.

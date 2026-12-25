@@ -14,7 +14,7 @@ status lives in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 | M6 | Benchmark harness: JSON results; Ferrite vs PyTorch / Candle / Burn on CPU | **Done** (2026-12-25): `benchmarks/` workspace, one Kaggle CPU session, all five frameworks share weights and inputs; results in `benchmarks/results/2026-12-25-kaggle-cpu/` | M2 |
 | M7 | CUDA backend: device storage, cuBLAS, FP32 kernels, CPU/GPU parity on a real T4 | **In progress**: step 1 (ferrite-cuda: buffers, streams, NVRTC kernels, SGEMM, parity on a T4) committed on branch `m7-cuda`; autograd integration next | M2 |
 | M8 | FP16 with FP32 master weights, loss scaling; 20–30M SLM on a T4 | Planned (T4 needed) | M7 |
-| M9 | PEFT: SFT, LoRA, RSLoRA, then QLoRA (after quantization), DoRA | Planned | M3, M4 |
+| M9 | PEFT: SFT, LoRA, RSLoRA, then QLoRA (after quantization), DoRA | **Part 1 done** (`f7b726a`, 222 tests on Kaggle): LoRA, RSLoRA, SFT, finetune/merge CLI. QLoRA and DoRA later | M3, M4 |
 | M10 | Inference: top-p, repetition penalty, EOS, streaming, batched KV cache; INT8/INT4 | **Part 1 done** (`0860b6b`, 200 tests on Kaggle): sampling, streaming, batched KV cache. INT8/INT4 next | M3 |
 | M11 | Research: MoE, Mamba/SSM (separate family), hybrids, with baselines and multi-seed ablations | Planned | M5, M7 |
 | M12 | CLI, serving, conversion, release engineering | Planned | M10 |
