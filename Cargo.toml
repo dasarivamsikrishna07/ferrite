@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["ferrite-core", "ferrite-nn", "ferrite-tok", "ferrite-data", "ferrite-train", "ferrite-cuda"]
+# benchmarks/ is its own workspace (Candle, Burn, PyTorch comparison, milestone M6)
+exclude = ["benchmarks"]
 
 [workspace.package]
 version = "0.1.0"

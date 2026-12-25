@@ -1,0 +1,11 @@
+[package]
+name = "bench-common"
+description = "Shared CLI parsing, timing and JSON output for the M6 framework benchmarks."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true

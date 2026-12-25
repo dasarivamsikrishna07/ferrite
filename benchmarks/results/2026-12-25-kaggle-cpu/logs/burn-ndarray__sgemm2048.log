@@ -1,0 +1,1 @@
+/tmp/ferrite/benchmarks/target/release/burn-bench --backend ndarray --bench sgemm --n 2048 --warmup 3 --reps 20 --out /kaggle/working/results/2026-12-25-kaggle-cpu/raw/burn-ndarray__sgemm2048.json

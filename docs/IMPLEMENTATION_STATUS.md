@@ -37,7 +37,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Precision | FP16 / mixed precision | Missing | |
 | PEFT | LoRA and others | Missing | |
 | Quantization | any | Missing | |
-| Benchmarks | Ferrite vs Candle / Burn / PyTorch | Missing | audit §12 (plan only) |
+| Benchmarks | Ferrite vs Candle / Burn / PyTorch (CPU) | **Verified** (M6, 2026-12-25) | `benchmarks/results/2026-12-25-kaggle-cpu/`; all frameworks reproduce the PyTorch loss to 1.4e-6 or better on shared weights |
 
 ## Test suite
 
@@ -190,6 +190,22 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Measured:** f32 SGEMM at 4.2–5.0 TFLOP/s (2048³: 4,241 GFLOP/s, against 22 GFLOP/s for Ferrite's CPU kernel on the same 4-vCPU machine) and `add` at 230 GB/s. Softmax and LayerNorm are well below bandwidth (84 and 65 GB/s). Full tables are in §7.1.
 - **GPU time used:** three short T4 sessions (a library probe, then two test-and-benchmark runs of about 130 s of script time each), well under 0.5 GPU-hours.
 - **Not done:** device tensors in autograd. The design is in [guide/07-gpu.md §7.2](guide/07-gpu.md), marked planned. fp16 is M8.
+
+### M6, CPU benchmark harness (2026-12-25)
+- **Harness:** `benchmarks/` is a separate Cargo workspace (excluded from the main one) with Ferrite, Candle 0.11.1 and Burn 0.22.1 (Flex and NdArray backends) binaries, `pytorch_bench.py` (torch 2.11.0+cpu) and a driver `run_all.py` that writes raw JSON, `results.json` and `summary.md`.
+- **Setup:** one Kaggle CPU session (Xeon @ 2.20 GHz, 4 vCPUs, AVX2/FMA), 4 threads for every framework. GPT-2-style model, 6 layers, width 256, 8 heads, ctx 256, vocab 4096, batch 8 (5,853,184 parameters), f32. Every framework loads the same safetensors weights and token batch.
+- **Correctness:** forward loss matches PyTorch (8.370071) within 9.5e-7 everywhere; the first 5 AdamW training losses match within 1.4e-6.
+- **Results (median):**
+
+| | Ferrite | Candle | Burn Flex | Burn NdArray | PyTorch |
+|---|---|---|---|---|---|
+| SGEMM 2048³, GFLOP/s | 29.8 | 109.1 | 96.9 | 98.3 | 129.2 |
+| Forward B=8 T=256, ms | 1,766.9 | 659.4 | 1,162.9 | 1,198.0 | 379.5 |
+| Training, tokens/s | 363 | 448 | 669 | 492 | 2,036 |
+| Peak memory, training, MiB | 1,018 | 1,710 | 865 | 923 | 906 |
+
+- **Reading:** Ferrite is slowest on this box. Its matmul runs at 23–32% of the others' GFLOP/s, which explains most of the forward gap; in training it is 1.23x behind Candle. Faster matmul kernels (packing, register-blocked SIMD micro-kernels) are the clear next performance task. Best-effort PyTorch with fused attention (separate table in the summary): forward 290.1 ms, training 2,041 tokens/s.
+- **Caveat:** Kaggle sessions vary by about 20% (an earlier discarded run measured different absolute numbers), so compare numbers only within one run.
 
 ### M10 part 1, inference (2026-12-25, `1ed3861`..`0860b6b`)
 - **Sampling** (`ferrite-nn/src/sampling.rs`): `SamplingConfig` (temperature, top-k, top-p, repetition penalty, max new tokens, stop tokens, seed) with validation. Order follows Hugging Face: penalty, greedy if temperature <= 0, top-k, temperature, top-p, draw. Seeded xorshift RNG, values pinned by a test.
