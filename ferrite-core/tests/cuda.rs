@@ -131,12 +131,15 @@ fn elementwise_ops_with_broadcasting() {
     }
 }
 
+/// (name, input, atol, op)
+type UnaryCase<'a> = (&'a str, &'a Tensor, f32, &'a dyn Fn(&[Tensor]) -> Tensor);
+
 #[test]
 fn unary_ops() {
     let x = randn(&[7, 13], 3);
     let wide = map(&randn(&[1000], 4), |v| 4.0 * v);
     let pos = map(&randn(&[7, 13], 5), |v| v.abs() + 0.1);
-    let cases: &[(&str, &Tensor, f32, &dyn Fn(&[Tensor]) -> Tensor)] = &[
+    let cases: &[UnaryCase] = &[
         ("exp", &x, 1e-6, &|t| t[0].exp()),
         ("log", &pos, 1e-6, &|t| t[0].log()),
         ("relu", &x, 0.0, &|t| t[0].relu()),
