@@ -1,0 +1,3666 @@
+{
+ "schema": "ember-eval/1",
+ "run_id": "sanity-canonical-mbpp",
+ "date": "2026-12-25T14:12:36+00:00",
+ "benchmark": "mbpp",
+ "code": {
+  "git_commit": "f9bd08c",
+  "harness": "ferrite eval/ember_eval"
+ },
+ "dataset": {
+  "repo": "google-research-datasets/mbpp",
+  "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+  "split": "test",
+  "config": "sanitized",
+  "files": {
+   "sanitized/test-00000-of-00001.parquet": "e9e9efa2c0d59ef5e55537a9d126b8f875d5ac010a8d75628d76824884e15850"
+  },
+  "prompt_style": "zero-shot docstring with the first test (bigcode-evaluation-harness)",
+  "problems_file": "mbpp.jsonl",
+  "problems_sha256": "b5437f287b6b5857833f00663e7d80b2a909b29fa50b37b5e129a3fd059714be",
+  "n_problems": 257
+ },
+ "model": {
+  "kind": "sanity",
+  "id": "canonical-completions"
+ },
+ "generation": {
+  "n": 1,
+  "retruncate": false,
+  "note": "canonical completion for every problem, not truncated"
+ },
+ "generation_timing": {},
+ "execution": {
+  "timeout_s": 20.0,
+  "memory_limit_mb": 4096,
+  "cpu_limit_s": 21,
+  "rlimits": true,
+  "network_isolation": "none",
+  "workers": 4,
+  "python": "3.13.18",
+  "python_executable": "/usr/bin/python3",
+  "seconds": 16.6
+ },
+ "machine": {
+  "execution": {
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "threads": 4,
+   "gpu": null,
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39"
+  },
+  "generation": {}
+ },
+ "scores": {
+  "pass@1": 1.0,
+  "n_problems_scored": 257,
+  "n_problems_in_dataset": 257,
+  "n_problems_missing": 0,
+  "samples_per_problem": [
+   1
+  ],
+  "status_counts": {
+   "passed": 257
+  }
+ },
+ "missing_task_ids": [],
+ "problems": [
+  {
+   "task_id": "Mbpp/11",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def remove_Occ(s,ch): \n    for i in range(len(s)): \n        if (s[i] == ch): \n            s = s[0 : i] + s[i + 1:] \n            break\n    for i in range(len(s) - 1,-1,-1):  \n        if (s[i] == ch): \n            s = s[0 : i] + s[i + 1:] \n            break\n    return s "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/12",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sort_matrix(M):\n    result = sorted(M, key=sum)\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/14",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_Volume(l,b,h) : \n    return ((l * b * h) / 2) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/16",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef text_lowercase_underscore(text):\n        patterns = '^[a-z]+_[a-z]+$'\n        if re.search(patterns,  text):\n                return True\n        else:\n                return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/17",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def square_perimeter(a):\n  perimeter=4*a\n  return perimeter"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/18",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "NO_OF_CHARS = 256\ndef str_to_list(string): \n\ttemp = [] \n\tfor x in string: \n\t\ttemp.append(x) \n\treturn temp \ndef lst_to_string(List): \n\treturn ''.join(List) \ndef get_char_count_array(string): \n\tcount = [0] * NO_OF_CHARS \n\tfor i in string: \n\t\tcount[ord(i)] += 1\n\treturn count \ndef remove_dirty_chars(string, second_string): \n\tcount = get_char_count_array(second_string) \n\tip_ind = 0\n\tres_ind = 0\n\ttemp = '' \n\tstr_list = str_to_list(string) \n\twhile ip_ind != len(str_list): \n\t\ttemp = str_list[ip_ind] \n\t\tif count[ord(temp)] == 0: \n\t\t\tstr_list[res_ind] = str_list[ip_ind] \n\t\t\tres_ind += 1\n\t\tip_ind+=1\n\treturn lst_to_string(str_list[0:res_ind]) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/19",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def test_duplicate(arraynums):\n    nums_set = set(arraynums)    \n    return len(arraynums) != len(nums_set)     "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/20",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_woodall(x): \n\tif (x % 2 == 0): \n\t\treturn False\n\tif (x == 1): \n\t\treturn True\n\tx = x + 1 \n\tp = 0\n\twhile (x % 2 == 0): \n\t\tx = x/2\n\t\tp = p + 1\n\t\tif (p == x): \n\t\t\treturn True\n\treturn False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/56",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def rev(num):    \n    rev_num = 0\n    while (num > 0):  \n        rev_num = (rev_num * 10 + num % 10) \n        num = num // 10  \n    return rev_num  \ndef check(n):    \n    return (2 * rev(n) == n + 1)  "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/57",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_Max_Num(arr) : \n    n = len(arr)\n    arr.sort(reverse = True) \n    num = arr[0] \n    for i in range(1,n) : \n        num = num * 10 + arr[i] \n    return num "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/58",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def opposite_Signs(x,y): \n    return ((x ^ y) < 0); "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/59",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_octagonal(n): \n\treturn 3 * n * n - 2 * n "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/61",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from collections import defaultdict\ndef count_Substrings(s):\n    n = len(s)\n    count,sum = 0,0\n    mp = defaultdict(lambda : 0)\n    mp[0] += 1\n    for i in range(n):\n        sum += ord(s[i]) - ord('0')\n        count += mp[sum - (i + 1)]\n        mp[sum - (i + 1)] += 1\n    return count"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/62",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def smallest_num(xs):\n  return min(xs)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/63",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_difference(test_list):\n  temp = [abs(b - a) for a, b in test_list]\n  res = max(temp)\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/64",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def subject_marks(subjectmarks):\n#subject_marks = [('English', 88), ('Science', 90), ('Maths', 97), ('Social sciences', 82)])\n subjectmarks.sort(key = lambda x: x[1])\n return subjectmarks"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/65",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def recursive_list_sum(data_list):\n\ttotal = 0\n\tfor element in data_list:\n\t\tif type(element) == type([]):\n\t\t\ttotal = total + recursive_list_sum(element)\n\t\telse:\n\t\t\ttotal = total + element\n\treturn total"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/66",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def pos_count(list):\n  pos_count= 0\n  for num in list: \n    if num >= 0: \n      pos_count += 1\n  return pos_count "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/67",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def bell_number(n):   \n    bell = [[0 for i in range(n+1)] for j in range(n+1)] \n    bell[0][0] = 1\n    for i in range(1, n+1): \n        bell[i][0] = bell[i-1][i-1]  \n        for j in range(1, i+1): \n            bell[i][j] = bell[i-1][j-1] + bell[i][j-1]   \n    return bell[n][0] "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/68",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_Monotonic(A): \n    return (all(A[i] <= A[i + 1] for i in range(len(A) - 1)) or\n            all(A[i] >= A[i + 1] for i in range(len(A) - 1))) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/69",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_sublist(l, s):\n\tsub_set = False\n\tif s == []:\n\t\tsub_set = True\n\telif s == l:\n\t\tsub_set = True\n\telif len(s) > len(l):\n\t\tsub_set = False\n\telse:\n\t\tfor i in range(len(l)):\n\t\t\tif l[i] == s[0]:\n\t\t\t\tn = 1\n\t\t\t\twhile (n < len(s)) and (l[i+n] == s[n]):\n\t\t\t\t\tn += 1\t\t\t\t\n\t\t\t\tif n == len(s):\n\t\t\t\t\tsub_set = True\n\treturn sub_set"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/70",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_equal_tuple(Input):\n  k = 0 if not Input else len(Input[0])\n  flag = 1\n  for tuple in Input:\n    if len(tuple) != k:\n      flag = 0\n      break\n  return flag\ndef get_equal(Input):\n  return find_equal_tuple(Input) == 1"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/71",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def comb_sort(nums):\n    shrink_fact = 1.3\n    gaps = len(nums)\n    swapped = True\n    i = 0\n    while gaps > 1 or swapped:\n        gaps = int(float(gaps) / shrink_fact)\n        swapped = False\n        i = 0\n        while gaps + i < len(nums):\n            if nums[i] > nums[i+gaps]:\n                nums[i], nums[i+gaps] = nums[i+gaps], nums[i]\n                swapped = True\n            i += 1\n    return nums"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/72",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def dif_Square(n): \n    if (n % 4 != 2): \n        return True\n    return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/74",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_samepatterns(colors, patterns):    \n    if len(colors) != len(patterns):\n        return False    \n    sdict = {}\n    pset = set()\n    sset = set()    \n    for i in range(len(patterns)):\n        pset.add(patterns[i])\n        sset.add(colors[i])\n        if patterns[i] not in sdict.keys():\n            sdict[patterns[i]] = []\n\n        keys = sdict[patterns[i]]\n        keys.append(colors[i])\n        sdict[patterns[i]] = keys\n\n    if len(pset) != len(sset):\n        return False   \n\n    for values in sdict.values():\n\n        for i in range(len(values) - 1):\n            if values[i] != values[i+1]:\n                return False\n\n    return True"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/75",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_tuples(test_list, K):\n  res = [sub for sub in test_list if all(ele % K == 0 for ele in sub)]\n  return res"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/77",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_Diff(n): \n    return (n % 11 == 0) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/79",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def word_len(s): \n    s = s.split(' ')   \n    for word in s:    \n        if len(word)%2!=0: \n            return True  \n        else:\n          return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/80",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def tetrahedral_number(n): \n\treturn (n * (n + 1) * (n + 2)) / 6"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/82",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math\ndef volume_sphere(r):\n  volume=(4/3)*math.pi*r*r*r\n  return volume"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/83",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def get_Char(strr):  \n    summ = 0\n    for i in range(len(strr)): \n        summ += (ord(strr[i]) - ord('a') + 1)  \n    if (summ % 26 == 0): \n        return ord('z') \n    else: \n        summ = summ % 26\n        return chr(ord('a') + summ - 1)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/84",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sequence(n): \n\tif n == 1 or n == 2: \n\t\treturn 1\n\telse: \n\t\treturn sequence(sequence(n-1)) + sequence(n-sequence(n-1))"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/85",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math\ndef surfacearea_sphere(r):\n  surfacearea=4*math.pi*r*r\n  return surfacearea"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/86",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def centered_hexagonal_number(n):\n  return 3 * n * (n - 1) + 1"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/87",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import collections as ct\ndef merge_dictionaries_three(dict1,dict2, dict3):\n    merged_dict = dict(ct.ChainMap({},dict1,dict2,dict3))\n    return merged_dict"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/88",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import collections\ndef freq_count(list1):\n  freq_count= collections.Counter(list1)\n  return freq_count"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/89",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def closest_num(N):\n  return (N - 1)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/90",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def len_log(list1):\n    max=len(list1[0])\n    for i in list1:\n        if len(i)>max:\n            max=len(i)\n    return max"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/91",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_substring(str1, sub_str):\n   if any(sub_str in s for s in str1):\n       return True\n   return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/92",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_undulating(n): \n\tn = str(n)\n\tif (len(n) <= 2): \n\t\treturn False\n\tfor i in range(2, len(n)): \n\t\tif (n[i - 2] != n[i]): \n\t\t\treturn False\n\treturn True"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/93",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def power(a,b):\n\tif b==0:\n\t\treturn 1\n\telif a==0:\n\t\treturn 0\n\telif b==1:\n\t\treturn a\n\telse:\n\t\treturn a*power(a,b-1)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/94",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from operator import itemgetter \ndef index_minimum(test_list):\n  res = min(test_list, key = itemgetter(1))[0]\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/95",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def Find_Min_Length(lst):  \n    minLength = min(len(x) for x in lst )\n    return minLength "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/96",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def divisor(n):\n  for i in range(n):\n    x = len([i for i in range(1,n+1) if not n % i])\n  return x"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/97",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def frequency_lists(list1):\n    list1 = [item for sublist in list1 for item in sublist]\n    dic_data = {}\n    for num in list1:\n        if num in dic_data.keys():\n            dic_data[num] += 1\n        else:\n            key = num\n            value = 1\n            dic_data[key] = value\n    return dic_data\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/98",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def multiply_num(numbers):  \n    total = 1\n    for x in numbers:\n        total *= x  \n    return total/len(numbers) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/99",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def decimal_to_binary(n): \n    return bin(n).replace(\"0b\",\"\") "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/100",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import sys\ndef next_smallest_palindrome(num):\n    numstr = str(num)\n    for i in range(num+1,sys.maxsize):\n        if str(i) == str(i)[::-1]:\n            return i"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/101",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def kth_element(arr, k):\n  n = len(arr)\n  for i in range(n):\n    for j in range(0, n-i-1):\n      if arr[j] > arr[j+1]:\n        arr[j], arr[j+1] == arr[j+1], arr[j]\n  return arr[k-1]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/102",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def snake_to_camel(word):\n        import re\n        return ''.join(x.capitalize() or '_' for x in word.split('_'))"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/103",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def eulerian_num(n, m): \n\tif (m >= n or n == 0): \n\t\treturn 0 \n\tif (m == 0): \n\t\treturn 1 \n\treturn ((n - m) * eulerian_num(n - 1, m - 1) +(m + 1) * eulerian_num(n - 1, m))"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/104",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sort_sublists(input_list):\n    result = [sorted(x, key = lambda x:x[0]) for x in input_list] \n    return result\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/105",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count(lst):   \n    return sum(lst) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/106",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def add_lists(test_list, test_tup):\n  res = tuple(list(test_tup) + test_list)\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/108",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import heapq\ndef merge_sorted_list(num1,num2,num3):\n  num1=sorted(num1)\n  num2=sorted(num2)\n  num3=sorted(num3)\n  result = heapq.merge(num1,num2,num3)\n  return list(result)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/109",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def odd_Equivalent(s,n): \n    count=0\n    for i in range(0,n): \n        if (s[i] == '1'): \n            count = count + 1\n    return count "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/111",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def common_in_nested_lists(nestedlist):\n    result = list(set.intersection(*map(set, nestedlist)))\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/113",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_integer(text):\n text = text.strip()\n if len(text) < 1:\n    return None\n else:\n     if all(text[i] in \"0123456789\" for i in range(len(text))):\n          return True\n     elif (text[0] in \"+-\") and \\\n         all(text[i] in \"0123456789\" for i in range(1,len(text))):\n         return True\n     else:\n        return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/115",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def empty_dit(list1):\n empty_dit=all(not d for d in list1)\n return empty_dit"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/116",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def tuple_to_int(nums):\n    result = int(''.join(map(str,nums)))\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/117",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def list_to_float(test_list):\n  res = []\n  for tup in test_list:\n    temp = []\n    for ele in tup:\n      if ele.isalpha():\n        temp.append(ele)\n      else:\n        temp.append(float(ele))\n    res.append((temp[0],temp[1])) \n  return res"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/118",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def string_to_list(string): \n    lst = list(string.split(\" \")) \n    return lst"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/119",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def search(arr):\n    n = len(arr)\n    XOR = 0\n    for i in range(n) :\n        XOR = XOR ^ arr[i]\n    return (XOR)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/120",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_product_tuple(list1):\n    result_max = max([abs(x * y) for x, y in list1] )\n    return result_max"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/123",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def amicable_numbers_sum(limit):\n    if not isinstance(limit, int):\n        return \"Input is not an integer!\"\n    if limit < 1:\n        return \"Input must be bigger than 0!\"\n    amicables = set()\n    for num in range(2, limit+1):\n        if num in amicables:\n            continue\n        sum_fact = sum([fact for fact in range(1, num) if num % fact == 0])\n        sum_fact2 = sum([fact for fact in range(1, sum_fact) if sum_fact % fact == 0])\n        if num == sum_fact2 and num != sum_fact:\n            amicables.add(num)\n            amicables.add(sum_fact2)\n    return sum(amicables)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/124",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import cmath\ndef angle_complex(a,b):\n  cn=complex(a,b)\n  angle=cmath.phase(a+b)\n  return angle"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/125",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_length(string): \n\tn = len(string)\n\tcurrent_sum = 0\n\tmax_sum = 0\n\tfor i in range(n): \n\t\tcurrent_sum += (1 if string[i] == '0' else -1) \n\t\tif current_sum < 0: \n\t\t\tcurrent_sum = 0\n\t\tmax_sum = max(current_sum, max_sum) \n\treturn max_sum if max_sum else 0"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/126",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sum(a,b): \n    sum = 0\n    for i in range (1,min(a,b)): \n        if (a % i == 0 and b % i == 0): \n            sum += i \n    return sum"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/127",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def multiply_int(x, y):\n    if y < 0:\n        return -multiply_int(x, -y)\n    elif y == 0:\n        return 0\n    elif y == 1:\n        return x\n    else:\n        return x + multiply_int(x, y - 1)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/128",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def long_words(n, str):\n    word_len = []\n    txt = str.split(\" \")\n    for x in txt:\n        if len(x) > n:\n            word_len.append(x)\n    return word_len\t"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/129",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def magic_square_test(my_matrix):\n    iSize = len(my_matrix[0])\n    sum_list = []\n    sum_list.extend([sum (lines) for lines in my_matrix])   \n    for col in range(iSize):\n        sum_list.append(sum(row[col] for row in my_matrix))\n    result1 = 0\n    for i in range(0,iSize):\n        result1 +=my_matrix[i][i]\n    sum_list.append(result1)      \n    result2 = 0\n    for i in range(iSize-1,-1,-1):\n        result2 +=my_matrix[i][i]\n    sum_list.append(result2)\n    if len(set(sum_list))>1:\n        return False\n    return True"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/130",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from collections import defaultdict\ndef max_occurrences(nums):\n    dict = defaultdict(int)\n    for i in nums:\n        dict[i] += 1\n    result = max(dict.items(), key=lambda x: x[1]) \n    return result[0]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/131",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def reverse_vowels(str1):\n\tvowels = \"\"\n\tfor char in str1:\n\t\tif char in \"aeiouAEIOU\":\n\t\t\tvowels += char\n\tresult_string = \"\"\n\tfor char in str1:\n\t\tif char in \"aeiouAEIOU\":\n\t\t\tresult_string += vowels[-1]\n\t\t\tvowels = vowels[:-1]\n\t\telse:\n\t\t\tresult_string += char\n\treturn result_string"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/132",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def tup_string(tup1):\n  str =  ''.join(tup1)\n  return str"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/133",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sum_negativenum(nums):\n  sum_negativenum = list(filter(lambda nums:nums<0,nums))\n  return sum(sum_negativenum)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/135",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def hexagonal_num(n): \n\treturn n*(2*n - 1) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/137",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from array import array\ndef zero_count(nums):\n    n = len(nums)\n    n1 = 0\n    for x in nums:\n        if x == 0:\n            n1 += 1\n        else:\n          None\n    return n1/(n-n1)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/138",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_Sum_Of_Powers_Of_Two(n): \n    if (n % 2 == 1): \n        return False\n    else: \n        return True"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/139",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def circle_circumference(r):\n  perimeter=2*3.1415*r\n  return perimeter"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/140",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def extract_singly(test_list):\n  res = []\n  temp = set()\n  for inner in test_list:\n    for ele in inner:\n      if not ele in temp:\n        temp.add(ele)\n        res.append(ele)\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/141",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def pancake_sort(nums):\n    arr_len = len(nums)\n    while arr_len > 1:\n        mi = nums.index(max(nums[0:arr_len]))\n        nums = nums[mi::-1] + nums[mi+1:len(nums)]\n        nums = nums[arr_len-1::-1] + nums[arr_len:len(nums)]\n        arr_len -= 1\n    return nums"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/142",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_samepair(list1,list2,list3):\n    result = sum(m == n == o for m, n, o in zip(list1,list2,list3))\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/143",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_lists(Input): \n\tif isinstance(Input, list): \n\t\treturn 1\n\telse: \n\t\treturn len(Input) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/145",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_Abs_Diff(arr): \n    n = len(arr)\n    minEle = arr[0] \n    maxEle = arr[0] \n    for i in range(1, n): \n        minEle = min(minEle,arr[i]) \n        maxEle = max(maxEle,arr[i]) \n    return (maxEle - minEle) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/160",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_solution(a, b, n):\n\ti = 0\n\twhile i * a <= n:\n\t\tif (n - (i * a)) % b == 0: \n\t\t\treturn (i, (n - (i * a)) // b)\n\t\ti = i + 1\n\treturn None"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/161",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def remove_elements(list1, list2):\n    result = [x for x in list1 if x not in list2]\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/162",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sum_series(n):\n  if n < 1:\n    return 0\n  else:\n    return n + sum_series(n - 2)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/163",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from math import tan, pi\ndef area_polygon(s, l):\n  area = s * (l ** 2) / (4 * tan(pi / s))\n  return area"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/164",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math \ndef div_sum(n): \n  total = 1\n  i = 2\n\n  while i * i <= n:\n    if (n % i == 0):\n      total = (total + i + math.floor(n / i))\n    i += 1\n\n  return total\n\ndef are_equivalent(num1, num2): \n    return div_sum(num1) == div_sum(num2); "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/165",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_char_position(str1): \n    count_chars = 0\n    for i in range(len(str1)):\n        if ((i == ord(str1[i]) - ord('A')) or \n            (i == ord(str1[i]) - ord('a'))): \n            count_chars += 1\n    return count_chars "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/166",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_even_pair(A): \n  count = 0\n  for i in range(0, len(A)): \n    for j in range(i+1, len(A)): \n        if ((A[i] ^ A[j]) % 2 == 0): \n          count += 1\n\n  return count"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/167",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def next_power_of_2(n): \n  if n and not n & (n - 1):\n    return n\n\n  count = 0\n  while n != 0: \n    n >>= 1\n    count += 1\n\n  return 1 << count; "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/168",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def frequency(a,x): \n    count = 0  \n    for i in a: \n      if i == x: \n        count += 1\n\n    return count "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/170",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sum_range_list(list1, m, n):                                                                                                                                                                                                \n    sum_range = 0                                                                                                                                                                                                         \n    for i in range(m, n+1, 1):                                                                                                                                                                                        \n        sum_range += list1[i]                                                                                                                                                                                                  \n    return sum_range   "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/171",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math\ndef perimeter_pentagon(a):\n  perimeter=(5*a)\n  return perimeter"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/172",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_occurance(s):\n  count = 0\n  for i in range(len(s) - 2):\n    if (s[i] == 's' and s[i+1] == 't' and s[i+2] == 'd'):\n      count = count + 1\n  return count"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/222",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_type(test_tuple):\n  res = True\n  for ele in test_tuple:\n    if not isinstance(ele, type(test_tuple[0])):\n      res = False\n      break\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/223",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_majority(arr, n, x):\n\ti = binary_search(arr, 0, n-1, x)\n\tif i == -1:\n\t\treturn False\n\tif ((i + n//2) <= (n -1)) and arr[i + n//2] == x:\n\t\treturn True\n\telse:\n\t\treturn False\ndef binary_search(arr, low, high, x):\n\tif high >= low:\n\t\tmid = (low + high)//2 \n\t\tif (mid == 0 or x > arr[mid-1]) and (arr[mid] == x):\n\t\t\treturn mid\n\t\telif x > arr[mid]:\n\t\t\treturn binary_search(arr, (mid + 1), high, x)\n\t\telse:\n\t\t\treturn binary_search(arr, low, (mid -1), x)\n\treturn -1"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/224",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_Set_Bits(n): \n    count = 0\n    while (n): \n        count += n & 1\n        n >>= 1\n    return count "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/226",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def odd_values_string(str):\n  result = \"\" \n  for i in range(len(str)):\n    if i % 2 == 0:\n      result = result + str[i]\n  return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/227",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def min_of_three(a,b,c): \n      if (a <= b) and (a <= c): \n        smallest = a \n      elif (b <= a) and (b <= c): \n        smallest = b \n      else: \n        smallest = c \n      return smallest "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/228",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def all_Bits_Set_In_The_Given_Range(n,l,r):  \n    num = (((1 << r) - 1) ^ ((1 << (l - 1)) - 1)) \n    new_num = n & num\n    if (new_num == 0): \n        return True\n    return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/229",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def re_arrange_array(arr, n):\n  j=0\n  for i in range(0, n):\n    if (arr[i] < 0):\n      temp = arr[i]\n      arr[i] = arr[j]\n      arr[j] = temp\n      j = j + 1\n  return arr"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/230",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def replace_blank(str1,char):\n str2 = str1.replace(' ', char)\n return str2"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/232",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import heapq\ndef larg_nnum(list1,n):\n largest=heapq.nlargest(n,list1)\n return largest"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/233",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def lateralsuface_cylinder(r,h):\n  lateralsurface= 2*3.1415*r*h\n  return lateralsurface"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/234",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def volume_cube(l):\n  volume = l * l * l\n  return volume"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/235",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def even_bit_set_number(n): \n    count = 0;res = 0;temp = n \n    while(temp > 0): \n        if (count % 2 == 1): \n            res |= (1 << count)\n        count+=1\n        temp >>= 1\n    return (n | res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/237",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from collections import Counter \ndef check_occurences(test_list):\n  res = dict(Counter(tuple(ele) for ele in map(sorted, test_list)))\n  return  (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/238",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def number_of_substrings(str): \n\tstr_len = len(str); \n\treturn int(str_len * (str_len + 1) / 2); "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/239",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def get_total_number_of_sequences(m,n): \n\tT=[[0 for i in range(n+1)] for i in range(m+1)] \n\tfor i in range(m+1): \n\t\tfor j in range(n+1): \n\t\t\tif i==0 or j==0: \n\t\t\t\tT[i][j]=0\n\t\t\telif i<j: \n\t\t\t\tT[i][j]=0\n\t\t\telif j==1: \n\t\t\t\tT[i][j]=i \n\t\t\telse: \n\t\t\t\tT[i][j]=T[i-1][j]+T[i//2][j-1] \n\treturn T[m][n]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/240",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def replace_list(list1,list2):\n list1[-1:] = list2\n replace_list=list1\n return replace_list\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/242",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_charac(str1):\n total = 0\n for i in str1:\n    total = total + 1\n return total"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/244",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math  \ndef next_Perfect_Square(N): \n    nextN = math.floor(math.sqrt(N)) + 1\n    return nextN * nextN "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/245",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_sum(arr): \n\tMSIBS = arr[:] \n\tfor i in range(len(arr)): \n\t\tfor j in range(0, i): \n\t\t\tif arr[i] > arr[j] and MSIBS[i] < MSIBS[j] + arr[i]: \n\t\t\t\tMSIBS[i] = MSIBS[j] + arr[i] \n\tMSDBS = arr[:] \n\tfor i in range(1, len(arr) + 1): \n\t\tfor j in range(1, i): \n\t\t\tif arr[-i] > arr[-j] and MSDBS[-i] < MSDBS[-j] + arr[-i]: \n\t\t\t\tMSDBS[-i] = MSDBS[-j] + arr[-i] \n\tmax_sum = float(\"-Inf\") \n\tfor i, j, k in zip(MSIBS, MSDBS, arr): \n\t\tmax_sum = max(max_sum, i + j - k) \n\treturn max_sum"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/246",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def babylonian_squareroot(number):\n    if(number == 0):\n        return 0;\n    g = number/2.0;\n    g2 = g + 1;\n    while(g != g2):\n        n = number/ g;\n        g2 = g;\n        g = (g + n)/2;\n    return g;"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/247",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def lps(str): \n\tn = len(str) \n\tL = [[0 for x in range(n)] for x in range(n)] \n\tfor i in range(n): \n\t\tL[i][i] = 1\n\tfor cl in range(2, n+1): \n\t\tfor i in range(n-cl+1): \n\t\t\tj = i+cl-1\n\t\t\tif str[i] == str[j] and cl == 2: \n\t\t\t\tL[i][j] = 2\n\t\t\telif str[i] == str[j]: \n\t\t\t\tL[i][j] = L[i+1][j-1] + 2\n\t\t\telse: \n\t\t\t\tL[i][j] = max(L[i][j-1], L[i+1][j]); \n\treturn L[0][n-1]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/248",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def harmonic_sum(n):\n  if n < 2:\n    return 1\n  else:\n    return 1 / n + (harmonic_sum(n - 1)) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/249",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def intersection_array(array_nums1,array_nums2):\n result = list(filter(lambda x: x in array_nums1, array_nums2)) \n return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/250",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_X(tup, x): \n    count = 0\n    for ele in tup: \n        if (ele == x): \n            count = count + 1\n    return count "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/251",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def insert_element(list,element):\n list = [v for elt in list for v in (element, elt)]\n return list"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/252",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import cmath  \ndef convert(numbers):    \n  num = cmath.polar(numbers)  \n  return (num) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/253",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_integer(list1):\n    ctr = 0\n    for i in list1:\n        if isinstance(i, int):\n            ctr = ctr + 1\n    return ctr"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/255",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from itertools import combinations_with_replacement \ndef combinations_colors(l, n):\n    return list(combinations_with_replacement(l,n))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/256",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_Primes_nums(n):\n    ctr = 0\n    for num in range(n):\n        if num <= 1:\n            continue\n        for i in range(2,num):\n            if (num % i) == 0:\n                break\n        else:\n            ctr += 1\n    return ctr"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/257",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def swap_numbers(a,b):\n temp = a\n a = b\n b = temp\n return (a,b)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/259",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def maximize_elements(test_tup1, test_tup2):\n  res = tuple(tuple(max(a, b) for a, b in zip(tup1, tup2))\n   for tup1, tup2 in zip(test_tup1, test_tup2))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/260",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def newman_prime(n): \n\tif n == 0 or n == 1: \n\t\treturn 1\n\treturn 2 * newman_prime(n - 1) + newman_prime(n - 2)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/261",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def division_elements(test_tup1, test_tup2):\n  res = tuple(ele1 // ele2 for ele1, ele2 in zip(test_tup1, test_tup2))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/262",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def split_two_parts(list1, L):\n    return list1[:L], list1[L:]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/264",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def dog_age(h_age):\n if h_age < 0:\n \texit()\n elif h_age <= 2:\n\t d_age = h_age * 10.5\n else:\n\t d_age = 21 + (h_age - 2)*4\n return d_age"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/265",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def list_split(S, step):\n    return [S[i::step] for i in range(step)]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/266",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def lateralsurface_cube(l):\n  LSA = 4 * (l * l)\n  return LSA"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/267",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def square_Sum(n):  \n    return int(n*(4*n*n-1)/3) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/268",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_star_num(n): \n\treturn (6 * n * (n - 1) + 1) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/269",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def ascii_value(k):\n  ch=k\n  return ord(ch)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/270",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sum_even_and_even_index(arr):  \n    i = 0\n    sum = 0\n    for i in range(0, len(arr),2): \n        if (arr[i] % 2 == 0) : \n            sum += arr[i]  \n    return sum"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/271",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def even_Power_Sum(n): \n    sum = 0; \n    for i in range(1,n+1): \n        j = 2*i; \n        sum = sum + (j*j*j*j*j); \n    return sum; "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/272",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def rear_extract(test_list):\n  res = [lis[-1] for lis in test_list]\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/273",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def substract_elements(test_tup1, test_tup2):\n  res = tuple(map(lambda i, j: i - j, test_tup1, test_tup2))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/274",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math  \ndef even_binomial_Coeff_Sum( n): \n    return (1 << (n - 1)) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/276",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def volume_cylinder(r,h):\n  volume=3.1415*r*r*h\n  return volume"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/277",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def dict_filter(dict,n):\n result = {key:value for (key, value) in dict.items() if value >=n}\n return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/278",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_first_elements(test_tup):\n  for count, ele in enumerate(test_tup):\n    if isinstance(ele, tuple):\n      break\n  return (count) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/279",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_num_decagonal(n): \n\treturn 4 * n * n - 3 * n "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/280",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sequential_search(dlist, item):\n    pos = 0\n    found = False\n    while pos < len(dlist) and not found:\n        if dlist[pos] == item:\n            found = True\n        else:\n            pos = pos + 1\n    return found, pos"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/281",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def all_unique(test_list):\n    if len(test_list) > len(set(test_list)):\n        return False\n    return True"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/282",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sub_list(nums1,nums2):\n  result = map(lambda x, y: x - y, nums1, nums2)\n  return list(result)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/283",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def validate(n): \n    for i in range(10): \n        temp = n;  \n        count = 0; \n        while (temp): \n            if (temp % 10 == i): \n                count+=1;  \n            if (count > i): \n                return False\n            temp //= 10; \n    return True"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/284",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_element(list,element):\n  check_element=all(v== element for v in list)\n  return check_element"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/285",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef text_match_two_three(text):\n        patterns = 'ab{2,3}'\n        if re.search(patterns,  text):\n                return True\n        else:\n                return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/286",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_sub_array_sum_repeated(a, n, k): \n\tmax_so_far = -2147483648\n\tmax_ending_here = 0\n\tfor i in range(n*k): \n\t\tmax_ending_here = max_ending_here + a[i%n] \n\t\tif (max_so_far < max_ending_here): \n\t\t\tmax_so_far = max_ending_here \n\t\tif (max_ending_here < 0): \n\t\t\tmax_ending_here = 0\n\treturn max_so_far"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/287",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def square_Sum(n):  \n    return int(2*n*(n+1)*(2*n+1)/3)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/290",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_length(list1):\n    max_length = max(len(x) for x in  list1 )  \n    max_list = max((x) for x in   list1)\n    return(max_length, max_list)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/291",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_no_of_ways(n, k): \n\tdp = [0] * (n + 1) \n\ttotal = k \n\tmod = 1000000007\n\tdp[1] = k \n\tdp[2] = k * k\t \n\tfor i in range(3,n+1): \n\t\tdp[i] = ((k - 1) * (dp[i - 1] + dp[i - 2])) % mod \n\treturn dp[n]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/292",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find(n,m):  \n    q = n//m \n    return (q)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/293",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math\ndef otherside_rightangle(w,h):\n  s=math.sqrt((w*w)+(h*h))\n  return s"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/294",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_val(listval):\n     max_val = max(i for i in listval if isinstance(i, int)) \n     return(max_val)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/295",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sum_div(number):\n    divisors = [1]\n    for i in range(2, number):\n        if (number % i)==0:\n            divisors.append(i)\n    return sum(divisors)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/296",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def get_Inv_Count(arr): \n    inv_count = 0\n    for i in range(len(arr)): \n        for j in range(i + 1, len(arr)): \n            if (arr[i] > arr[j]): \n                inv_count += 1\n    return inv_count "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/297",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def flatten_list(list1):\n    result_list = []\n    if not list1: return result_list\n    stack = [list(list1)]\n    while stack:\n        c_num = stack.pop()\n        next = c_num.pop()\n        if c_num: stack.append(c_num)\n        if isinstance(next, list):\n            if next: stack.append(list(next))\n        else: result_list.append(next)\n    result_list.reverse()\n    return result_list "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/299",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from collections import defaultdict\ndef max_aggregate(stdata):\n    temp = defaultdict(int)\n    for name, marks in stdata:\n        temp[name] += marks\n    return max(temp.items(), key=lambda x: x[1])"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/300",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_binary_seq(n): \n\tnCr = 1\n\tres = 1\n\tfor r in range(1, n + 1): \n\t\tnCr = (nCr * (n + 1 - r)) / r \n\t\tres += nCr * nCr \n\treturn res "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/301",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def dict_depth(d):\n    if isinstance(d, dict):\n        return 1 + (max(map(dict_depth, d.values())) if d else 0)\n    return 0"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/304",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_Element(arr,ranges,rotations,index) :  \n    for i in range(rotations - 1,-1,-1 ) : \n        left = ranges[i][0] \n        right = ranges[i][1] \n        if (left <= index and right >= index) : \n            if (index == left) : \n                index = right \n            else : \n                index = index - 1 \n    return arr[index] "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/305",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef start_withp(words):\n for w in words:\n        m = re.match(\"(P\\w+)\\W(P\\w+)\", w)\n        if m:\n            return m.groups()"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/306",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_sum_increasing_subseq(a, n, index, k):\n\tdp = [[0 for i in range(n)] \n\t\t\tfor i in range(n)]\n\tfor i in range(n):\n\t\tif a[i] > a[0]:\n\t\t\tdp[0][i] = a[i] + a[0]\n\t\telse:\n\t\t\tdp[0][i] = a[i]\n\tfor i in range(1, n):\n\t\tfor j in range(n):\n\t\t\tif a[j] > a[i] and j > i:\n\t\t\t\tif dp[i - 1][i] + a[j] > dp[i - 1][j]:\n\t\t\t\t\tdp[i][j] = dp[i - 1][i] + a[j]\n\t\t\t\telse:\n\t\t\t\t\tdp[i][j] = dp[i - 1][j]\n\t\t\telse:\n\t\t\t\tdp[i][j] = dp[i - 1][j]\n\treturn dp[index][k]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/307",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from copy import deepcopy\ndef colon_tuplex(tuplex,m,n):\n  tuplex_colon = deepcopy(tuplex)\n  tuplex_colon[m].append(n)\n  return tuplex_colon"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/308",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def large_product(nums1, nums2, N):\n    result = sorted([x*y for x in nums1 for y in nums2], reverse=True)[:N]\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/309",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def maximum(a,b):   \n    if a >= b: \n        return a \n    else: \n        return b "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/310",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def string_to_tuple(str1):\n    result = tuple(x for x in str1 if not x.isspace()) \n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/311",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def set_left_most_unset_bit(n): \n    if not (n & (n + 1)): \n        return n \n    pos, temp, count = 0, n, 0 \n    while temp: \n        if not (temp & 1): \n            pos = count      \n        count += 1; temp>>=1\n    return (n | (1 << (pos))) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/312",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math\ndef volume_cone(r,h):\n  volume = (1.0/3) * math.pi * r * r * h\n  return volume"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/388",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def highest_Power_of_2(n): \n    res = 0 \n    for i in range(n, 0, -1): \n        if ((i & (i - 1)) == 0): \n            res = i \n            break \n    return res "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/389",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_lucas(n): \n\tif (n == 0): \n\t\treturn 2\n\tif (n == 1): \n\t\treturn 1\n\treturn find_lucas(n - 1) + find_lucas(n - 2) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/390",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def add_string(list_, string):\n add_string=[string.format(i) for i in  list_]\n return add_string"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/391",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def convert_list_dictionary(l1, l2, l3):\n     result = [{x: {y: z}} for (x, y, z) in zip(l1, l2, l3)]\n     return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/392",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def get_max_sum (n):\n\tres = list()\n\tres.append(0)\n\tres.append(1)\n\ti = 2\n\twhile i<n + 1:\n\t\tres.append(max(i, (res[int(i / 2)] \n\t\t\t\t\t\t+ res[int(i / 3)] +\n\t\t\t\t\t\t\tres[int(i / 4)]\n\t\t\t\t\t\t+ res[int(i / 5)])))\n\t\ti = i + 1\n\treturn res[n]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/393",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_length_list(input_list):\n    max_length = max(len(x) for x in input_list )   \n    max_list = max(input_list, key = lambda i: len(i))    \n    return(max_length, max_list)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/394",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_distinct(test_tup):\n  res = True\n  temp = set()\n  for ele in test_tup:\n    if ele in temp:\n      res = False\n      break\n    temp.add(ele)\n  return res "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/395",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def first_non_repeating_character(str1):\n  char_order = []\n  ctr = {}\n  for c in str1:\n    if c in ctr:\n      ctr[c] += 1\n    else:\n      ctr[c] = 1 \n      char_order.append(c)\n  for c in char_order:\n    if ctr[c] == 1:\n      return c\n  return None"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/396",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re  \nregex = r'^[a-z]$|^([a-z]).*\\1$'\ndef check_char(string): \n\tif(re.search(regex, string)): \n\t\treturn \"Valid\" \n\telse: \n\t\treturn \"Invalid\" "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/397",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def median_numbers(a,b,c):\n if a > b:\n    if a < c:\n        median = a\n    elif b > c:\n        median = b\n    else:\n        median = c\n else:\n    if a > c:\n        median = a\n    elif b < c:\n        median = b\n    else:\n        median = c\n return median"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/398",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def sum_of_digits(nums):\n    return sum(int(el) for n in nums for el in str(n) if el.isdigit())"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/399",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def bitwise_xor(test_tup1, test_tup2):\n  res = tuple(ele1 ^ ele2 for ele1, ele2 in zip(test_tup1, test_tup2))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/400",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def extract_freq(test_list):\n  res = len(list(set(tuple(sorted(sub)) for sub in test_list)))\n  return (res)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/401",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def add_nested_tuples(test_tup1, test_tup2):\n  res = tuple(tuple(a + b for a, b in zip(tup1, tup2))\n   for tup1, tup2 in zip(test_tup1, test_tup2))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/404",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def minimum(a,b):   \n    if a <= b: \n        return a \n    else: \n        return b "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/405",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_tuplex(tuplex,tuple1): \n  if tuple1 in tuplex:\n    return True\n  else:\n     return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/406",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_Parity(x): \n    y = x ^ (x >> 1); \n    y = y ^ (y >> 2); \n    y = y ^ (y >> 4); \n    y = y ^ (y >> 8); \n    y = y ^ (y >> 16); \n    if (y & 1): \n        return True\n    return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/407",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def rearrange_bigger(n):\n    nums = list(str(n))\n    for i in range(len(nums)-2,-1,-1):\n        if nums[i] < nums[i+1]:\n            z = nums[i:]\n            y = min(filter(lambda x: x > z[0], z))\n            z.remove(y)\n            z.sort()\n            nums[i:] = [y] + z\n            return int(\"\".join(nums))\n    return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/408",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import heapq\ndef k_smallest_pairs(nums1, nums2, k):\n   queue = []\n   def push(i, j):\n       if i < len(nums1) and j < len(nums2):\n           heapq.heappush(queue, [nums1[i] + nums2[j], i, j])\n   push(0, 0)\n   pairs = []\n   while queue and len(pairs) < k:\n       _, i, j = heapq.heappop(queue)\n       pairs.append([nums1[i], nums2[j]])\n       push(i, j + 1)\n       if j == 0:\n           push(i + 1, 0)\n   return pairs"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/409",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def min_product_tuple(list1):\n    result_min = min([abs(x * y) for x, y in list1] )\n    return result_min"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/410",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def min_val(listval):\n     min_val = min(i for i in listval if isinstance(i, int))\n     return min_val"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/411",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef snake_to_camel(word):\n  return ''.join(x.capitalize() or '_' for x in word.split('_'))"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/412",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def remove_odd(l):\n    for i in l:\n        if i % 2 != 0:\n            l.remove(i)\n    return l"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/413",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def extract_nth_element(list1, n):\n    result = [x[n] for x in list1]\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/414",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def overlapping(list1,list2):  \n    for i in range(len(list1)): \n        for j in range(len(list2)): \n            if(list1[i]==list2[j]): \n                return True\n    return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/415",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_Product(arr): \n    arr_len = len(arr) \n    if (arr_len < 2): \n        return (\"No pairs exists\")           \n    x = arr[0]; y = arr[1]      \n    for i in range(0,arr_len): \n        for j in range(i + 1,arr_len): \n            if (arr[i] * arr[j] > x * y): \n                x = arr[i]; y = arr[j] \n    return x,y    "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/417",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def group_tuples(Input): \n\tout = {} \n\tfor elem in Input: \n\t\ttry: \n\t\t\tout[elem[0]].extend(elem[1:]) \n\t\texcept KeyError: \n\t\t\tout[elem[0]] = list(elem) \n\treturn [tuple(values) for values in out.values()] "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/418",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def Find_Max(lst): \n    maxList = max((x) for x in lst) \n    return maxList"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/419",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def round_and_sum(list1):\n  lenght=len(list1)\n  round_and_sum=sum(list(map(round,list1))* lenght)\n  return round_and_sum"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/420",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def cube_Sum(n): \n    sum = 0\n    for i in range(1,n + 1): \n        sum += (2*i)*(2*i)*(2*i) \n    return sum"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/421",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def concatenate_tuple(test_tup):\n    delim = \"-\"\n    res = ''.join([str(ele) + delim for ele in test_tup])\n    res = res[ : len(res) - len(delim)]\n    return (str(res)) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/422",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_Average_Of_Cube(n):  \n    sum = 0\n    for i in range(1, n + 1): \n        sum += i * i * i  \n    return round(sum / n, 6) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/424",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def extract_rear(test_tuple):\n  res = list(sub[len(sub) - 1] for sub in test_tuple)\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/425",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_element_in_list(list1, x): \n    ctr = 0\n    for i in range(len(list1)): \n        if x in list1[i]: \n            ctr+= 1          \n    return ctr"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/426",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def filter_oddnumbers(nums):\n odd_nums = list(filter(lambda x: x%2 != 0, nums))\n return odd_nums"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/427",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef change_date_format(dt):\n        return re.sub(r'(\\d{4})-(\\d{1,2})-(\\d{1,2})', '\\\\3-\\\\2-\\\\1', dt)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/428",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def shell_sort(my_list):\n    gap = len(my_list) // 2\n    while gap > 0:\n        for i in range(gap, len(my_list)):\n            current_item = my_list[i]\n            j = i\n            while j >= gap and my_list[j - gap] > current_item:\n                my_list[j] = my_list[j - gap]\n                j -= gap\n            my_list[j] = current_item\n        gap //= 2\n\n    return my_list"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/429",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def and_tuples(test_tup1, test_tup2):\n  res = tuple(ele1 & ele2 for ele1, ele2 in zip(test_tup1, test_tup2))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/430",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def parabola_directrix(a, b, c): \n  directrix=((int)(c - ((b * b) + 1) * 4 * a ))\n  return directrix"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/431",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def common_element(list1, list2):\n     result = False\n     for x in list1:\n         for y in list2:\n             if x == y:\n                 result = True\n                 return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/432",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def median_trapezium(base1,base2,height):\n median = 0.5 * (base1+ base2)\n return median"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/433",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_greater(arr, number):\n  arr.sort()\n  return number > arr[-1]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/434",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef text_match_one(text):\n        patterns = 'ab+?'\n        if re.search(patterns,  text):\n                return True\n        else:\n                return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/435",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def last_Digit(n) :\n    return (n % 10) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/436",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def neg_nos(list1):\n  out = []\n  for num in list1: \n    if num < 0: \n      out.append(num)\n  return out "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/437",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def remove_odd(str1):\n str2 = ''\n for i in range(1, len(str1) + 1):\n    if(i % 2 == 0):\n        str2 = str2 + str1[i - 1]\n return str2"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/438",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def count_bidirectional(test_list):\n  res = 0\n  for idx in range(0, len(test_list)):\n    for iidx in range(idx + 1, len(test_list)):\n      if test_list[iidx][0] == test_list[idx][1] and test_list[idx][1] == test_list[iidx][0]:\n        res += 1\n  return res"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/439",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def multiple_to_single(L):\n  x = int(\"\".join(map(str, L)))\n  return x"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/440",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef find_adverb_position(text):\n for m in re.finditer(r\"\\w+ly\", text):\n    return (m.start(), m.end(), m.group(0))"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/441",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def surfacearea_cube(l):\n  surfacearea= 6*l*l\n  return surfacearea"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/442",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from array import array\ndef positive_count(nums):\n    n = len(nums)\n    n1 = 0\n    for x in nums:\n        if x > 0:\n            n1 += 1\n        else:\n          None\n    return round(n1/n,2)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/443",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def largest_neg(list1): \n    max = list1[0] \n    for x in list1: \n        if x < max : \n             max = x  \n    return max"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/444",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def trim_tuple(test_list, K):\n  res = []\n  for ele in test_list:\n    N = len(ele)\n    res.append(tuple(list(ele)[K: N - K]))\n  return (str(res)) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/445",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def index_multiplication(test_tup1, test_tup2):\n  res = tuple(tuple(a * b for a, b in zip(tup1, tup2))\n   for tup1, tup2 in zip(test_tup1, test_tup2))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/446",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from collections import Counter \ndef count_Occurrence(tup, lst): \n    count = 0\n    for item in tup: \n        if item in lst: \n            count+= 1 \n    return count  "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/447",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def cube_nums(nums):\n cube_nums = list(map(lambda x: x ** 3, nums))\n return cube_nums"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/448",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def cal_sum(n): \n\ta = 3\n\tb = 0\n\tc = 2\n\tif (n == 0): \n\t\treturn 3\n\tif (n == 1): \n\t\treturn 3\n\tif (n == 2): \n\t\treturn 5\n\tsum = 5\n\twhile (n > 2): \n\t\td = a + b \n\t\tsum = sum + d \n\t\ta = b \n\t\tb = c \n\t\tc = d \n\t\tn = n-1\n\treturn sum"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/450",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def extract_string(str, l):\n    result = [e for e in str if len(e) == l] \n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/451",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef remove_whitespaces(text1):\n  return (re.sub(r'\\s+', '',text1))"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/452",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def loss_amount(actual_cost,sale_amount): \n  if(sale_amount > actual_cost):\n    amount = sale_amount - actual_cost\n    return amount\n  else:\n    return 0"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/453",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import math \ndef sumofFactors(n) : \n    if (n % 2 != 0) : \n        return 0\n    res = 1\n    for i in range(2, (int)(math.sqrt(n)) + 1) :    \n        count = 0\n        curr_sum = 1\n        curr_term = 1\n        while (n % i == 0) : \n            count= count + 1\n            n = n // i \n            if (i == 2 and count == 1) : \n                curr_sum = 0\n            curr_term = curr_term * i \n            curr_sum = curr_sum + curr_term \n        res = res * curr_sum  \n    if (n >= 2) : \n        res = res * (1 + n) \n    return res"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/454",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef text_match_wordz(text):\n        patterns = '\\w*z.\\w*'\n        if re.search(patterns,  text):\n                return True\n        else:\n                return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/455",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_monthnumb_number(monthnum2):\n  if(monthnum2==1 or monthnum2==3 or monthnum2==5 or monthnum2==7 or monthnum2==8 or monthnum2==10 or monthnum2==12):\n    return True\n  else:\n    return False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/456",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def reverse_string_list(stringlist):\n    result = [x[::-1] for x in stringlist]\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/457",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def Find_Min(lst): \n    return min(lst, key=len) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/458",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def rectangle_area(l,b):\n  area=l*b\n  return area"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/459",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef remove_uppercase(str1):\n  return re.sub('[A-Z]', '', str1)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/460",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def Extract(lst): \n    return [item[0] for item in lst] "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/461",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def upper_ctr(str):\n    upper_ctr = 0\n    for i in range(len(str)):\n          if str[i] >= 'A' and str[i] <= 'Z': upper_ctr += 1\n          return upper_ctr"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/462",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def combinations_list(list1):\n    if len(list1) == 0:\n        return [[]]\n    result = []\n    for el in combinations_list(list1[1:]):\n        result += [el, el+[list1[0]]]\n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/463",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_subarray_product(arr):\n\tn = len(arr)\n\tmax_ending_here = 1\n\tmin_ending_here = 1\n\tmax_so_far = 0\n\tflag = 0\n\tfor i in range(0, n):\n\t\tif arr[i] > 0:\n\t\t\tmax_ending_here = max_ending_here * arr[i]\n\t\t\tmin_ending_here = min (min_ending_here * arr[i], 1)\n\t\t\tflag = 1\n\t\telif arr[i] == 0:\n\t\t\tmax_ending_here = 1\n\t\t\tmin_ending_here = 1\n\t\telse:\n\t\t\ttemp = max_ending_here\n\t\t\tmax_ending_here = max (min_ending_here * arr[i], 1)\n\t\t\tmin_ending_here = temp * arr[i]\n\t\tif (max_so_far < max_ending_here):\n\t\t\tmax_so_far = max_ending_here\n\tif flag == 0 and max_so_far == 0:\n\t\treturn 0\n\treturn max_so_far"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/464",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_value(dict, n):\n    result = all(x == n for x in dict.values()) \n    return result"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/465",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def drop_empty(dict1):\n  dict1 = {key:value for (key, value) in dict1.items() if value is not None}\n  return dict1"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/468",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def max_product(arr):   \n  n = len(arr)\n  mpis = arr[:]\n  for i in range(n): \n    current_prod = arr[i]\n    j = i + 1\n    while j < n:\n      if arr[j-1] > arr[j]: \n        break\n      current_prod *= arr[j]\n      if current_prod > mpis[j]:\n        mpis[j] = current_prod \n      j = j + 1\n  return max(mpis)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/470",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def add_pairwise(test_tup):\n  res = tuple(i + j for i, j in zip(test_tup, test_tup[1:]))\n  return (res) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/471",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def find_remainder(arr, n): \n    mul = 1\n    for i in range(len(arr)):  \n        mul = (mul * (arr[i] % n)) % n \n    return mul % n "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/472",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def check_Consecutive(l): \n    return sorted(l) == list(range(min(l),max(l)+1)) "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/473",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def tuple_intersection(test_list1, test_list2):\n  res = set([tuple(sorted(ele)) for ele in test_list1]) & set([tuple(sorted(ele)) for ele in test_list2])\n  return (res)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/474",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def replace_char(str1,ch,newch):\n str2 = str1.replace(ch, newch)\n return str2"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/475",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "from collections import Counter\ndef sort_counter(dict1):\n x = Counter(dict1)\n sort_counter=x.most_common()\n return sort_counter"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/476",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def big_sum(nums):\n      sum= max(nums)+min(nums)\n      return sum"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/477",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def is_lower(string):\n  return (string.lower())"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/478",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "import re\ndef remove_lowercase(str1):\n return re.sub('[a-z]', '', str1)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/479",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "canonical",
+     "completion": "def first_Digit(n) :  \n    while n >= 10:  \n        n = n / 10 \n    return int(n) "
+    }
+   ]
+  }
+ ]
+}

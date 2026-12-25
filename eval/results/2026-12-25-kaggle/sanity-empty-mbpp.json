@@ -1,0 +1,3923 @@
+{
+ "schema": "ember-eval/1",
+ "run_id": "sanity-empty-mbpp",
+ "date": "2026-12-25T14:12:50+00:00",
+ "benchmark": "mbpp",
+ "code": {
+  "git_commit": "f9bd08c",
+  "harness": "ferrite eval/ember_eval"
+ },
+ "dataset": {
+  "repo": "google-research-datasets/mbpp",
+  "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+  "split": "test",
+  "config": "sanitized",
+  "files": {
+   "sanitized/test-00000-of-00001.parquet": "e9e9efa2c0d59ef5e55537a9d126b8f875d5ac010a8d75628d76824884e15850"
+  },
+  "prompt_style": "zero-shot docstring with the first test (bigcode-evaluation-harness)",
+  "problems_file": "mbpp.jsonl",
+  "problems_sha256": "b5437f287b6b5857833f00663e7d80b2a909b29fa50b37b5e129a3fd059714be",
+  "n_problems": 257
+ },
+ "model": {
+  "kind": "sanity",
+  "id": "empty-completions"
+ },
+ "generation": {
+  "n": 1,
+  "retruncate": false,
+  "note": "empty completion for every problem, not truncated"
+ },
+ "generation_timing": {},
+ "execution": {
+  "timeout_s": 20.0,
+  "memory_limit_mb": 4096,
+  "cpu_limit_s": 21,
+  "rlimits": true,
+  "network_isolation": "none",
+  "workers": 4,
+  "python": "3.13.18",
+  "python_executable": "/usr/bin/python3",
+  "seconds": 14.1
+ },
+ "machine": {
+  "execution": {
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "threads": 4,
+   "gpu": null,
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39"
+  },
+  "generation": {}
+ },
+ "scores": {
+  "pass@1": 0.0,
+  "n_problems_scored": 257,
+  "n_problems_in_dataset": 257,
+  "n_problems_missing": 0,
+  "samples_per_problem": [
+   1
+  ],
+  "status_counts": {
+   "error": 257
+  }
+ },
+ "missing_task_ids": [],
+ "problems": [
+  {
+   "task_id": "Mbpp/11",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_Occ' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/12",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sort_matrix' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/14",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_Volume' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/16",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'text_lowercase_underscore' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/17",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'square_perimeter' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/18",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_dirty_chars' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/19",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'test_duplicate' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/20",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_woodall' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/56",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/57",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_Max_Num' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/58",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'opposite_Signs' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/59",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_octagonal' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/61",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_Substrings' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/62",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'smallest_num' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/63",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_difference' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/64",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'subject_marks' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/65",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'recursive_list_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/66",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'pos_count' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/67",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'bell_number' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/68",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_Monotonic' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/69",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_sublist' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/70",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'get_equal' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/71",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'comb_sort' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/72",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'dif_Square' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/74",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_samepatterns' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/75",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_tuples' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/77",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_Diff' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/79",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'word_len' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/80",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'tetrahedral_number' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/82",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'volume_sphere' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/83",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'get_Char' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/84",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sequence' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/85",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'surfacearea_sphere' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/86",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'centered_hexagonal_number' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/87",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'merge_dictionaries_three' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/88",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'freq_count' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/89",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'closest_num' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/90",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'len_log' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/91",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_substring' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/92",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_undulating' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/93",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'power' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/94",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'index_minimum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/95",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'Find_Min_Length' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/96",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'divisor' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/97",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'frequency_lists' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/98",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'multiply_num' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/99",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'decimal_to_binary' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/100",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'next_smallest_palindrome' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/101",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'kth_element' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/102",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'snake_to_camel' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/103",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'eulerian_num' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/104",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sort_sublists' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/105",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count' is not defined. Did you mean: 'round'?",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/106",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'add_lists' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/108",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'merge_sorted_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/109",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'odd_Equivalent' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/111",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'common_in_nested_lists' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/113",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_integer' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/115",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'empty_dit' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/116",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'tuple_to_int' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/117",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'list_to_float' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/118",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'string_to_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/119",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'search' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/120",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_product_tuple' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/123",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'amicable_numbers_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/124",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'angle_complex' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/125",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_length' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/126",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'int' object is not iterable",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/127",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'multiply_int' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/128",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'long_words' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/129",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'magic_square_test' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/130",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_occurrences' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/131",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'reverse_vowels' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/132",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'tup_string' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/133",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sum_negativenum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/135",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'hexagonal_num' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/137",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'zero_count' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/138",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_Sum_Of_Powers_Of_Two' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/139",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'circle_circumference' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/140",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'extract_singly' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/141",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'pancake_sort' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/142",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_samepair' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/143",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_lists' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/145",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_Abs_Diff' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/160",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_solution' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/161",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_elements' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/162",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sum_series' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/163",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'area_polygon' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/164",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'are_equivalent' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/165",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_char_position' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/166",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_even_pair' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/167",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'next_power_of_2' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/168",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'frequency' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/170",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sum_range_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/171",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'perimeter_pentagon' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/172",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_occurance' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/222",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_type' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/223",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_majority' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/224",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_Set_Bits' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/226",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'odd_values_string' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/227",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'min_of_three' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/228",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'all_Bits_Set_In_The_Given_Range' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/229",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 're_arrange_array' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/230",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'replace_blank' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/232",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'larg_nnum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/233",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'lateralsuface_cylinder' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/234",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'volume_cube' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/235",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'even_bit_set_number' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/237",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_occurences' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/238",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'number_of_substrings' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/239",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'get_total_number_of_sequences' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/240",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'replace_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/242",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_charac' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/244",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'next_Perfect_Square' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/245",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/246",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'babylonian_squareroot' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/247",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'lps' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/248",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'harmonic_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/249",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'intersection_array' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/250",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_X' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/251",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'insert_element' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/252",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'convert' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/253",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_integer' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/255",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'combinations_colors' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/256",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_Primes_nums' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/257",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'swap_numbers' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/259",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'maximize_elements' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/260",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'newman_prime' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/261",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'division_elements' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/262",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'split_two_parts' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/264",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'dog_age' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/265",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'list_split' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/266",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'lateralsurface_cube' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/267",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'square_Sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/268",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_star_num' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/269",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'ascii_value' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/270",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sum_even_and_even_index' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/271",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'even_Power_Sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/272",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'rear_extract' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/273",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'substract_elements' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/274",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'even_binomial_Coeff_Sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/276",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'volume_cylinder' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/277",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'dict_filter' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/278",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_first_elements' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/279",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_num_decagonal' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/280",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sequential_search' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/281",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'all_unique' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/282",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sub_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/283",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'validate' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/284",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_element' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/285",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'text_match_two_three' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/286",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_sub_array_sum_repeated' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/287",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'square_Sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/290",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_length' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/291",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_no_of_ways' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/292",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/293",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'otherside_rightangle' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/294",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_val' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/295",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sum_div' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/296",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'get_Inv_Count' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/297",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'flatten_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/299",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_aggregate' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/300",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_binary_seq' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/301",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'dict_depth' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/304",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_Element' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/305",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'start_withp' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/306",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_sum_increasing_subseq' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/307",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'colon_tuplex' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/308",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'large_product' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/309",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'maximum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/310",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'string_to_tuple' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/311",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'set_left_most_unset_bit' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/312",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'volume_cone' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/388",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'highest_Power_of_2' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/389",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_lucas' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/390",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'add_string' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/391",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'convert_list_dictionary' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/392",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'get_max_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/393",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_length_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/394",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_distinct' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/395",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'first_non_repeating_character' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/396",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_char' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/397",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'median_numbers' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/398",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sum_of_digits' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/399",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'bitwise_xor' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/400",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'extract_freq' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/401",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'add_nested_tuples' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/404",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'minimum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/405",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_tuplex' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/406",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_Parity' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/407",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'rearrange_bigger' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/408",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'k_smallest_pairs' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/409",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'min_product_tuple' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/410",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'min_val' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/411",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'snake_to_camel' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/412",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_odd' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/413",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'extract_nth_element' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/414",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'overlapping' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/415",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_Product' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/417",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'group_tuples' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/418",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'Find_Max' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/419",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'round_and_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/420",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'cube_Sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/421",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'concatenate_tuple' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/422",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_Average_Of_Cube' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/424",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'extract_rear' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/425",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_element_in_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/426",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'filter_oddnumbers' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/427",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'change_date_format' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/428",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'shell_sort' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/429",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'and_tuples' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/430",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'parabola_directrix' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/431",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'common_element' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/432",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'median_trapezium' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/433",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_greater' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/434",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'text_match_one' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/435",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'last_Digit' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/436",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'neg_nos' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/437",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_odd' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/438",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_bidirectional' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/439",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'multiple_to_single' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/440",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_adverb_position' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/441",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'surfacearea_cube' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/442",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'positive_count' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/443",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'largest_neg' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/444",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'trim_tuple' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/445",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'index_multiplication' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/446",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'count_Occurrence' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/447",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'cube_nums' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/448",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'cal_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/450",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'extract_string' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/451",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_whitespaces' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/452",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'loss_amount' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/453",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sumofFactors' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/454",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'text_match_wordz' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/455",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_monthnumb_number' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/456",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'reverse_string_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/457",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'Find_Min' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/458",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'rectangle_area' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/459",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_uppercase' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/460",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'Extract' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/461",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'upper_ctr' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/462",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'combinations_list' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/463",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_subarray_product' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/464",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_value' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/465",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'drop_empty' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/468",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'max_product' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/470",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'add_pairwise' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/471",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'find_remainder' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/472",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'check_Consecutive' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/473",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'tuple_intersection' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/474",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'replace_char' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/475",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'sort_counter' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/476",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'big_sum' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/477",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_lower' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/478",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'remove_lowercase' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/479",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'first_Digit' is not defined",
+     "finish_reason": "empty",
+     "completion": ""
+    }
+   ]
+  }
+ ]
+}

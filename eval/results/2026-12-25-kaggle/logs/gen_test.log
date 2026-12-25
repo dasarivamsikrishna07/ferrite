@@ -1,0 +1,34 @@
+$ cd /tmp/ferrite/eval/ferrite-gen && cargo test --release --locked 2>&1
+   Compiling memchr v2.8.4
+   Compiling crossbeam-utils v0.8.23
+   Compiling zmij v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling itoa v1.0.19
+   Compiling either v1.19.0
+   Compiling crossbeam-epoch v0.9.21
+   Compiling aho-corasick v1.1.5
+   Compiling crossbeam-deque v0.8.8
+   Compiling bit-vec v0.8.0
+   Compiling rayon-core v1.13.0
+   Compiling regex-syntax v0.8.12
+   Compiling rayon v1.12.0
+   Compiling serde_json v1.0.157
+   Compiling regex-automata v0.4.19
+   Compiling bit-set v0.8.0
+   Compiling ferrite-core v0.1.0 (/tmp/ferrite/ferrite-core)
+   Compiling ferrite-nn v0.1.0 (/tmp/ferrite/ferrite-nn)
+   Compiling fancy-regex v0.22.0
+   Compiling ferrite-tok v0.1.0 (/tmp/ferrite/ferrite-tok)
+   Compiling ferrite-data v0.1.0 (/tmp/ferrite/ferrite-data)
+   Compiling ferrite-train v0.1.0 (/tmp/ferrite/ferrite-train)
+   Compiling ferrite-gen v0.1.0 (/tmp/ferrite/eval/ferrite-gen)
+    Finished `release` profile [optimized] target(s) in 27.34s
+     Running unittests src/main.rs (target/release/build/ferrite-gen/e97bcd248551d89f/out/ferrite_gen-e97bcd248551d89f)
+
+running 1 test
+test tests::earliest_stop_after_from ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+[exit 0, 27s]

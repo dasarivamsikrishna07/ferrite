@@ -1,0 +1,12 @@
+env.log: exit 0 (0s)
+unittest.log: exit 1 (0s)
+fetch.log: exit 0 (5s)
+eval-sanity.log: exit 0 (9s)
+gen-tinystarcoder-greedy-humaneval-stripped.log: exit 0 (1441s)
+eval-tinystarcoder-greedy-humaneval-stripped.log: exit 0 (15s)
+gen-codegen350m-greedy-humaneval-stripped.log: exit 0 (2702s)
+eval-codegen350m-greedy-humaneval-stripped.log: exit 0 (14s)
+codegen350m-greedy-humaneval-stripped: {'pass@1': 0.1341} problems 164 status {'passed': 22, 'failed': 106, 'error': 36} gen 2660.4s
+sanity-canonical-humaneval-stripped: {'pass@1': 1.0} problems 164 status {'passed': 164} gen Nones
+tinystarcoder-greedy-humaneval-stripped: {'pass@1': 0.0915} problems 164 status {'failed': 107, 'error': 42, 'passed': 15} gen 1399.3s
+TOTAL 2747s

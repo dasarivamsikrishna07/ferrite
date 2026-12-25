@@ -12,11 +12,21 @@ completion is executed against the benchmark's unit tests and scored with pass@k
 Results are recorded under [results/](results/) and summarised in
 [docs/ember/eval.md](../docs/ember/eval.md).
 
+## Validation (2026-12-25, Kaggle; details in docs/ember/eval.md)
+
+| Check | Result |
+|---|---|
+| canonical solutions | HumanEval 164/164, HumanEval stripped 164/164, MBPP 257/257 |
+| empty completions | 0% on all three |
+| `Salesforce/codegen-350M-mono`, HumanEval n=20 T=0.2 top-p 0.95 | pass@1 13.41%, pass@10 20.96% (paper: 12.76% / 23.11%) |
+| `bigcode/tiny_starcoder_py`, HumanEval stripped prompt, greedy | 9.15% (card: 7.84%) |
+| Ferrite GPT-2 124M vs transformers GPT-2, greedy | identical completions on 164/164 HumanEval and 257/257 MBPP; both 0.00% |
+
 ## Layout
 
 | Path | What |
 |---|---|
-| `ember_eval/datasets.py` | `fetch`: download HumanEval (`openai/openai_humaneval`) and MBPP sanitized test split (`google-research-datasets/mbpp`, 257 problems) at a resolved dataset commit, write `humaneval.jsonl`, `mbpp.jsonl` and `data_manifest.json` (revision, parquet sha256, problems-file sha256) |
+| `ember_eval/datasets.py` | `fetch`: download HumanEval (`openai/openai_humaneval`) and MBPP sanitized test split (`google-research-datasets/mbpp`, 257 problems) at a resolved dataset commit, write `humaneval.jsonl`, `humaneval-stripped.jsonl`, `mbpp.jsonl` and `data_manifest.json` (revision, parquet sha256, problems-file sha256) |
 | `ember_eval/stops.py` | stop sequences per benchmark and the one truncation rule every generator is cut by |
 | `ember_eval/execution.py` | sandboxed execution: one subprocess per sample, timeout, rlimits, network isolation if available |
 | `ember_eval/metrics.py` | unbiased pass@k (Chen et al. 2021), refuses k > n |
@@ -25,11 +35,13 @@ Results are recorded under [results/](results/) and summarised in
 | `ferrite-gen/` | Rust driver that generates with a Ferrite model (its own Cargo workspace, like `benchmarks/`) |
 | `kaggle/run_eval_cpu.py` | Kaggle CPU session: tests, fetch, sanity, build/check ferrite-gen, tiny-checkpoint plumbing, Ferrite GPT-2 |
 | `kaggle/run_eval_ref.py` | Kaggle T4 x2 session: reference models through transformers (smoke mode without a GPU) |
+| `kaggle/run_eval_extra.py`, `kaggle/run_eval_rescore.py` | CPU follow-ups: stripped-prompt reference runs; re-execution of saved completions |
 | `tests/` | stdlib unit tests (pass@k vs the closed form, truncation, program assembly) |
 
 ## Prompts, stops and programs
 
-* **HumanEval:** the prompt is the dataset prompt verbatim. Stops: `\nclass`, `\ndef`, `\n#`,
+* **HumanEval:** the prompt is the dataset prompt verbatim (`humaneval`), or `prompt.strip()`
+  as bigcode-evaluation-harness does (`humaneval-stripped`; StarCoder-family tokenizers need it). Stops: `\nclass`, `\ndef`, `\n#`,
   `\n@`, `\nprint`, `\nif`, `` \n``` ``, `<|endoftext|>` (the Codex list plus two from
   bigcode-evaluation-harness). Program = prompt + completion + test + `check(entry_point)`.
 * **MBPP (sanitized, test split, 257 problems):** zero-shot prompt

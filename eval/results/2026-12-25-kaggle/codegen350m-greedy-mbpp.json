@@ -1,0 +1,4159 @@
+{
+ "schema": "ember-eval/1",
+ "run_id": "codegen350m-greedy-mbpp",
+ "date": "2026-12-25T14:17:03+00:00",
+ "benchmark": "mbpp",
+ "code": {
+  "git_commit": "f9bd08c",
+  "harness": "ferrite eval/ember_eval"
+ },
+ "dataset": {
+  "repo": "google-research-datasets/mbpp",
+  "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+  "split": "test",
+  "config": "sanitized",
+  "files": {
+   "sanitized/test-00000-of-00001.parquet": "e9e9efa2c0d59ef5e55537a9d126b8f875d5ac010a8d75628d76824884e15850"
+  },
+  "prompt_style": "zero-shot docstring with the first test (bigcode-evaluation-harness)",
+  "problems_file": "mbpp.jsonl",
+  "problems_sha256": "b5437f287b6b5857833f00663e7d80b2a909b29fa50b37b5e129a3fd059714be",
+  "n_problems": 257
+ },
+ "model": {
+  "kind": "huggingface",
+  "id": "Salesforce/codegen-350M-mono",
+  "revision": "d9107f71cca463240db1143f4a75a927a27fcb27",
+  "params": 356712448,
+  "dtype": "float32"
+ },
+ "generation": {
+  "generator": "ember_eval.hf_generate",
+  "n": 1,
+  "decoding": "greedy",
+  "temperature": 0.0,
+  "top_p": null,
+  "top_k": null,
+  "max_new_tokens": 512,
+  "seed": 0,
+  "seed_rule": "torch.manual_seed(seed + problem_index) before each problem",
+  "stop_sequences": "per problem (problems file) + tokenizer eos; truncated post hoc",
+  "prompt": "problem prompt verbatim, no added BOS",
+  "limit": null,
+  "libraries": {
+   "torch": "2.11.0+cu130",
+   "transformers": "5.20.2"
+  }
+ },
+ "generation_timing": {
+  "seconds": 1367.9,
+  "new_tokens": 43429,
+  "problems": 257
+ },
+ "execution": {
+  "timeout_s": 20.0,
+  "memory_limit_mb": 4096,
+  "cpu_limit_s": 21,
+  "rlimits": true,
+  "network_isolation": "none",
+  "workers": 4,
+  "python": "3.13.18",
+  "python_executable": "/usr/bin/python3",
+  "seconds": 14.2
+ },
+ "machine": {
+  "execution": {
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "threads": 4,
+   "gpu": null,
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39"
+  },
+  "generation": {
+   "device": "cuda",
+   "gpu": "Tesla T4",
+   "cuda": "13.0",
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39",
+   "threads": 4
+  }
+ },
+ "scores": {
+  "pass@1": 0.23346303501945526,
+  "n_problems_scored": 257,
+  "n_problems_in_dataset": 257,
+  "n_problems_missing": 0,
+  "samples_per_problem": [
+   1
+  ],
+  "status_counts": {
+   "passed": 60,
+   "failed": 133,
+   "error": 64
+  }
+ },
+ "previous_scoring": {
+  "timeout_s": 5.0,
+  "scores": {
+   "pass@1": 0.23346303501945526,
+   "status_counts": {
+    "passed": 60,
+    "failed": 133,
+    "error": 64
+   }
+  }
+ },
+ "missing_task_ids": [],
+ "problems": [
+  {
+   "task_id": "Mbpp/11",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 38,
+     "completion": "\ndef remove_Occ(str,ch):\n    if ch in str:\n        return str.replace(ch,\"\")\n    else:\n        return str\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/12",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 62,
+     "completion": "\ndef sort_matrix(matrix):\n    for i in range(len(matrix)):\n        for j in range(len(matrix[i])):\n            matrix[i][j] = sum(matrix[i])\n    return matrix\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/14",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 54,
+     "completion": "\nimport math\n\ndef find_Volume(a,b,c):\n    volume = (a*b*c)/2\n    return volume\n\ndef main():\n    print(find_Volume(10,8,6))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/16",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 86,
+     "completion": "\ndef text_lowercase_underscore(text):\n    if len(text) == 0:\n        return False\n    if len(text) == 1:\n        return True\n    if text[0] == '_':\n        return True\n    if text[0] == '_' and text[1] == '_':\n        return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/17",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\ndef square_perimeter(side):\n    return side * 4\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/18",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef remove_dirty_chars(s1, s2):\n    \"\"\"\n    :param s1: string\n    :param s2: string\n    :return: string\n    \"\"\"\n    s1 = s1.lower()\n    s2 = s2.lower()\n    s1 = s1.replace(' ', '')\n    s2 = s2.replace(' ', '')\n    s1 = s1.replace('-', '')\n    s2 = s2.replace('-', '')\n    s1 = s1.replace('.', '')\n    s2 = s2.replace('.', '')\n    s1 = s1.replace('!', '')\n    s2 = s2.replace('!', '')\n    s1 = s1.replace('?', '')\n    s2 = s2.replace('?', '')\n    s1 = s1.replace(' ', '')\n    s2 = s2.replace(' ', '')\n    s1 = s1.replace('.', '')\n    s2 = s2.replace('.', '')\n    s1 = s1.replace('!', '')\n    s2 = s2.replace('!', '')\n    s1 = s1.replace('?', '')\n    s2 = s2.replace('?', '')\n    s1 = s1.replace(' ', '')\n    s2 = s2.replace(' ', '')\n    s1 = s1.replace('.', '')\n    s2 = s2.replace('.', '')\n    s1 = s1.replace('!', '')\n    s2 = s2.replace('!', '')\n    s1 = s1.replace('?', '')\n    s2 = s2.replace('?', '')\n    s1 = s1.replace(' ', '')\n    s2 = s2.replace(' ', '')\n    s1 = s1.replace('.', '')\n    s2 = s2.replace('.', '')\n    s1 = s1.replace('!', '')\n    s2 = s2.replace('!', '')\n    s1 = s1.replace"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/19",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected '('",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef test_duplicate(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return False\n    return True\n\ndef test_duplicate2(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate3(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate4(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate5(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate6(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate7(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate8(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate9(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate10(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate11(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate12(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_duplicate13(arr):\n    for i in arr:\n        if arr.count(i) > 1:\n            return True\n    return False\n\ndef test_dupl"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/20",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\ndef is_woodall(number):\n    if number % 2 == 0:\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/56",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 46,
+     "completion": "\ndef check(n):\n    if n < 2:\n        return False\n    if n % 2 == 0:\n        return False\n    else:\n        return check(n-1)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/57",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 68,
+     "completion": "\ndef find_Max_Num(lst):\n    max_num = lst[0]\n    for i in range(len(lst)):\n        if lst[i] > max_num:\n            max_num = lst[i]\n    return max_num\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/58",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 85,
+     "completion": "\ndef opposite_Signs(a,b):\n    if a < 0 and b < 0:\n        return True\n    elif a > 0 and b > 0:\n        return True\n    elif a < 0 and b > 0:\n        return False\n    elif a > 0 and b < 0:\n        return False\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/59",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef is_octagonal(n):\n    \"\"\"\n    :param n:\n    :return:\n    \"\"\"\n    if n == 1:\n        return True\n    if n == 2:\n        return True\n    if n == 3:\n        return True\n    if n == 4:\n        return True\n    if n == 5:\n        return True\n    if n == 6:\n        return True\n    if n == 7:\n        return True\n    if n == 8:\n        return True\n    if n == 9:\n        return True\n    if n == 10:\n        return True\n    if n == 11:\n        return True\n    if n == 12:\n        return True\n    if n == 13:\n        return True\n    if n == 14:\n        return True\n    if n == 15:\n        return True\n    if n == 16:\n        return True\n    if n == 17:\n        return True\n    if n == 18:\n        return True\n    if n == 19:\n        return True\n    if n == 20:\n        return True\n    if n == 21:\n        return True\n    if n == 22:\n        return True\n    if n == 23:\n        return True\n    if n == 24:\n        return True\n    if n == 25:\n        return True\n    if n == 26:\n        return True\n    if n == 27:\n        return True\n    if n == 28:\n        return True\n    if n == 29:\n        return True\n    if n == 30:\n        return True\n    if n == 31:\n        return True\n    if n == 32:\n        return True\n    if n == 33:\n        return True\n    if n == 34:\n        return True\n    if n == 35:\n        return True\n    if n == 36:\n        return True\n    if n == 37:\n        return True\n    if n == 38:\n        return True\n    if n == 39:\n        return True\n    if n == 40:\n        return True\n    if n == 41:\n        return True\n    if n == 42:\n        return True\n    if n == 43:\n        return True\n    if n == 44:\n        return True\n    "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/61",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 74,
+     "completion": "\ndef count_Substrings(string):\n    count = 0\n    for i in range(len(string)):\n        for j in range(i+1, len(string)):\n            if string[i:j] == string[i:j][::-1]:\n                count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/62",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 78,
+     "completion": "\ndef smallest_num(nums):\n    smallest = nums[0]\n    smallest_index = 0\n    for i in range(len(nums)):\n        if nums[i] < smallest:\n            smallest = nums[i]\n            smallest_index = i\n    return smallest_index\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/63",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef max_difference(tuple_list):\n    \"\"\"\n    :param tuple_list: tuple of integers\n    :return: the maximum difference between available pairs\n    \"\"\"\n    max_difference = 0\n    for i in range(len(tuple_list)):\n        for j in range(i+1, len(tuple_list)):\n            difference = tuple_list[i][1] - tuple_list[j][1]\n            if difference > max_difference:\n                max_difference = difference\n    return max_difference\n\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10, 3), (1, 2)]))\n# print(max_difference([(3, 5), (1, 7), (10,"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/64",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef sort_tuple(tup):\n    return tup[1]\n\ndef sort_tuple_2(tup):\n    return tup[0]\n\ndef sort_tuple_3(tup):\n    return tup[1]\n\ndef sort_tuple_4(tup):\n    return tup[0]\n\ndef sort_tuple_5(tup):\n    return tup[1]\n\ndef sort_tuple_6(tup):\n    return tup[0]\n\ndef sort_tuple_7(tup):\n    return tup[1]\n\ndef sort_tuple_8(tup):\n    return tup[0]\n\ndef sort_tuple_9(tup):\n    return tup[1]\n\ndef sort_tuple_10(tup):\n    return tup[0]\n\ndef sort_tuple_11(tup):\n    return tup[1]\n\ndef sort_tuple_12(tup):\n    return tup[0]\n\ndef sort_tuple_13(tup):\n    return tup[1]\n\ndef sort_tuple_14(tup):\n    return tup[0]\n\ndef sort_tuple_15(tup):\n    return tup[1]\n\ndef sort_tuple_16(tup):\n    return tup[0]\n\ndef sort_tuple_17(tup):\n    return tup[1]\n\ndef sort_tuple_18(tup):\n    return tup[0]\n\ndef sort_tuple_19(tup):\n    return tup[1]\n\ndef sort_tuple_20(tup):\n    return tup[0]\n\ndef sort_tuple_21(tup):\n    return tup[1]\n\ndef sort_tuple_22(tup):\n    return tup[0]\n\ndef sort_tuple_23(tup):\n    return tup[1]\n\ndef sort_tuple_24(tup):\n    return tup[0]\n\ndef sort_tuple_25(t"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/65",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef recursive_list_sum(lst):\n    if len(lst) == 0:\n        return 0\n    else:\n        return lst[0] + recursive_list_sum(lst[1:])\n\ndef flatten(lst):\n    if len(lst) == 0:\n        return []\n    else:\n        return [lst[0]] + flatten(lst[1:])\n\ndef recursive_list_sum(lst):\n    if len(lst) == 0:\n        return 0\n    else:\n        return lst[0] + recursive_list_sum(lst[1:])\n\ndef flatten(lst):\n    if len(lst) == 0:\n        return []\n    else:\n        return [lst[0]] + flatten(lst[1:])\n\ndef recursive_list_sum(lst):\n    if len(lst) == 0:\n        return 0\n    else:\n        return lst[0] + recursive_list_sum(lst[1:])\n\ndef flatten(lst):\n    if len(lst) == 0:\n        return []\n    else:\n        return [lst[0]] + flatten(lst[1:])\n\ndef recursive_list_sum(lst):\n    if len(lst) == 0:\n        return 0\n    else:\n        return lst[0] + recursive_list_sum(lst[1:])\n\ndef flatten(lst):\n    if len(lst) == 0:\n        return []\n    else:\n        return [lst[0]] + flatten(lst[1:])\n\ndef recursive_list_sum(lst):\n    if len(lst) == 0:\n        return 0\n    else:\n        return lst[0] + recursive_list_sum(lst[1:])\n\ndef flatten(lst):\n    if len(lst) == 0:\n        return []\n    else:\n        return [lst[0]] + flatten(lst[1:])\n\ndef recursive_list_sum(lst):\n    if len(l"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/66",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 66,
+     "completion": "\ndef pos_count(lst):\n    \"\"\"\n    :param lst: list of numbers\n    :return: number of positive numbers\n    \"\"\"\n    count = 0\n    for i in lst:\n        if i > 0:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/67",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'elif' statement on line 73",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef bell_number(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number(n-1)+bell_number(n-2)\n\ndef bell_number_2(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number_2(n-1)+bell_number_2(n-2)\n\ndef bell_number_3(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number_3(n-1)+bell_number_3(n-2)\n\ndef bell_number_4(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number_4(n-1)+bell_number_4(n-2)\n\ndef bell_number_5(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number_5(n-1)+bell_number_5(n-2)\n\ndef bell_number_6(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number_6(n-1)+bell_number_6(n-2)\n\ndef bell_number_7(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number_7(n-1)+bell_number_7(n-2)\n\ndef bell_number_8(n):\n    if n==1:\n        return 1\n    elif n==2:\n        return 2\n    else:\n        return bell_number_8(n-1)+bell_number_8(n-2)\n\ndef bell_number_9(n):\n    if n==1:\n        return 1\n    elif n==2:\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/68",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 95,
+     "completion": "\ndef is_Monotonic(arr):\n    if len(arr) == 1:\n        return True\n    if arr[0] < arr[1]:\n        return False\n    if arr[0] > arr[1]:\n        return False\n    for i in range(1, len(arr)):\n        if arr[i] < arr[i - 1]:\n            return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/69",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 50,
+     "completion": "\ndef is_sublist(lst, sublist):\n    for i in range(len(lst)):\n        if lst[i] not in sublist:\n            return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/70",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 72,
+     "completion": "\ndef get_equal(tup):\n    \"\"\"\n    :param tup: tuple\n    :return: True if all the given tuples have equal length or not\n    \"\"\"\n    if len(tup) == len(set(tup)):\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/71",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 134,
+     "completion": "\ndef comb_sort(arr):\n    \"\"\"\n    :param arr: list of numbers\n    :return: sorted list\n    \"\"\"\n    n = len(arr)\n    for i in range(n):\n        for j in range(n-i-1):\n            if arr[j] > arr[j+1]:\n                arr[j], arr[j+1] = arr[j+1], arr[j]\n    return arr\n\ndef main():\n    arr = [5, 15, 37, 25, 79]\n    print(comb_sort(arr))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/72",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'if' statement on line 97",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef dif_Square(num):\n    if num == 0:\n        return False\n    if num == 1:\n        return True\n    if num == 2:\n        return False\n    if num == 3:\n        return True\n    if num == 4:\n        return False\n    if num == 5:\n        return True\n    if num == 6:\n        return False\n    if num == 7:\n        return True\n    if num == 8:\n        return False\n    if num == 9:\n        return True\n    if num == 10:\n        return False\n    if num == 11:\n        return True\n    if num == 12:\n        return False\n    if num == 13:\n        return True\n    if num == 14:\n        return False\n    if num == 15:\n        return True\n    if num == 16:\n        return False\n    if num == 17:\n        return True\n    if num == 18:\n        return False\n    if num == 19:\n        return True\n    if num == 20:\n        return False\n    if num == 21:\n        return True\n    if num == 22:\n        return False\n    if num == 23:\n        return True\n    if num == 24:\n        return False\n    if num == 25:\n        return True\n    if num == 26:\n        return False\n    if num == 27:\n        return True\n    if num == 28:\n        return False\n    if num == 29:\n        return True\n    if num == 30:\n        return False\n    if num == 31:\n        return True\n    if num == 32:\n        return False\n    if num == 33:\n        return True\n    if num == 34:\n        return False\n    if num == 35:\n        return True\n    if num == 36:\n        return False\n    if num == 37:\n        return True\n    if num == 38:\n        return False\n    if num == 39:\n        return True\n    if num == 40:\n        return False\n    if num == 41:\n        return True\n    if num == 42:\n        return False\n    if num == 43:\n        return True\n    if num == 44:\n        return False\n    if num == 45:\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/74",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 85,
+     "completion": "\ndef is_samepatterns(patterns, patterns_list):\n    \"\"\"\n    :param patterns: a list of patterns\n    :param patterns_list: a list of patterns\n    :return: True if all patterns are same, False otherwise\n    \"\"\"\n    for pattern in patterns:\n        if pattern not in patterns_list:\n            return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/75",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 72,
+     "completion": "\ndef find_tuples(tuples, k):\n    \"\"\"\n    :type tuples: List[Tuple]\n    :type k: int\n    :rtype: List[Tuple]\n    \"\"\"\n    return [tuple for tuple in tuples if tuple[0] % k == 0]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/77",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 32,
+     "completion": "\ndef is_Diff(num):\n    if num % 11 == 0:\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/79",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\ndef word_len(word):\n    if len(word) % 2 == 0:\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/80",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 150,
+     "completion": "\ndef tetrahedral_number(n):\n    \"\"\"\n    :param n:\n    :return:\n    \"\"\"\n    if n == 1:\n        return 1\n    elif n == 2:\n        return 2\n    elif n == 3:\n        return 3\n    elif n == 4:\n        return 4\n    elif n == 5:\n        return 5\n    else:\n        return tetrahedral_number(n-1) + tetrahedral_number(n-2) + tetrahedral_number(n-3) + tetrahedral_number(n-4) + tetrahedral_number(n-5)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/82",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 85)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\nimport math\n\ndef volume_sphere(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 3)\n\ndef volume_sphere_2(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 2)\n\ndef volume_sphere_3(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 3)\n\ndef volume_sphere_4(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 4)\n\ndef volume_sphere_5(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 5)\n\ndef volume_sphere_6(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 6)\n\ndef volume_sphere_7(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 7)\n\ndef volume_sphere_8(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 8)\n\ndef volume_sphere_9(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 9)\n\ndef volume_sphere_10(radius):\n    \"\"\"\n    Assumes radius is a float\n    Returns the volume of a sphere with radius radius\n    \"\"\"\n    return math.pi * (radius ** 10)\n\ndef volume_sphere_11(radius):\n    \"\"\"\n    Assumes radius is"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/83",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 31,
+     "completion": "\ndef get_Char(s):\n    return chr(sum(ord(c) for c in s) % 26)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/84",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 202,
+     "completion": "\ndef sequence(n):\n    \"\"\"\n    :param n:\n    :return:\n    \"\"\"\n    if n == 1:\n        return 1\n    elif n == 2:\n        return 2\n    elif n == 3:\n        return 3\n    elif n == 4:\n        return 4\n    elif n == 5:\n        return 5\n    elif n == 6:\n        return 6\n    elif n == 7:\n        return 7\n    elif n == 8:\n        return 8\n    elif n == 9:\n        return 9\n    else:\n        return sequence(n-1) + sequence(n-2) + sequence(n-3) + sequence(n-4) + sequence(n-5) + sequence(n-6) + sequence(n-7) + sequence(n-8) + sequence(n-9)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/85",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 29,
+     "completion": "\nimport math\n\ndef surfacearea_sphere(r):\n    return 4 * math.pi * r ** 2\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/86",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 54,
+     "completion": "\ndef centered_hexagonal_number(n):\n    \"\"\"\n    :param n: number of hexagons\n    :return: nth centered hexagonal number\n    \"\"\"\n    return (n*(n+1))//2\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/87",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 91,
+     "completion": "\ndef merge_dictionaries_three(d1, d2, d3):\n    d = {}\n    for key in d1:\n        d[key] = d1[key]\n    for key in d2:\n        d[key] = d2[key]\n    for key in d3:\n        d[key] = d3[key]\n    return d\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/88",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 72,
+     "completion": "\ndef freq_count(lst):\n    freq_dict = {}\n    for i in lst:\n        if i in freq_dict:\n            freq_dict[i] += 1\n        else:\n            freq_dict[i] = 1\n    return freq_dict\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/89",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 166,
+     "completion": "\ndef closest_num(n):\n    \"\"\"\n    :param n: number to find closest\n    :return: closest number\n    \"\"\"\n    if n == 0:\n        return 0\n    if n == 1:\n        return 1\n    if n == 2:\n        return 1\n    if n == 3:\n        return 2\n    if n == 4:\n        return 3\n    if n == 5:\n        return 4\n    if n == 6:\n        return 5\n    if n == 7:\n        return 6\n    if n == 8:\n        return 7\n    if n == 9:\n        return 8\n    if n == 10:\n        return 9\n    if n == 11:\n        return 10\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/90",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 66,
+     "completion": "\ndef len_log(words):\n    \"\"\"\n    :type words: List[str]\n    :rtype: int\n    \"\"\"\n    if len(words) == 0:\n        return 0\n    else:\n        return max(len(word) for word in words)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/91",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 40,
+     "completion": "\ndef find_substring(lst, substring):\n    for i in lst:\n        if substring in i:\n            return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/92",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\ndef is_undulating(number):\n    if number % 2 == 0:\n        return False\n    else:\n        return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/93",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 39,
+     "completion": "\ndef power(a,b):\n    if b == 0:\n        return 1\n    else:\n        return a * power(a,b-1)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/94",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\ndef index_minimum(tup):\n    return tup[0][1]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/95",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 63,
+     "completion": "\ndef Find_Min_Length(lst):\n    if len(lst) == 0:\n        return 0\n    else:\n        return min(Find_Min_Length(lst[1:]), Find_Min_Length(lst[:-1]))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/96",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 41,
+     "completion": "\ndef divisor(n):\n    if n == 1:\n        return 1\n    else:\n        return n // 1 + divisor(n - 1)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/97",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 138,
+     "completion": "\ndef frequency_lists(lst):\n    \"\"\"\n    :param lst: list of lists\n    :return: dictionary of frequency of each element in lst\n    \"\"\"\n    freq_dict = {}\n    for i in range(len(lst)):\n        for j in range(len(lst[i])):\n            if lst[i][j] not in freq_dict:\n                freq_dict[lst[i][j]] = 1\n            else:\n                freq_dict[lst[i][j]] += 1\n    return freq_dict\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/98",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: must be real number, not NoneType",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef multiply_num(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: int\n    \"\"\"\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2, 3, -1, 7]\n    # nums = [8, 2,"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/99",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef decimal_to_binary(decimal):\n    \"\"\"\n    :param decimal: decimal number\n    :return: binary equivalent of the decimal number\n    \"\"\"\n    binary = ''\n    while decimal > 0:\n        remainder = decimal % 2\n        binary = str(remainder) + binary\n        decimal = decimal // 2\n    return binary\n\ndef binary_to_decimal(binary):\n    \"\"\"\n    :param binary: binary number\n    :return: decimal number\n    \"\"\"\n    decimal = 0\n    for i in range(len(binary)):\n        decimal += 2 ** i * int(binary[i])\n    return decimal\n\ndef decimal_to_binary_and_decimal(decimal):\n    \"\"\"\n    :param decimal: decimal number\n    :return: binary equivalent of the decimal number and decimal number\n    \"\"\"\n    binary = ''\n    while decimal > 0:\n        remainder = decimal % 2\n        binary = str(remainder) + binary\n        decimal = decimal // 2\n    return binary\n\ndef binary_to_decimal_and_binary(binary):\n    \"\"\"\n    :param binary: binary number\n    :return: decimal number and binary number\n    \"\"\"\n    decimal = 0\n    for i in range(len(binary)):\n        decimal += 2 ** i * int(binary[i])\n    return decimal\n\ndef binary_to_decimal_and_binary_and_binary(binary):\n    \"\"\"\n    :param binary: binary number\n    :return: decimal number and binary number and binary number\n    \"\"\"\n    decimal = 0\n    for i in range(len(binary)):\n        decimal += 2 ** i * int(binary[i])\n        decimal += 2 ** i * int(binary[i])\n    return decimal\n\ndef binary_to_decimal_and_binary_and_binary_and_binary(binary):\n    \"\"\"\n    :param binary: binary number\n    :return: decimal number and binary number and binary number and binary number\n    \"\"\"\n    decimal = 0\n    for i in range(len(binary)):\n        decimal += 2 ** i * int(binary[i])\n        decimal += 2 ** i"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/100",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'if' statement on line 97",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef next_smallest_palindrome(n):\n    \"\"\"\n    :param n: integer\n    :return: integer\n    \"\"\"\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 3\n    if n == 4:\n        return 4\n    if n == 5:\n        return 5\n    if n == 6:\n        return 6\n    if n == 7:\n        return 7\n    if n == 8:\n        return 8\n    if n == 9:\n        return 9\n    if n == 10:\n        return 10\n    if n == 11:\n        return 11\n    if n == 12:\n        return 12\n    if n == 13:\n        return 13\n    if n == 14:\n        return 14\n    if n == 15:\n        return 15\n    if n == 16:\n        return 16\n    if n == 17:\n        return 17\n    if n == 18:\n        return 18\n    if n == 19:\n        return 19\n    if n == 20:\n        return 20\n    if n == 21:\n        return 21\n    if n == 22:\n        return 22\n    if n == 23:\n        return 23\n    if n == 24:\n        return 24\n    if n == 25:\n        return 25\n    if n == 26:\n        return 26\n    if n == 27:\n        return 27\n    if n == 28:\n        return 28\n    if n == 29:\n        return 29\n    if n == 30:\n        return 30\n    if n == 31:\n        return 31\n    if n == 32:\n        return 32\n    if n == 33:\n        return 33\n    if n == 34:\n        return 34\n    if n == 35:\n        return 35\n    if n == 36:\n        return 36\n    if n == 37:\n        return 37\n    if n == 38:\n        return 38\n    if n == 39:\n        return 39\n    if n == 40:\n        return 40\n    if n == 41:\n        return 41\n    if n == 42:\n        return 42\n    if n == 43:\n        return 43\n    if n == 44:"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/101",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 98,
+     "completion": "\ndef kth_element(arr, k):\n    \"\"\"\n    :param arr: array to find the kth element\n    :param k: index of the kth element\n    :return: kth element\n    \"\"\"\n    return arr[k]\n\ndef main():\n    arr = [12,3,5,7,19]\n    k = 2\n    print(kth_element(arr, k))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/102",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 69,
+     "completion": "\ndef snake_to_camel(snake_case_string):\n    \"\"\"\n    Convert snake case string to camel case string.\n    :param snake_case_string: snake case string\n    :return: camel case string\n    \"\"\"\n    return snake_case_string.title()\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/103",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef eulerian_num(n, m):\n    if n == m:\n        return n\n    if n == 0:\n        return 0\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 3\n    if n == 4:\n        return 4\n    if n == 5:\n        return 5\n    if n == 6:\n        return 6\n    if n == 7:\n        return 7\n    if n == 8:\n        return 8\n    if n == 9:\n        return 9\n    if n == 10:\n        return 10\n    if n == 11:\n        return 11\n    if n == 12:\n        return 12\n    if n == 13:\n        return 13\n    if n == 14:\n        return 14\n    if n == 15:\n        return 15\n    if n == 16:\n        return 16\n    if n == 17:\n        return 17\n    if n == 18:\n        return 18\n    if n == 19:\n        return 19\n    if n == 20:\n        return 20\n    if n == 21:\n        return 21\n    if n == 22:\n        return 22\n    if n == 23:\n        return 23\n    if n == 24:\n        return 24\n    if n == 25:\n        return 25\n    if n == 26:\n        return 26\n    if n == 27:\n        return 27\n    if n == 28:\n        return 28\n    if n == 29:\n        return 29\n    if n == 30:\n        return 30\n    if n == 31:\n        return 31\n    if n == 32:\n        return 32\n    if n == 33:\n        return 33\n    if n == 34:\n        return 34\n    if n == 35:\n        return 35\n    if n == 36:\n        return 36\n    if n == 37:\n        return 37\n    if n == 38:\n        return 38\n    if n == 39:\n        return 39\n    if n == 40:\n        return 40\n    if n == 41:\n        return 41\n    if n == 42:\n        return 42\n    if n == 43:\n        return 43\n    if n =="
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/104",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "AttributeError: 'tuple' object has no attribute 'sort'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 25,
+     "completion": "\ndef sort_sublists(lst):\n    lst.sort()\n    return lst\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/105",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 37,
+     "completion": "\ndef count(lst):\n    count = 0\n    for i in lst:\n        if i:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/106",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 88,
+     "completion": "\ndef add_lists(lst, tuples):\n    \"\"\"\n    :param lst: list\n    :param tuples: tuple\n    :return: tuple\n    \"\"\"\n    assert len(lst) == len(tuples)\n    for i in range(len(lst)):\n        lst[i] = tuples[i]\n    return lst\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/108",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef merge_sorted_list(l1, l2, l3):\n    \"\"\"\n    l1: list of numbers\n    l2: list of numbers\n    l3: list of numbers\n    \"\"\"\n    # l1.sort()\n    # l2.sort()\n    # l3.sort()\n    # print(l1)\n    # print(l2)\n    # print(l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2+l3)\n    # print(l1+l2"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/109",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: not all arguments converted during string formatting",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 49,
+     "completion": "\ndef odd_Equivalent(str, n):\n    count = 0\n    for i in range(n):\n        if str[i] % 2 == 1:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/111",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 148,
+     "completion": "\ndef common_in_nested_lists(nested_list):\n    \"\"\"\n    :type nested_list: List[List[int]]\n    :rtype: List[int]\n    \"\"\"\n    common_list = []\n    for i in range(len(nested_list)):\n        for j in range(len(nested_list[i])):\n            if nested_list[i][j] in common_list:\n                common_list.remove(nested_list[i][j])\n            else:\n                common_list.append(nested_list[i][j])\n    return common_list\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/113",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\ndef check_integer(s):\n    try:\n        int(s)\n        return True\n    except ValueError:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/115",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 46,
+     "completion": "\ndef empty_dit(list_of_dicts):\n    for i in list_of_dicts:\n        if len(i) == 0:\n            return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/116",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\ndef tuple_to_int(tup):\n    return sum(tup)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/117",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 91,
+     "completion": "\ndef list_to_float(list_of_lists):\n    \"\"\"\n    Convert all possible convertible elements in a list of lists to floats.\n    Assumes that the list of lists is a list of lists.\n    \"\"\"\n    # TODO: Write your code here\n    return [ (float(x[0]), float(x[1])) for x in list_of_lists ]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/118",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 20,
+     "completion": "\ndef string_to_list(string):\n    return string.split()\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/119",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: search() missing 1 required positional argument: 'x'",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef search(arr, x):\n    \"\"\"\n    :type arr: List[int]\n    :type x: int\n    :rtype: int\n    \"\"\"\n    if len(arr) == 0:\n        return -1\n    if arr[0] == x:\n        return 0\n    if arr[0] > x:\n        return search(arr[1:], x)\n    else:\n        return search(arr[1:], x) + 1\n\n# Time complexity: O(n)\n# Space Complexity: O(1)\n\n# Runtime: 32 ms (96.18%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB (95.74%)\n\n# Runtime: 32 ms (95.74%)\n# Memory Usage: 14.2 MB"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/120",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 180,
+     "completion": "\ndef max_product_tuple(tup):\n    \"\"\"\n    :param tup: a tuple of numbers\n    :return: the maximum product of the numbers in the tuple\n    \"\"\"\n    max_product = 0\n    for i in range(len(tup)):\n        for j in range(i+1, len(tup)):\n            max_product = max(max_product, tup[i][0] * tup[j][0])\n    return max_product\n\ndef main():\n    \"\"\"\n    :return: the maximum product of the numbers in the tuple\n    \"\"\"\n    tup = [(2, 7), (2, 6), (1, 8), (4, 9)]\n    print(max_product_tuple(tup))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/123",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 73,
+     "completion": "\ndef amicable_numbers_sum(n):\n    sum = 0\n    for i in range(1, n+1):\n        if i == sum:\n            sum += i\n        elif i % 2 == 0:\n            sum += i\n        else:\n            sum -= i\n    return sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/124",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 57)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\nimport math\n\ndef angle_complex(x, y):\n    \"\"\"\n    Returns the angle of a complex number.\n    \"\"\"\n    return math.acos(x) + math.acos(y)\n\ndef angle_complex_2(x, y):\n    \"\"\"\n    Returns the angle of a complex number.\n    \"\"\"\n    return math.acos(x) + math.acos(y)\n\ndef angle_complex_3(x, y, z):\n    \"\"\"\n    Returns the angle of a complex number.\n    \"\"\"\n    return math.acos(x) + math.acos(y) + math.acos(z)\n\ndef angle_complex_4(x, y, z, w):\n    \"\"\"\n    Returns the angle of a complex number.\n    \"\"\"\n    return math.acos(x) + math.acos(y) + math.acos(z) + math.acos(w)\n\ndef angle_complex_5(x, y, z, w, p):\n    \"\"\"\n    Returns the angle of a complex number.\n    \"\"\"\n    return math.acos(x) + math.acos(y) + math.acos(z) + math.acos(w) + math.acos(p)\n\ndef angle_complex_6(x, y, z, w, p, q):\n    \"\"\"\n    Returns the angle of a complex number.\n    \"\"\"\n    return math.acos(x) + math.acos(y) + math.acos(z) + math.acos(w) + math.acos(p) + math.acos(q)\n\ndef angle_complex_7(x, y, z, w, p, q, r):\n    \"\"\"\n    Returns the angle of a complex number.\n    \"\"\"\n    return math.acos(x) + math.acos(y) + math.acos(z) + math.acos(w) + math.acos(p) + math.acos(q) + math.acos(r)\n\ndef angle_complex_8(x, y, z, w, p, q, r, s):\n    \"\"\"\n    Returns the"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/125",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 133,
+     "completion": "\ndef find_length(binary_string):\n    \"\"\"\n    :param binary_string: string to find the length of\n    :return: the length of the substring\n    \"\"\"\n    # find the length of the substring\n    length = 0\n    for i in range(len(binary_string)):\n        if binary_string[i] == '0':\n            length += 1\n        else:\n            length -= 1\n    return length\n\ndef main():\n    binary_string = \"11000010001\"\n    print(find_length(binary_string))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/126",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'int' object is not iterable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 128,
+     "completion": "\ndef common_divisors(n):\n    \"\"\"\n    :param n: number to find the common divisors of\n    :return: the sum of the common divisors of the given number\n    \"\"\"\n    divisors = []\n    for i in range(1, n + 1):\n        if n % i == 0:\n            divisors.append(i)\n    return sum(divisors)\n\ndef main():\n    print(common_divisors(10))\n    print(common_divisors(15))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/127",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 19,
+     "completion": "\ndef multiply_int(a,b):\n    return a*b\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/128",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 53,
+     "completion": "\ndef long_words(n,words):\n    long_words=[]\n    for word in words:\n        if len(word)>n:\n            long_words.append(word)\n    return long_words\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/129",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 94,
+     "completion": "\ndef magic_square_test(matrix):\n    \"\"\"\n    :param matrix: a list of lists\n    :return: True if the matrix is a magic square, False otherwise\n    \"\"\"\n    for i in range(len(matrix)):\n        for j in range(len(matrix[0])):\n            if matrix[i][j] != 0:\n                return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/130",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 71,
+     "completion": "\ndef max_occurrences(lst):\n    max_occurrences = 0\n    for i in lst:\n        if lst.count(i) > max_occurrences:\n            max_occurrences = lst.count(i)\n    return max_occurrences\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/131",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndexError: string index out of range",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 85,
+     "completion": "\ndef reverse_vowels(string):\n    vowels = ['a', 'e', 'i', 'o', 'u']\n    string = string.lower()\n    for i in range(len(string)):\n        if string[i] in vowels:\n            string = string[:i] + string[i + 1:]\n    return string\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/132",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 23,
+     "completion": "\ndef tup_string(tup):\n    return \" \".join(tup)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/133",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 68,
+     "completion": "\ndef sum_negativenum(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: int\n    \"\"\"\n    sum = 0\n    for num in nums:\n        if num < 0:\n            sum += num\n    return sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/135",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 61,
+     "completion": "\ndef hexagonal_num(n):\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return hexagonal_num(n-1) + hexagonal_num(n-2)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/137",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef zero_count(arr):\n    zero_count = 0\n    for i in arr:\n        if i == 0:\n            zero_count += 1\n    return zero_count\n\ndef test_zero_count():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_2():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_3():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_4():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_5():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_6():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_7():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_8():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_9():\n    assert zero_count([0, 1, 2, -1, -5, 6, 0, -3, -2, 3, 4, 6, 8]) == 0\n\ndef test_zero_count_10():\n    assert zero_count([0, 1,"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/138",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 115,
+     "completion": "\ndef is_Sum_Of_Powers_Of_Two(n):\n    if n == 0:\n        return False\n    if n == 1:\n        return True\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    if n % 2 == 1:\n        return is_Sum_Of_Powers_Of_Two(n // 2)\n    return is_Sum_Of_Powers_Of_Two(n // 2)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/139",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 170,
+     "completion": "\nimport math\n\ndef circle_circumference(radius):\n    \"\"\"\n    Calculate the circumference of a circle.\n    :param radius: radius of the circle\n    :return: circumference of the circle\n    \"\"\"\n    return 2 * math.pi * radius\n\ndef main():\n    \"\"\"\n    Test the function.\n    \"\"\"\n    print(circle_circumference(10))\n    print(circle_circumference(5))\n    print(circle_circumference(1))\n    print(circle_circumference(0))\n    print(circle_circumference(0.1))\n    print(circle_circumference(0.01))\n    print(circle_circumference(0.001))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/140",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 32)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef flatten(lst):\n    \"\"\"\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2, 3], [4, 5, 6], [7, 8, 9]])\n    [1, 2, 3, 4, 5, 6, 7, 8, 9]\n    >>> flatten([[1, 2,"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/141",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 121,
+     "completion": "\ndef pancake_sort(lst):\n    \"\"\"\n    :type lst: List[int]\n    :rtype: List[int]\n    \"\"\"\n    n = len(lst)\n    for i in range(n-1):\n        for j in range(n-i-1):\n            if lst[j] > lst[j+1]:\n                lst[j], lst[j+1] = lst[j+1], lst[j]\n    return lst\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/142",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: count_samepair() takes 2 positional arguments but 3 were given",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": "\ndef count_samepair(l1,l2):\n    count=0\n    for i in range(len(l1)):\n        if l1[i]==l2[i]:\n            count+=1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/143",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 66,
+     "completion": "\ndef find_lists(t):\n    \"\"\"\n    :param t: tuple\n    :return: number of lists present in the given tuple\n    \"\"\"\n    count = 0\n    for i in t:\n        if i not in t:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/145",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 85,
+     "completion": "\ndef max_Abs_Diff(arr):\n    max_diff = 0\n    for i in range(len(arr)):\n        for j in range(i+1, len(arr)):\n            diff = abs(arr[i] - arr[j])\n            if diff > max_diff:\n                max_diff = diff\n    return max_diff\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/160",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef find_solution(x, y, n):\n    if n == 0:\n        return None\n    if n == 1:\n        return (x, y)\n    if n == 2:\n        return (x, y, x + y)\n    if n == 3:\n        return (x, y, x + y, x + y + 1)\n    if n == 4:\n        return (x, y, x + y, x + y + 1, x + y + 2)\n    if n == 5:\n        return (x, y, x + y, x + y + 1, x + y + 2, x + y + 3)\n    if n == 6:\n        return (x, y, x + y, x + y + 1, x + y + 2, x + y + 3, x + y + 4)\n    if n == 7:\n        return (x, y, x + y, x + y + 1, x + y + 2, x + y + 3, x + y + 4, x + y + 5)\n    if n == 8:\n        return (x, y, x + y, x + y + 1, x + y + 2, x + y + 3, x + y + 4, x + y + 5, x + y + 6)\n    if n == 9:\n        return (x, y, x + y, x + y + 1, x + y + 2, x + y + 3, x + y + 4, x + y + 5, x + y + 6, x + y + 7)\n    if n == 10:\n        return (x, y, x + y, x + y + 1, x + y + 2, x + y + 3, x + y + 4, x + y + 5, x + y + 6, x + y + 7, x + y + 8)\n    if n == 11:\n        return (x, y, x + y, x + y + 1, x + y + 2, x + y + 3, x + y + 4, x + y + 5, x + y + 6, x + y + 7, x + y + 8, x + y + 9)\n    if n == 12:\n        return (x,"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/161",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "ValueError: list.remove(x): x not in list",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 67,
+     "completion": "\ndef remove_elements(lst, elem):\n    \"\"\"\n    :param lst: list to remove elements from\n    :param elem: element to remove\n    :return: list without element\n    \"\"\"\n    lst.remove(elem)\n    return lst\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/162",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 58,
+     "completion": "\ndef sum_series(n):\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return sum_series(n-1) + sum_series(n-2)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/163",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 98,
+     "completion": "\nimport math\n\ndef area_polygon(length, sides):\n    \"\"\"\n    Calculate the area of a regular polygon given the length and number of its sides.\n    :param length: Length of the polygon\n    :param sides: Number of sides of the polygon\n    :return: Area of the polygon\n    \"\"\"\n    area = math.pi * (length ** 2)\n    return area * sides\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/164",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 47,
+     "completion": "\ndef are_equivalent(a, b):\n    if a == b:\n        return True\n    elif a % b == 0:\n        return False\n    else:\n        return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/165",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 97,
+     "completion": "\ndef count_char_position(string):\n    \"\"\"\n    :param string: string to count\n    :return: number of characters in string\n    \"\"\"\n    count = 0\n    for i in range(len(string)):\n        if string[i].lower() in alphabet:\n            count += 1\n    return count\n\nalphabet = \"abcdefghijklmnopqrstuvwxyz\"\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/166",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 99,
+     "completion": "\ndef find_even_pair(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: int\n    \"\"\"\n    count = 0\n    for i in range(len(nums)):\n        for j in range(i+1, len(nums)):\n            if nums[i] ^ nums[j] == 0:\n                count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/167",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef next_power_of_2(n):\n    if n == 0:\n        return 1\n    if n == 1:\n        return 2\n    if n == 2:\n        return 3\n    if n == 3:\n        return 4\n    if n == 4:\n        return 5\n    if n == 5:\n        return 6\n    if n == 6:\n        return 7\n    if n == 7:\n        return 8\n    if n == 8:\n        return 9\n    if n == 9:\n        return 10\n    if n == 10:\n        return 11\n    if n == 11:\n        return 12\n    if n == 12:\n        return 13\n    if n == 13:\n        return 14\n    if n == 14:\n        return 15\n    if n == 15:\n        return 16\n    if n == 16:\n        return 17\n    if n == 17:\n        return 18\n    if n == 18:\n        return 19\n    if n == 19:\n        return 20\n    if n == 20:\n        return 21\n    if n == 21:\n        return 22\n    if n == 22:\n        return 23\n    if n == 23:\n        return 24\n    if n == 24:\n        return 25\n    if n == 25:\n        return 26\n    if n == 26:\n        return 27\n    if n == 27:\n        return 28\n    if n == 28:\n        return 29\n    if n == 29:\n        return 30\n    if n == 30:\n        return 31\n    if n == 31:\n        return 32\n    if n == 32:\n        return 33\n    if n == 33:\n        return 34\n    if n == 34:\n        return 35\n    if n == 35:\n        return 36\n    if n == 36:\n        return 37\n    if n == 37:\n        return 38\n    if n == 38:\n        return 39\n    if n == 39:\n        return 40\n    if n == 40:\n        return 41\n    if n == 41:\n        return 42\n    if n == 42:\n        return 43\n    if n == 43:\n        return 44\n    if n == 44:\n        return 45\n    if n =="
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/168",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 70,
+     "completion": "\ndef frequency(lst, num):\n    \"\"\"\n    :param lst: list\n    :param num: number\n    :return: number of occurrences\n    \"\"\"\n    count = 0\n    for i in lst:\n        if i == num:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/170",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 75,
+     "completion": "\ndef sum_range_list(lst, start, end):\n    \"\"\"\n    :param lst: list of numbers\n    :param start: start index\n    :param end: end index\n    :return: sum of numbers in lst\n    \"\"\"\n    return sum(lst[start:end+1])\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/171",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 42,
+     "completion": "\ndef perimeter_pentagon(side):\n    return side * 4 + (side - 1) * 3 + (side - 2) * 2 + (side - 3) * 1\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/172",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: count_occurance() missing 1 required positional argument: 'string_to_check'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 104,
+     "completion": "\ndef count_occurance(string, string_to_check):\n    \"\"\"\n    :param string: string to check\n    :param string_to_check: string to check\n    :return: count of occurence of string_to_check\n    \"\"\"\n    count = 0\n    for i in range(len(string)):\n        if string[i] == string_to_check[i]:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/222",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 55,
+     "completion": "\ndef check_type(tup):\n    for i in tup:\n        if type(i) != int:\n            return False\n    return True\n\ntup = (5, 6, 7, 3, 5, 6)"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/223",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndexError: list index out of range",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 118,
+     "completion": "\ndef is_majority(arr, n, x):\n    # Write your code here.\n    if n == 0:\n        return False\n    if n == 1:\n        return True\n    if arr[n] == x:\n        return is_majority(arr, n-1, x)\n    return is_majority(arr, n-1, x) or is_majority(arr, n-1, x)\n\n# These \"asserts\" are used for self-checking and not for an auto-testing"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/224",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 50,
+     "completion": "\ndef count_Set_Bits(n):\n    count = 0\n    while n > 0:\n        if n & 1 == 1:\n            count += 1\n        n >>= 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/226",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 63,
+     "completion": "def odd_values_string(string):\n    odd_values = []\n    for i in range(len(string)):\n        if i % 2 != 0:\n            odd_values.append(string[i])\n    return ''.join(odd_values)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/227",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 56,
+     "completion": "\ndef min_of_three(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/228",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 63)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef all_Bits_Set_In_The_Given_Range(low, high, num):\n    \"\"\"\n    :param low: low bound of the range\n    :param high: high bound of the range\n    :param num: number of bits to be checked\n    :return: True if all the bits are unset in the given range, False otherwise\n    \"\"\"\n    if low > high:\n        return False\n    if num == 0:\n        return True\n    for i in range(low, high + 1):\n        if all_Bits_Set_In_The_Given_Range(i, i + 1, num - 1):\n            return False\n    return True\n\n\ndef all_Bits_Set_In_The_Given_Range_2(low, high, num):\n    \"\"\"\n    :param low: low bound of the range\n    :param high: high bound of the range\n    :param num: number of bits to be checked\n    :return: True if all the bits are unset in the given range, False otherwise\n    \"\"\"\n    if low > high:\n        return False\n    if num == 0:\n        return True\n    for i in range(low, high + 1):\n        if all_Bits_Set_In_The_Given_Range_2(i, i + 1, num - 1):\n            return False\n    return True\n\n\ndef all_Bits_Set_In_The_Given_Range_3(low, high, num):\n    \"\"\"\n    :param low: low bound of the range\n    :param high: high bound of the range\n    :param num: number of bits to be checked\n    :return: True if all the bits are unset in the given range, False otherwise\n    \"\"\"\n    if low > high:\n        return False\n    if num == 0:\n        return True\n    for i in range(low, high + 1):\n        if all_Bits_Set_In_The_Given_Range_3(i, i + 1, num - 1):\n            return False\n    return True\n\n\ndef all_Bits_Set_In_The_Given_Range_4(low, high, num):\n    \"\"\"\n    :param low: low bound of the range"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/229",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 51,
+     "completion": "\ndef re_arrange_array(arr, n):\n    for i in range(n):\n        if arr[i] < 0:\n            arr[i] = -arr[i]\n    return arr\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/230",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 23,
+     "completion": "def replace_blank(string,char):\n    return string.replace(char,' ')\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/232",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\ndef larg_nnum(lst,n):\n    return sorted(lst,reverse=True)[:n]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/233",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\nimport math\n\ndef lateralsuface_cylinder(radius, height):\n    \"\"\"\n    :param radius: radius of the cylinder\n    :param height: height of the cylinder\n    :return: the surface area of the cylinder\n    \"\"\"\n    return math.pi * radius * height\n\ndef test_lateralsuface_cylinder():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_2():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_3():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_4():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_5():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_6():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_7():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_8():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003, rel_tol=0.001)\n\ndef test_lateralsuface_cylinder_9():\n    assert math.isclose(lateralsuface_cylinder(10,5), 314.15000000000003"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/234",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 17,
+     "completion": "\ndef volume_cube(side):\n    return side**3\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/235",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef even_bit_set_number(number):\n    \"\"\"\n    :param number: int\n    :return: int\n    \"\"\"\n    assert number > 0, \"number must be positive\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert number % 2 == 0, \"number must be even\"\n    assert"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/237",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 105,
+     "completion": "\ndef check_occurences(lst):\n    \"\"\"\n    :param lst: a list of tuples\n    :return: a dictionary mapping each unique tuple to the number of times it occurs in the list.\n    \"\"\"\n    d = {}\n    for i in lst:\n        if i[0] in d:\n            d[i[0]] += 1\n        else:\n            d[i[0]] = 1\n    return d\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/238",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 76,
+     "completion": "\ndef number_of_substrings(string):\n    count = 0\n    for i in range(len(string)):\n        for j in range(i+1, len(string)):\n            if string[i:j] != string[i:j][::-1]:\n                count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/239",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef get_total_number_of_sequences(m, n):\n    \"\"\"\n    :param m:\n    :param n:\n    :return:\n    \"\"\"\n    return (m * (m + 1) // 2) - (n * (n + 1) // 2)\n\n\ndef get_total_number_of_sequences_2(m, n):\n    \"\"\"\n    :param m:\n    :param n:\n    :return:\n    \"\"\"\n    return (m * (m + 1) // 2) - (n * (n + 1) // 2) - (m * (m + 1) // 2)\n\n\ndef get_total_number_of_sequences_3(m, n):\n    \"\"\"\n    :param m:\n    :param n:\n    :return:\n    \"\"\"\n    return (m * (m + 1) // 2) - (n * (n + 1) // 2) - (m * (m + 1) // 2) - (n * (n + 1) // 2)\n\n\ndef get_total_number_of_sequences_4(m, n):\n    \"\"\"\n    :param m:\n    :param n:\n    :return:\n    \"\"\"\n    return (m * (m + 1) // 2) - (n * (n + 1) // 2) - (m * (m + 1) // 2) - (n * (n + 1) // 2) - (m * (m + 1) // 2)\n\n\ndef get_total_number_of_sequences_5(m, n):\n    \"\"\"\n    :param m:\n    :param n:\n    :return:\n    \"\"\"\n    return (m * (m + 1) // 2) - (n * (n + 1) // 2) - (m * (m + 1) // 2) - (n * (n + 1) // 2) - (m * (m + 1) // 2) - (n * (n + 1) // 2)\n\n\ndef get_total_number_of_sequences_6(m, n):\n    \"\"\"\n    :param m:\n    :param n:\n    :return:\n    \"\"\"\n    return (m * ("
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/240",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: The lists must have the same length",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 94,
+     "completion": "\ndef replace_list(list1, list2):\n    \"\"\"\n    Replaces the last element of the first list with the elements of the second list.\n    \"\"\"\n    assert len(list1) == len(list2), \"The lists must have the same length\"\n    for i in range(len(list1)):\n        list1[i] = list2[i]\n    return list1\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/242",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\ndef count_charac(str):\n    count=0\n    for i in str:\n        count+=1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/244",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'if' statement on line 81",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef next_Perfect_Square(n):\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 4\n    if n == 4:\n        return 8\n    if n == 5:\n        return 16\n    if n == 6:\n        return 32\n    if n == 7:\n        return 64\n    if n == 8:\n        return 128\n    if n == 9:\n        return 256\n    if n == 10:\n        return 512\n    if n == 11:\n        return 1024\n    if n == 12:\n        return 2048\n    if n == 13:\n        return 4096\n    if n == 14:\n        return 8192\n    if n == 15:\n        return 16384\n    if n == 16:\n        return 32768\n    if n == 17:\n        return 65536\n    if n == 18:\n        return 131072\n    if n == 19:\n        return 262144\n    if n == 20:\n        return 524288\n    if n == 21:\n        return 1048576\n    if n == 22:\n        return 2097152\n    if n == 23:\n        return 4194304\n    if n == 24:\n        return 8388608\n    if n == 25:\n        return 16777216\n    if n == 26:\n        return 33554432\n    if n == 27:\n        return 67108864\n    if n == 28:\n        return 134217728\n    if n == 29:\n        return 268435456\n    if n == 30:\n        return 536870912\n    if n == 31:\n        return 1073741824\n    if n == 32:\n        return -2147483648\n    if n == 33:\n        return -9223372036854775808\n    if n == 34:\n        return -9223372036854775808\n    if n == 35:\n        return -9223372036854775808\n    if n == 36:\n        return -9223372036854775808\n    if n == 37:\n        return -9223372036854775808\n    if n == 38:"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/245",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 97,
+     "completion": "\ndef max_sum(arr):\n    \"\"\"\n    :type arr: List[int]\n    :rtype: int\n    \"\"\"\n    max_sum = 0\n    for i in range(len(arr)):\n        for j in range(i+1, len(arr)):\n            if arr[i] > arr[j]:\n                max_sum += arr[i]\n    return max_sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/246",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected ':'",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\nimport math\n\ndef babylonian_squareroot(x):\n    \"\"\"\n    Compute the square root of x using the babylonian method.\n    \"\"\"\n    if x == 0:\n        return 0\n    if x < 0:\n        return -babylonian_squareroot(-x)\n    if x < 0.5:\n        return math.sqrt(x)\n    if x < 0.75:\n        return math.sqrt(x) - 1\n    if x < 0.9:\n        return math.sqrt(x) - 2\n    if x < 0.95:\n        return math.sqrt(x) - 3\n    if x < 0.99:\n        return math.sqrt(x) - 4\n    if x < 0.999:\n        return math.sqrt(x) - 5\n    if x < 0.9999:\n        return math.sqrt(x) - 6\n    if x < 0.9999999999999999:\n        return math.sqrt(x) - 7\n    if x < 0.99999999999999999999:\n        return math.sqrt(x) - 8\n    if x < 0.999999999999999999999999:\n        return math.sqrt(x) - 9\n    if x < 0.9999999999999999999999999999:\n        return math.sqrt(x) - 10\n    if x < 0.99999999999999999999999999999999:\n        return math.sqrt(x) - 11\n    if x < 0.999999999999999999999999999999999999:\n        return math.sqrt(x) - 12\n    if x < 0.9999999999999999999999999999999999999999:\n        return math.sqrt(x) - 13\n    if x < 0.99999999999999999999999999999999999999999999:\n        return math.sqrt(x) - 14\n    if x < 0.999999999999999999999999999999999999999999999999:\n        return math.sqrt(x) - 15\n    if x < 0.9999999999999999999999999999999999999999999999999999:\n        return math.sqrt(x) - 16\n    if x < 0.999999999999999999999999"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/247",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef lps(s):\n    \"\"\"\n    :type s: str\n    :rtype: int\n    \"\"\"\n    if len(s) == 0:\n        return 0\n    if len(s) == 1:\n        return 1\n    if s[0] == s[-1]:\n        return 1 + lps(s[1:-1])\n    else:\n        return max(lps(s[1:]), lps(s[:-1]))\n\ndef lps(s):\n    \"\"\"\n    :type s: str\n    :rtype: int\n    \"\"\"\n    if len(s) == 0:\n        return 0\n    if len(s) == 1:\n        return 1\n    if s[0] == s[-1]:\n        return 1 + lps(s[1:-1])\n    else:\n        return max(lps(s[1:]), lps(s[:-1]))\n\ndef lps(s):\n    \"\"\"\n    :type s: str\n    :rtype: int\n    \"\"\"\n    if len(s) == 0:\n        return 0\n    if len(s) == 1:\n        return 1\n    if s[0] == s[-1]:\n        return 1 + lps(s[1:-1])\n    else:\n        return max(lps(s[1:]), lps(s[:-1]))\n\ndef lps(s):\n    \"\"\"\n    :type s: str\n    :rtype: int\n    \"\"\"\n    if len(s) == 0:\n        return 0\n    if len(s) == 1:\n        return 1\n    if s[0] == s[-1]:\n        return 1 + lps(s[1:-1])\n    else:\n        return max(lps(s[1:]), lps(s[:-1]))\n\ndef lps(s):\n    \"\"\"\n    :type s: str\n    :rtype: int\n    \"\"\"\n    if len(s) == 0:\n        return 0\n    if len(s) == 1:\n        return 1\n    if s[0] == s[-1]:\n        return 1 + lps("
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/248",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 98,
+     "completion": "\ndef harmonic_sum(n):\n    \"\"\"\n    Calculate the harmonic sum of n-1.\n    \"\"\"\n    return (1/n) * (n-1)\n\ndef main():\n    \"\"\"\n    Test the harmonic sum function.\n    \"\"\"\n    assert math.isclose(harmonic_sum(7), 2.5928571428571425, rel_tol=0.001)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/249",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 168,
+     "completion": "\ndef intersection_array(arr1, arr2):\n    \"\"\"\n    :type arr1: List[int]\n    :type arr2: List[int]\n    :rtype: List[int]\n    \"\"\"\n    arr1.sort()\n    arr2.sort()\n    i = 0\n    j = 0\n    res = []\n    while i < len(arr1) and j < len(arr2):\n        if arr1[i] < arr2[j]:\n            i += 1\n        elif arr1[i] > arr2[j]:\n            j += 1\n        else:\n            res.append(arr1[i])\n            i += 1\n            j += 1\n    return res\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/250",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 42,
+     "completion": "\ndef count_X(tuple, element):\n    count = 0\n    for i in tuple:\n        if i == element:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/251",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 42,
+     "completion": "\ndef insert_element(list, element):\n    for i in range(len(list)):\n        list[i] = list[i] + element\n    return list\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/252",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\nimport math\n\ndef convert(x):\n    \"\"\"\n    Convert complex number to polar coordinates.\n    \"\"\"\n    return (math.sqrt(x.real**2 + x.imag**2), math.atan2(x.imag, x.real))\n\ndef test():\n    \"\"\"\n    Test function.\n    \"\"\"\n    assert convert(1) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0)\n    assert convert(1+2j) == (1.0, 0.0"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/253",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 65,
+     "completion": "\ndef count_integer(list):\n    \"\"\"\n    :type list: List[int]\n    :rtype: int\n    \"\"\"\n    count = 0\n    for i in list:\n        if type(i) == int:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/255",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef combinations_colors(lst, n):\n    \"\"\"\n    :param lst: list of elements\n    :param n: length of the list\n    :return: list of tuples\n    \"\"\"\n    assert n >= 1\n    assert len(lst) > 0\n    assert n <= len(lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in lst)\n    assert all(type(i) == str for i in lst)\n    assert all(type(i) == int for i in"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/256",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 214,
+     "completion": "\ndef count_Primes_nums(n):\n    \"\"\"\n    :type n: int\n    :rtype: int\n    \"\"\"\n    if n < 2:\n        return 0\n    else:\n        count = 0\n        for i in range(2, n):\n            if is_prime(i):\n                count += 1\n        return count\n\ndef is_prime(n):\n    \"\"\"\n    :type n: int\n    :rtype: bool\n    \"\"\"\n    if n == 2 or n == 3:\n        return True\n    if n % 2 == 0 or n % 3 == 0:\n        return False\n    for i in range(5, int(n**0.5)+1, 6):\n        if n % i == 0 or n % (i+2) == 0:\n            return False\n    return True\n\ndef main():\n    print(count_Primes_nums(5))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/257",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\ndef swap_numbers(a,b):\n    return (b,a)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/259",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 55,
+     "completion": "\ndef maximize_elements(a, b):\n    \"\"\"\n    :param a: tuple\n    :param b: tuple\n    :return: tuple\n    \"\"\"\n    return max(a, b), min(a, b)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/260",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef newman_prime(n):\n    \"\"\"\n    :param n:\n    :return:\n    \"\"\"\n    prime_list = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97]\n    for i in range(2, n):\n        if prime_list[i] == 2:\n            return False\n        elif prime_list[i] == 3:\n            return True\n        elif prime_list[i] == 5:\n            return False\n        elif prime_list[i] == 7:\n            return True\n        elif prime_list[i] == 11:\n            return False\n        elif prime_list[i] == 13:\n            return True\n        elif prime_list[i] == 17:\n            return False\n        elif prime_list[i] == 19:\n            return True\n        elif prime_list[i] == 23:\n            return False\n        elif prime_list[i] == 29:\n            return True\n        elif prime_list[i] == 31:\n            return False\n        elif prime_list[i] == 37:\n            return True\n        elif prime_list[i] == 41:\n            return False\n        elif prime_list[i] == 43:\n            return True\n        elif prime_list[i] == 47:\n            return False\n        elif prime_list[i] == 53:\n            return True\n        elif prime_list[i] == 59:\n            return False\n        elif prime_list[i] == 61:\n            return True\n        elif prime_list[i] == 67:\n            return False\n        elif prime_list[i] == 71:\n            return True\n        elif prime_list[i] == 73:\n            return False\n        elif prime_list[i] == 79:\n            return True\n        elif prime_list[i] == 83:\n            return False\n        elif prime_list[i] == 89:\n            return True\n        elif prime_list[i] =="
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/261",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef division_elements(t1, t2):\n    assert len(t1) == len(t2)\n    assert len(t1) == len(set(t1))\n    assert len(t2) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len(t1) == len(set(t2))\n    assert len("
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/262",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: The list must be divided into two parts.",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 174,
+     "completion": "\ndef split_two_parts(l, n):\n    \"\"\"\n    Split the given list into two parts where the length of the first part of the list is L, and returns the resulting lists in a tuple.\n    Assume that the list is sorted.\n    \"\"\"\n    assert len(l) % n == 0, \"The list must be divided into two parts.\"\n    assert n > 1, \"The list must be divided into two parts.\"\n    \n    # Create a list of the first part of the list\n    first_part = l[:n]\n    \n    # Create a list of the second part of the list\n    second_part = l[n:]\n    \n    # Return the two parts\n    return first_part, second_part\n\n# Test"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/264",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 63,
+     "completion": "\ndef dog_age(years):\n    \"\"\"\n    :param years: int\n    :return: int\n    \"\"\"\n    return years * 12\n\ndef main():\n    \"\"\"\n    :return: None\n    \"\"\"\n    print(dog_age(12))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/265",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 38,
+     "completion": "\ndef list_split(list, n):\n    return [list[i:i+n] for i in range(0, len(list), n)]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/266",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'lateralsurface_cube' is not defined. Did you mean: 'lateral_surface_cube'?",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 41,
+     "completion": "\ndef lateral_surface_cube(side_length):\n    return side_length * side_length * side_length * side_length * side_length * side_length\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/267",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 40,
+     "completion": "\ndef square_Sum(n):\n    sum = 0\n    for i in range(1, n+1):\n        sum += i**2\n    return sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/268",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'if' statement on line 97",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef find_star_num(n):\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 3\n    if n == 4:\n        return 4\n    if n == 5:\n        return 5\n    if n == 6:\n        return 6\n    if n == 7:\n        return 7\n    if n == 8:\n        return 8\n    if n == 9:\n        return 9\n    if n == 10:\n        return 10\n    if n == 11:\n        return 11\n    if n == 12:\n        return 12\n    if n == 13:\n        return 13\n    if n == 14:\n        return 14\n    if n == 15:\n        return 15\n    if n == 16:\n        return 16\n    if n == 17:\n        return 17\n    if n == 18:\n        return 18\n    if n == 19:\n        return 19\n    if n == 20:\n        return 20\n    if n == 21:\n        return 21\n    if n == 22:\n        return 22\n    if n == 23:\n        return 23\n    if n == 24:\n        return 24\n    if n == 25:\n        return 25\n    if n == 26:\n        return 26\n    if n == 27:\n        return 27\n    if n == 28:\n        return 28\n    if n == 29:\n        return 29\n    if n == 30:\n        return 30\n    if n == 31:\n        return 31\n    if n == 32:\n        return 32\n    if n == 33:\n        return 33\n    if n == 34:\n        return 34\n    if n == 35:\n        return 35\n    if n == 36:\n        return 36\n    if n == 37:\n        return 37\n    if n == 38:\n        return 38\n    if n == 39:\n        return 39\n    if n == 40:\n        return 40\n    if n == 41:\n        return 41\n    if n == 42:\n        return 42\n    if n == 43:\n        return 43\n    if n == 44:\n        return 44\n    if n == 45:\n        return 45\n    if n == 46:"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/269",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 20,
+     "completion": "\ndef ascii_value(s):\n    return ord(s)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/270",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 104,
+     "completion": "\ndef sum_even_and_even_index(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: int\n    \"\"\"\n    even_index = 0\n    sum = 0\n    for i in range(len(nums)):\n        if nums[i] % 2 == 0:\n            sum += nums[i]\n            even_index += 1\n    return sum + even_index\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/271",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef even_Power_Sum(n):\n    assert n >= 0\n    assert n <= 10**5\n    assert n % 2 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0\n    assert n % 5 == 0\n    assert n % 3 == 0"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/272",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 21,
+     "completion": "\ndef rear_extract(tup):\n    return tup[0]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/273",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated string literal (detected at line 22)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef substract_elements(tuple1, tuple2):\n    \"\"\"\n    Assumes that the first tuple is a list of integers and the second tuple is a list of integers.\n    Returns a tuple of integers.\n    \"\"\"\n    assert len(tuple1) == len(tuple2), \"Tuple sizes must be equal.\"\n    assert all(isinstance(i, int) for i in tuple1), \"Tuple elements must be integers.\"\n    assert all(isinstance(i, int) for i in tuple2), \"Tuple elements must be integers.\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple1)).\"\n    assert all(i in range(len(tuple1)) for i in range(len(tuple2))), \"Tuple indices must be in range(len(tuple"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/274",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef even_binomial_Coeff_Sum(n):\n    assert n >= 0\n    assert n <= 10**9\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert n % 2 == 0\n    assert"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/276",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 32,
+     "completion": "\nimport math\n\ndef volume_cylinder(r, h):\n    return math.pi * (r ** 2) * h\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/277",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 68,
+     "completion": "\ndef dict_filter(d, n):\n    \"\"\"\n    :param d: dictionary\n    :param n: integer\n    :return: dictionary with values greater than or equal to n\n    \"\"\"\n    return {k: v for k, v in d.items() if v >= n}\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/278",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: '<' not supported between instances of 'tuple' and 'int'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 83,
+     "completion": "\ndef count_first_elements(tuple):\n    \"\"\"\n    :param tuple: tuple of elements\n    :return: number of elements that occurs before the tuple element\n    \"\"\"\n    count = 0\n    for i in range(len(tuple)):\n        if tuple[i] < tuple[0]:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/279",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected ':'",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef is_num_decagonal(n):\n    if n == 0:\n        return False\n    if n == 1:\n        return True\n    if n == 2:\n        return True\n    if n == 3:\n        return True\n    if n == 4:\n        return True\n    if n == 5:\n        return True\n    if n == 6:\n        return True\n    if n == 7:\n        return True\n    if n == 8:\n        return True\n    if n == 9:\n        return True\n    if n == 10:\n        return True\n    if n == 11:\n        return True\n    if n == 12:\n        return True\n    if n == 13:\n        return True\n    if n == 14:\n        return True\n    if n == 15:\n        return True\n    if n == 16:\n        return True\n    if n == 17:\n        return True\n    if n == 18:\n        return True\n    if n == 19:\n        return True\n    if n == 20:\n        return True\n    if n == 21:\n        return True\n    if n == 22:\n        return True\n    if n == 23:\n        return True\n    if n == 24:\n        return True\n    if n == 25:\n        return True\n    if n == 26:\n        return True\n    if n == 27:\n        return True\n    if n == 28:\n        return True\n    if n == 29:\n        return True\n    if n == 30:\n        return True\n    if n == 31:\n        return True\n    if n == 32:\n        return True\n    if n == 33:\n        return True\n    if n == 34:\n        return True\n    if n == 35:\n        return True\n    if n == 36:\n        return True\n    if n == 37:\n        return True\n    if n == 38:\n        return True\n    if n == 39:\n        return True\n    if n == 40:\n        return True\n    if n == 41:\n        return True\n    if n == 42:\n        return True\n    if n == 43:\n        return True\n    if n == 44:\n        return True\n    if n == 45"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/280",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 48,
+     "completion": "\ndef sequential_search(array, target):\n    for i in range(len(array)):\n        if array[i] == target:\n            return True, i\n    return False, -1\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/281",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 129,
+     "completion": "\ndef all_unique(lst):\n    \"\"\"\n    :param lst: list of elements\n    :return: True if all elements are unique, False otherwise\n    \"\"\"\n    if len(lst) == 0:\n        return True\n    if len(lst) == 1:\n        return False\n    if lst[0] == lst[1]:\n        return False\n    for i in range(2, len(lst)):\n        if lst[i] == lst[i - 1]:\n            return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/282",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: All elements in list must be equal",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef sub_list(l1, l2):\n    \"\"\"\n    :param l1: list\n    :param l2: list\n    :return: list\n    \"\"\"\n    assert len(l1) == len(l2), \"Length of lists must be same\"\n    assert all(isinstance(i, int) for i in l1), \"List elements must be int\"\n    assert all(isinstance(i, int) for i in l2), \"List elements must be int\"\n    assert all(i >= 0 for i in l1), \"All elements in list must be positive\"\n    assert all(i >= 0 for i in l2), \"All elements in list must be positive\"\n    assert all(i == l1[i] for i in range(len(l1))), \"All elements in list must be equal\"\n    assert all(i == l2[i] for i in range(len(l2))), \"All elements in list must be equal\"\n    assert all(i == l1[i] for i in range(len(l1))), \"All elements in list must be equal\"\n    assert all(i == l2[i] for i in range(len(l2))), \"All elements in list must be equal\"\n    assert all(i == l1[i] for i in range(len(l1))), \"All elements in list must be equal\"\n    assert all(i == l2[i] for i in range(len(l2))), \"All elements in list must be equal\"\n    assert all(i == l1[i] for i in range(len(l1))), \"All elements in list must be equal\"\n    assert all(i == l2[i] for i in range(len(l2))), \"All elements in list must be equal\"\n    assert all(i == l1[i] for i in range(len(l1))), \"All elements in list must be equal\"\n    assert all(i == l2[i] for i in range(len(l2))), \"All elements in list must be equal\"\n    assert all(i == l1[i] for i in range(len(l1))), \"All elements in list must be equal\"\n    "
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/283",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef validate(n):\n    \"\"\"\n    :param n: integer\n    :return: True if n is a valid integer, False otherwise\n    \"\"\"\n    if n < 10:\n        return False\n    else:\n        return True\n\ndef test_validate():\n    assert validate(1234) == True\n    assert validate(123) == False\n    assert validate(12) == False\n    assert validate(0) == False\n    assert validate(1) == True\n    assert validate(10) == True\n    assert validate(11) == False\n    assert validate(12) == False\n    assert validate(13) == False\n    assert validate(14) == False\n    assert validate(15) == False\n    assert validate(16) == False\n    assert validate(17) == False\n    assert validate(18) == False\n    assert validate(19) == False\n    assert validate(20) == False\n    assert validate(21) == False\n    assert validate(22) == False\n    assert validate(23) == False\n    assert validate(24) == False\n    assert validate(25) == False\n    assert validate(26) == False\n    assert validate(27) == False\n    assert validate(28) == False\n    assert validate(29) == False\n    assert validate(30) == False\n    assert validate(31) == False\n    assert validate(32) == False\n    assert validate(33) == False\n    assert validate(34) == False\n    assert validate(35) == False\n    assert validate(36) == False\n    assert validate(37) == False\n    assert validate(38) == False\n    assert validate(39) == False\n    assert validate(40) == False\n    assert validate(41) == False\n    assert validate(42) == False\n    assert validate(43) == False\n    assert validate(44) == False\n    assert validate(45) == False\n    assert validate(46) == False\n    assert validate(47) == False\n    assert validate(48) == False\n    assert validate(49) == False\n    assert validate(50) == False\n    assert validate(51) == False\n    assert validate(52) == False\n    assert validate(53) == False\n    assert validate(54) == False"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/284",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\ndef check_element(list, element):\n    for i in list:\n        if i != element:\n            return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/285",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 61,
+     "completion": "\ndef text_match_two_three(text):\n    if len(text)<3:\n        return False\n    if text[0]=='a' and text[1]=='b':\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/286",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected '('",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef max_sub_array_sum_repeated(arr, k, n):\n    if k == 0:\n        return 0\n    if n == 0:\n        return 0\n    if k == 1:\n        return arr[n-1]\n    return max(arr[n-1] + max_sub_array_sum_repeated(arr, k-1, n-1), arr[n-1])\n\ndef max_sub_array_sum_repeated_2(arr, k, n):\n    if k == 0:\n        return 0\n    if n == 0:\n        return 0\n    if k == 1:\n        return arr[n-1]\n    return max(arr[n-1] + max_sub_array_sum_repeated_2(arr, k-1, n-1), arr[n-1])\n\ndef max_sub_array_sum_repeated_3(arr, k, n):\n    if k == 0:\n        return 0\n    if n == 0:\n        return 0\n    if k == 1:\n        return arr[n-1]\n    return max(arr[n-1] + max_sub_array_sum_repeated_3(arr, k-1, n-1), arr[n-1])\n\ndef max_sub_array_sum_repeated_4(arr, k, n):\n    if k == 0:\n        return 0\n    if n == 0:\n        return 0\n    if k == 1:\n        return arr[n-1]\n    return max(arr[n-1] + max_sub_array_sum_repeated_4(arr, k-1, n-1), arr[n-1])\n\ndef max_sub_array_sum_repeated_5(arr, k, n):\n    if k == 0:\n        return 0\n    if n == 0:\n        return 0\n    if k == 1:\n        return arr[n-1]\n    return max(arr[n-1] + max_sub_array_sum_repeated_5(arr, k-1, n-1), arr[n-1])\n\ndef max_sub_array_sum_repe"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/287",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 40,
+     "completion": "\ndef square_Sum(n):\n    sum = 0\n    for i in range(1, n+1):\n        sum += i**2\n    return sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/290",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: object of type 'int' has no len()",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": "\ndef max_length(lst):\n    \"\"\"\n    :param lst: list of lists\n    :return: tuple of the maximum length of the list and the list\n    \"\"\"\n    max_length = 0\n    for i in range(len(lst)):\n        for j in range(len(lst[i])):\n            if len(lst[i][j]) > max_length:\n                max_length = len(lst[i][j])\n    return max_length, lst\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/291",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef count_no_of_ways(n, k):\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 4\n    if n == 4:\n        return 8\n    if n == 5:\n        return 16\n    if n == 6:\n        return 32\n    if n == 7:\n        return 64\n    if n == 8:\n        return 128\n    if n == 9:\n        return 256\n    if n == 10:\n        return 512\n    if n == 11:\n        return 1024\n    if n == 12:\n        return 2048\n    if n == 13:\n        return 4096\n    if n == 14:\n        return 8192\n    if n == 15:\n        return 16384\n    if n == 16:\n        return 32768\n    if n == 17:\n        return 65536\n    if n == 18:\n        return 131072\n    if n == 19:\n        return 262144\n    if n == 20:\n        return 524288\n    if n == 21:\n        return 1048576\n    if n == 22:\n        return 2097152\n    if n == 23:\n        return 4194304\n    if n == 24:\n        return 8388608\n    if n == 25:\n        return 16777216\n    if n == 26:\n        return 33554432\n    if n == 27:\n        return 67108864\n    if n == 28:\n        return 134217728\n    if n == 29:\n        return 268435456\n    if n == 30:\n        return 536870912\n    if n == 31:\n        return 1073741824\n    if n == 32:\n        return -2147483648\n    if n == 33:\n        return -9223372036854775808\n    if n == 34:\n        return -9223372036854775808\n    if n == 35:\n        return -9223372036854775808\n    if n == 36:\n        return -9223372036854775808\n    if n == 37:\n        return -9223372036854775808\n    if"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/292",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 62,
+     "completion": "\ndef find(x,y):\n    if x > y:\n        x,y = y,x\n    while y:\n        x,y = y,x%y\n    return x\n\ndef main():\n    print(find(10,3))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/293",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 55,
+     "completion": "\ndef otherside_rightangle(side1,side2):\n    if side1>side2:\n        return side1\n    elif side2>side1:\n        return side2\n    else:\n        return side1\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/294",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: '>' not supported between instances of 'int' and 'str'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 53,
+     "completion": "\ndef max_val(lst):\n    max_val = lst[0]\n    for i in lst:\n        if i > max_val:\n            max_val = i\n    return max_val\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/295",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": "\ndef sum_div(n):\n    if n==0:\n        return 0\n    elif n==1:\n        return 1\n    else:\n        return sum_div(n-1)+sum_div(n-2)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/296",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 91,
+     "completion": "\ndef get_Inv_Count(arr):\n    inv_count = 0\n    for i in range(len(arr)):\n        for j in range(i+1, len(arr)):\n            if arr[i] > arr[j]:\n                inv_count += 1\n    return inv_count\n\n# Driver Code\narr = [1, 20, 6, 4, 5]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/297",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 90,
+     "completion": "\ndef flatten_list(lst):\n    \"\"\"\n    :type lst: list\n    :rtype: list\n    \"\"\"\n    if len(lst) == 0:\n        return []\n    if len(lst) == 1:\n        return lst\n    else:\n        return [lst[0]] + flatten_list(lst[1:])\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/299",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\ndef max_aggregate(tup):\n    return max(tup, key=lambda x: x[1])\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/300",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef count_binary_seq(n):\n    \"\"\"\n    :param n: length of binary sequence\n    :return: count of all binary sequences of length 2n\n    \"\"\"\n    count = 0\n    for i in range(n):\n        count += (1 << i)\n    return count\n\ndef test_count_binary_seq():\n    assert count_binary_seq(1) == 2\n    assert count_binary_seq(2) == 4\n    assert count_binary_seq(3) == 8\n    assert count_binary_seq(4) == 16\n    assert count_binary_seq(5) == 64\n    assert count_binary_seq(6) == 128\n    assert count_binary_seq(7) == 256\n    assert count_binary_seq(8) == 512\n    assert count_binary_seq(9) == 1024\n    assert count_binary_seq(10) == 2048\n    assert count_binary_seq(11) == 4096\n    assert count_binary_seq(12) == 8192\n    assert count_binary_seq(13) == 16384\n    assert count_binary_seq(14) == 32768\n    assert count_binary_seq(15) == 65536\n    assert count_binary_seq(16) == 131072\n    assert count_binary_seq(17) == 262144\n    assert count_binary_seq(18) == 524288\n    assert count_binary_seq(19) == 1048576\n    assert count_binary_seq(20) == 2097152\n    assert count_binary_seq(21) == 4194304\n    assert count_binary_seq(22) == 8388608\n    assert count_binary_seq(23) == 16777216\n    assert count_binary_seq(24) == 33554432\n    assert count_binary_seq(25) == 67108864\n    assert count_binary_seq(26) == 134217728\n    assert count_binary_seq(27) == 268435456\n    assert count_binary_seq(28) == 536870912\n    assert count_binary_seq(29) == 1073741824\n    assert count_binary_seq(30) == -2147483648\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/301",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "AttributeError: 'int' object has no attribute 'keys'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 65,
+     "completion": "\ndef dict_depth(d):\n    if not d:\n        return 0\n    if not d.keys():\n        return 0\n    depth = 0\n    for k in d.keys():\n        depth += dict_depth(d[k])\n    return depth + 1\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/304",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 86,
+     "completion": "\ndef find_Element(arr,arr_2,rotation,index):\n    if rotation == 0:\n        return arr[index]\n    else:\n        return arr_2[index]\n\narr = [1,2,3,4,5]\narr_2 = [0,2,0,3,1]\nrotation = 2\nindex = 1"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/305",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 41,
+     "completion": "\ndef start_withp(words):\n    for word in words:\n        if word[0] == 'p':\n            return word[1:]\n    return None\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/306",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'else' statement on line 43",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef max_sum_increasing_subseq(arr, k, i, j):\n    if i == j:\n        return arr[i]\n    if i == 0:\n        return 0\n    if arr[i] > arr[i - 1]:\n        return max(arr[i - 1] + max_sum_increasing_subseq(arr, k, i - 1, j), arr[i])\n    else:\n        return max(arr[i] + max_sum_increasing_subseq(arr, k, i - 1, j), arr[i - 1])\n\ndef max_sum_increasing_subseq_2(arr, k, i, j):\n    if i == j:\n        return arr[i]\n    if i == 0:\n        return 0\n    if arr[i] > arr[i - 1]:\n        return max(arr[i - 1] + max_sum_increasing_subseq_2(arr, k, i - 1, j), arr[i])\n    else:\n        return max(arr[i] + max_sum_increasing_subseq_2(arr, k, i - 1, j), arr[i - 1])\n\ndef max_sum_increasing_subseq_3(arr, k, i, j):\n    if i == j:\n        return arr[i]\n    if i == 0:\n        return 0\n    if arr[i] > arr[i - 1]:\n        return max(arr[i - 1] + max_sum_increasing_subseq_3(arr, k, i - 1, j), arr[i])\n    else:\n        return max(arr[i] + max_sum_increasing_subseq_3(arr, k, i - 1, j), arr[i - 1])\n\ndef max_sum_increasing_subseq_4(arr, k, i, j):\n    if i == j:\n        return arr[i]\n    if i == 0:\n        return 0\n    if arr[i] > arr[i - 1]:\n        return max(arr[i - 1] + max_sum_increasing_subseq_4(arr, k, i - 1, j), arr[i])\n    else:"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/307",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: colon_tuplex() missing 1 required positional argument: 'is_true'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 201,
+     "completion": "\ndef colon_tuplex(tuplex, col_num, col_list, is_true):\n    \"\"\"\n    :param tuplex: tuple\n    :param col_num: int\n    :param col_list: list\n    :param is_true: bool\n    :return: str\n    \"\"\"\n    if col_num == 0:\n        return \"\".join(col_list)\n    elif col_num == 1:\n        return tuplex[col_num]\n    elif col_num == 2:\n        return tuplex[col_num][col_list]\n    elif col_num == 3:\n        return tuplex[col_num][col_list][is_true]\n    else:\n        return tuplex[col_num][col_list][is_true][col_list[col_num]]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/308",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: invalid syntax",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef large_product(a, b, k):\n    \"\"\"\n    :param a: list of numbers\n    :param b: list of numbers\n    :param k: number of largest products\n    :return: list of the k largest products\n    \"\"\"\n    assert len(a) == len(b)\n    assert len(a) >= k\n    assert k >= 1\n    assert all(len(a[i]) == len(b[i]) for i in range(len(a)))\n    assert all(a[i] >= b[i] for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert all(a[i] // b[i] == 0 for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert all(a[i] // b[i] == 0 for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert all(a[i] // b[i] == 0 for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert all(a[i] // b[i] == 0 for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert all(a[i] // b[i] == 0 for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert all(a[i] // b[i] == 0 for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert all(a[i] // b[i] == 0 for i in range(len(a)))\n    assert all(a[i] % b[i] == 0 for i in range(len(a)))\n    assert"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/309",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\ndef maximum(a,b):\n    if a>b:\n        return a\n    else:\n        return b\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/310",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 44,
+     "completion": "\ndef string_to_tuple(string):\n    \"\"\"\n    :param string: a string\n    :return: a tuple of characters\n    \"\"\"\n    return tuple(string)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/311",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef set_left_most_unset_bit(n):\n    \"\"\"\n    :param n: number to set the left most unset bit\n    :return: the number of bits set\n    \"\"\"\n    return n & (n - 1)\n\ndef test_set_left_most_unset_bit():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_2():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_3():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_4():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_5():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_6():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_7():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_8():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_9():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_10():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_11():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_12():\n    assert set_left_most_unset_bit(10) == 14\n\ndef test_set_left_most_unset_bit_13():\n    assert set_left_most"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/312",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\nimport math\n\ndef volume_cone(r, h):\n    return (4/3)*math.pi*(r**3)*h\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/388",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef highest_Power_of_2(n):\n    if n == 0:\n        return 0\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 4\n    if n == 4:\n        return 8\n    if n == 5:\n        return 16\n    if n == 6:\n        return 32\n    if n == 7:\n        return 64\n    if n == 8:\n        return 128\n    if n == 9:\n        return 256\n    if n == 10:\n        return 512\n    if n == 11:\n        return 1024\n    if n == 12:\n        return 2048\n    if n == 13:\n        return 4096\n    if n == 14:\n        return 8192\n    if n == 15:\n        return 16384\n    if n == 16:\n        return 32768\n    if n == 17:\n        return 65536\n    if n == 18:\n        return 131072\n    if n == 19:\n        return 262144\n    if n == 20:\n        return 524288\n    if n == 21:\n        return 1048576\n    if n == 22:\n        return 2097152\n    if n == 23:\n        return 4194304\n    if n == 24:\n        return 8388608\n    if n == 25:\n        return 16777216\n    if n == 26:\n        return 33554432\n    if n == 27:\n        return 67108864\n    if n == 28:\n        return 134217728\n    if n == 29:\n        return 268435456\n    if n == 30:\n        return 536870912\n    if n == 31:\n        return 1073741824\n    if n == 32:\n        return -2147483648\n    if n == 33:\n        return -9223372036854775808\n    if n == 34:\n        return -9223372036854775808\n    if n == 35:\n        return -9223372036854775808\n    if n == 36:\n        return -9223372036854775808\n    if n == 37:\n        return -92233"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/389",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndentationError: expected an indented block after 'if' statement on line 97",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef find_lucas(n):\n    if n == 1:\n        return 1\n    if n == 2:\n        return 2\n    if n == 3:\n        return 3\n    if n == 4:\n        return 4\n    if n == 5:\n        return 5\n    if n == 6:\n        return 6\n    if n == 7:\n        return 7\n    if n == 8:\n        return 8\n    if n == 9:\n        return 9\n    if n == 10:\n        return 10\n    if n == 11:\n        return 11\n    if n == 12:\n        return 12\n    if n == 13:\n        return 13\n    if n == 14:\n        return 14\n    if n == 15:\n        return 15\n    if n == 16:\n        return 16\n    if n == 17:\n        return 17\n    if n == 18:\n        return 18\n    if n == 19:\n        return 19\n    if n == 20:\n        return 20\n    if n == 21:\n        return 21\n    if n == 22:\n        return 22\n    if n == 23:\n        return 23\n    if n == 24:\n        return 24\n    if n == 25:\n        return 25\n    if n == 26:\n        return 26\n    if n == 27:\n        return 27\n    if n == 28:\n        return 28\n    if n == 29:\n        return 29\n    if n == 30:\n        return 30\n    if n == 31:\n        return 31\n    if n == 32:\n        return 32\n    if n == 33:\n        return 33\n    if n == 34:\n        return 34\n    if n == 35:\n        return 35\n    if n == 36:\n        return 36\n    if n == 37:\n        return 37\n    if n == 38:\n        return 38\n    if n == 39:\n        return 39\n    if n == 40:\n        return 40\n    if n == 41:\n        return 41\n    if n == 42:\n        return 42\n    if n == 43:\n        return 43\n    if n == 44:\n        return 44\n    if n == 45:\n        return 45\n    if n == 46:"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/390",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 72,
+     "completion": "\ndef add_string(lst, format_string):\n    \"\"\"\n    :param lst: list of numbers\n    :param format_string: string to format the list\n    :return: list of formatted numbers\n    \"\"\"\n    return [format_string.format(i) for i in lst]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/391",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: convert_list_dictionary() takes 2 positional arguments but 3 were given",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 139,
+     "completion": "\ndef convert_list_dictionary(list_of_lists, list_of_dicts):\n    \"\"\"\n    Convert a list of lists to a dictionary of dictionaries.\n    :param list_of_lists:\n    :param list_of_dicts:\n    :return:\n    \"\"\"\n    for i in range(len(list_of_lists)):\n        for j in range(len(list_of_dicts)):\n            list_of_dicts[i][j] = list_of_dicts[i][j]\n    return list_of_dicts\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/392",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "RecursionError: maximum recursion depth exceeded",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 74,
+     "completion": "\ndef get_max_sum(n):\n    if n == 1:\n        return n\n    else:\n        return get_max_sum(n/2) + get_max_sum(n/3) + get_max_sum(n/4) + get_max_sum(n/5)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/393",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 86,
+     "completion": "\ndef max_length_list(lst):\n    \"\"\"\n    :param lst: list of numbers\n    :return: tuple with the maximum length\n    \"\"\"\n    max_length = 0\n    for i in lst:\n        if len(i) > max_length:\n            max_length = len(i)\n    return max_length, lst\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/394",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 58,
+     "completion": "\ndef check_distinct(tup):\n    \"\"\"\n    :param tup: tuple\n    :return: True if there are no duplicates, False otherwise\n    \"\"\"\n    return len(set(tup)) == len(tup)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/395",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 100,
+     "completion": "\ndef first_non_repeating_character(string):\n    \"\"\"\n    :type string: str\n    :rtype: str\n    \"\"\"\n    # your code here\n    if len(string) == 0:\n        return None\n    else:\n        for i in range(len(string)):\n            if string[i] == string[i+1]:\n                continue\n            else:\n                return string[i]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/396",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 50,
+     "completion": "\ndef check_char(s):\n    if len(s) == 0:\n        return True\n    if s[0] == s[-1]:\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/397",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected ':'",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef median_numbers(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_2(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_3(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_4(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_5(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_6(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_7(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_8(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_9(a,b,c):\n    if a>b and a>c:\n        return a\n    elif b>a and b>c:\n        return b\n    else:\n        return c\n\ndef median_numbers_10(a,b,c):\n    if a"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/398",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 61,
+     "completion": "\ndef sum_of_digits(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: int\n    \"\"\"\n    sum = 0\n    for num in nums:\n        sum += num\n    return sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/399",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef bitwise_xor(a, b):\n    \"\"\"\n    :param a: tuple of ints\n    :param b: tuple of ints\n    :return: tuple of ints\n    \"\"\"\n    assert len(a) == len(b)\n    assert len(a) == len(set(a))\n    assert len(b) == len(set(b))\n    assert all(isinstance(i, int) for i in a)\n    assert all(isinstance(i, int) for i in b)\n    assert all(i in range(0, 256) for i in a)\n    assert all(i in range(0, 256) for i in b)\n    assert all(i in range(0, 256) for i in set(a) | set(b))\n    assert all(i in range(0, 256) for i in set(a) & set(b))\n    assert all(i in range(0, 256) for i in set(a) ^ set(b))\n    assert all(i in range(0, 256) for i in set(a) - set(b))\n    assert all(i in range(0, 256) for i in set(b) - set(a))\n    assert all(i in range(0, 256) for i in set(a) - set(b) ^ set(a))\n    assert all(i in range(0, 256) for i in set(b) - set(a) ^ set(b))\n    assert all(i in range(0, 256) for i in set(a) ^ set(b))\n    assert all(i in range(0, 256) for i in set(b) ^ set(a))\n    assert all(i in range(0, 256) for i in set(a) ^ set(b) ^ set(a))\n    assert all(i in range(0, 256) for i in set(a) ^ set(b) ^ set(b))\n    assert all(i in range(0, 256) for i in set(b) ^ set(a) ^ set(a))\n    assert all(i in range(0, 256) for i in set(b) ^ set(a) ^ set(b))"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/400",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 50,
+     "completion": "\ndef extract_freq(lst):\n    \"\"\"\n    :param lst: list of tuples\n    :return: number of unique tuples\n    \"\"\"\n    return len(set(lst))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/401",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": "\ndef add_nested_tuples(t1, t2):\n    \"\"\"\n    :type t1: tuple\n    :type t2: tuple\n    :rtype: tuple\n    \"\"\"\n    assert len(t1) == len(t2), \"Length of t1 and t2 should be same\"\n    result = []\n    for i in range(len(t1)):\n        result.append(t1[i] + t2[i])\n    return tuple(result)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/404",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\ndef minimum(a, b):\n    if a < b:\n        return a\n    else:\n        return b\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/405",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 79,
+     "completion": "\ndef check_tuplex(tuplex, element):\n    \"\"\"\n    :param tuplex: tuple\n    :param element: element to check\n    :return: True if element is in tuple, False otherwise\n    \"\"\"\n    for i in tuplex:\n        if i == element:\n            return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/406",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\ndef find_Parity(n):\n    if n % 2 == 0:\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/407",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef rearrange_bigger(n):\n    \"\"\"\n    :param n: number to rearrange\n    :return: next bigger number\n    \"\"\"\n    if n == 0:\n        return 0\n    if n < 10:\n        return n\n    else:\n        return rearrange_bigger(n//10) + n % 10\n\n\ndef rearrange_bigger(n):\n    \"\"\"\n    :param n: number to rearrange\n    :return: next bigger number\n    \"\"\"\n    if n == 0:\n        return 0\n    if n < 10:\n        return n\n    else:\n        return rearrange_bigger(n//10) + n % 10\n\n\ndef rearrange_bigger(n):\n    \"\"\"\n    :param n: number to rearrange\n    :return: next bigger number\n    \"\"\"\n    if n == 0:\n        return 0\n    if n < 10:\n        return n\n    else:\n        return rearrange_bigger(n//10) + n % 10\n\n\ndef rearrange_bigger(n):\n    \"\"\"\n    :param n: number to rearrange\n    :return: next bigger number\n    \"\"\"\n    if n == 0:\n        return 0\n    if n < 10:\n        return n\n    else:\n        return rearrange_bigger(n//10) + n % 10\n\n\ndef rearrange_bigger(n):\n    \"\"\"\n    :param n: number to rearrange\n    :return: next bigger number\n    \"\"\"\n    if n == 0:\n        return 0\n    if n < 10:\n        return n\n    else:\n        return rearrange_bigger(n//10) + n % 10\n\n\ndef rearrange_bigger(n):\n    \"\"\"\n    :param n: number to rearrange\n    :return: next bigger number\n    \"\"\"\n    if n == 0:\n        return 0\n    if n < 10:\n        return n\n    else:\n        return rearrange_bigger(n//10) + n % 10\n\n\ndef rearrange_bigger(n):\n    \"\"\"\n    :param n: number to rearrange\n    :return: next bigger number\n    \"\"\"\n    if n == 0:\n        return"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/408",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 213,
+     "completion": "\ndef k_smallest_pairs(arr1, arr2, k):\n    arr1.sort()\n    arr2.sort()\n    i = 0\n    j = 0\n    while i < len(arr1) and j < len(arr2):\n        if arr1[i] < arr2[j]:\n            i += 1\n        elif arr1[i] > arr2[j]:\n            j += 1\n        else:\n            if i == len(arr1) - 1:\n                return [arr1[i], arr2[j]]\n            elif j == len(arr2) - 1:\n                return [arr1[i], arr2[j + 1]]\n            else:\n                if arr1[i] == arr2[j]:\n                    i += 1\n                    j += 1\n                else:\n                    return [arr1[i], arr2[j]]\n    return []\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/409",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 108,
+     "completion": "\ndef min_product_tuple(lst):\n    \"\"\"\n    :param lst: list of tuples\n    :return: minimum product\n    \"\"\"\n    min_product = lst[0][0] * lst[1][0]\n    for i in range(1, len(lst)):\n        min_product = min(min_product, lst[i][0] * lst[i][1])\n    return min_product\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/410",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: '<' not supported between instances of 'int' and 'str'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 66,
+     "completion": "\ndef min_val(lst):\n    min_val = lst[0]\n    for i in range(len(lst)):\n        if lst[i] < min_val:\n            min_val = lst[i]\n    return min_val\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/411",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\ndef snake_to_camel(snake_case_string):\n    return snake_case_string.title()\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/412",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 29,
+     "completion": "\ndef remove_odd(lst):\n    return [i for i in lst if i % 2 != 0]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/413",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 63,
+     "completion": "\ndef extract_nth_element(lst, n):\n    \"\"\"\n    :param lst: list of tuples\n    :param n: index of the element to return\n    :return: element at index n\n    \"\"\"\n    return lst[n]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/414",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 82,
+     "completion": "\ndef overlapping(sequence, sequence2):\n    \"\"\"\n    :param sequence: list\n    :param sequence2: list\n    :return: True if any value in sequence is in sequence2, False otherwise\n    \"\"\"\n    for i in range(len(sequence)):\n        if sequence[i] in sequence2:\n            return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/415",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 101,
+     "completion": "\ndef max_Product(arr):\n    max_product = 0\n    for i in range(len(arr)):\n        for j in range(i+1,len(arr)):\n            product = arr[i] * arr[j]\n            if product > max_product:\n                max_product = product\n    return max_product\n\narr = [1,2,3,4,7,0,8,4]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/417",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 52,
+     "completion": "\ndef group_tuples(tuples):\n    \"\"\"\n    :type tuples: List[Tuple]\n    :rtype: List[Tuple]\n    \"\"\"\n    return list(set(tuples))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/418",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "IndexError: list index out of range",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 61,
+     "completion": "\ndef Find_Max(lst):\n    max_len = 0\n    for i in lst:\n        if len(i) > max_len:\n            max_len = len(i)\n    return lst[max_len-1]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/419",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\ndef round_and_sum(numbers):\n    total = 0\n    for num in numbers:\n        total += num\n    return total\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/420",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 40,
+     "completion": "\ndef cube_Sum(n):\n    sum = 0\n    for i in range(1, n+1):\n        sum += i**3\n    return sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/421",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: sequence item 2: expected str instance, int found",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 26,
+     "completion": "\ndef concatenate_tuple(tuple):\n    return '-'.join(tuple)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/422",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated string literal (detected at line 41)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef find_Average_Of_Cube(n):\n    \"\"\"\n    :param n: number of cubes\n    :return: average of cubes\n    \"\"\"\n    assert n >= 0, \"n must be positive\"\n    assert n <= 10 ** 6, \"n must be less than 10^6\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n must be divisible by 10\"\n    assert n >= 0, \"n must be positive\"\n    assert n % 10 == 0, \"n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/424",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\ndef extract_rear(tup):\n    return tup[-1]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/425",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 45,
+     "completion": "\ndef count_element_in_list(list, element):\n    count = 0\n    for i in list:\n        if i == element:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/426",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 31,
+     "completion": "\ndef filter_oddnumbers(nums):\n    return [num for num in nums if num % 2 != 0]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/427",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef change_date_format(date):\n    \"\"\"\n    :param date: string\n    :return: string\n    \"\"\"\n    date = date.split('-')\n    date[2] = date[2].split('.')\n    date[2] = date[2][0]\n    date[2] = date[2][2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:2]\n    date[2] = date[2][:"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/428",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 133,
+     "completion": "\ndef shell_sort(arr):\n    n = len(arr)\n    gap = n // 2\n    while gap > 0:\n        for i in range(gap, n):\n            temp = arr[i]\n            j = i\n            while j >= gap and arr[j - gap] > temp:\n                arr[j] = arr[j - gap]\n                j -= gap\n            arr[j] = temp\n        gap //= 2\n    return arr\n\narr = [12, 23, 4, 5, 3, 2, 12, 81, 56, 95]"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/429",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\nfrom typing import Tuple, List\n\ndef extract_and_tuples(a: Tuple, b: Tuple) -> Tuple:\n    \"\"\"\n    Extract the elementwise and tuples from the given two tuples.\n    Assert and tuples are tuples of the same length.\n    \"\"\"\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len(b)\n    assert len(a) == len("
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/430",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "RecursionError: maximum recursion depth exceeded",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 61,
+     "completion": "\ndef parabola_directrix(a,b,c):\n    if a==0:\n        return 0\n    if b==0:\n        return -c/b\n    return parabola_directrix(a,b,c/b)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/431",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 136,
+     "completion": "\ndef common_element(list1, list2):\n    \"\"\"\n    :param list1: list of numbers\n    :param list2: list of numbers\n    :return: True if list1 and list2 have at least one common element, False otherwise\n    \"\"\"\n    # TODO: Write your code here\n    if len(list1) == len(list2):\n        for i in range(len(list1)):\n            if list1[i] == list2[i]:\n                continue\n            else:\n                return False\n        return True\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/432",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 94,
+     "completion": "\ndef median_trapezium(a,b,c):\n    if a<b and b<c:\n        return (a+b+c)/2\n    elif a<b and b>c:\n        return (a+b)/2\n    elif a>b and b<c:\n        return (b+c)/2\n    else:\n        return (b+c)/2\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/433",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 45,
+     "completion": "\ndef check_greater(arr, n):\n    for i in range(n):\n        if arr[i] > arr[i+1]:\n            return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/434",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 76,
+     "completion": "def text_match_one(text):\n    if len(text)<=1:\n        return False\n    if text[0]=='a':\n        if text[1]=='b':\n            return True\n    else:\n        if text[1]=='b':\n            return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/435",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 46,
+     "completion": "\ndef last_Digit(num):\n    \"\"\"\n    :param num: number to find the last digit\n    :return: last digit of the number\n    \"\"\"\n    return num % 10\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/436",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 25,
+     "completion": "\ndef neg_nos(list):\n    return [num for num in list if num < 0]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/437",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "def remove_odd(string):\n    return string[::2]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/438",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef count_bidirectional(tup):\n    \"\"\"\n    >>> count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)])\n    3\n    \"\"\"\n    count = 0\n    for i in range(len(tup)):\n        for j in range(len(tup)):\n            if i < j:\n                if tup[i] > tup[j]:\n                    count += 1\n    return count\n\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), (6, 5), (9, 1), (6, 5), (2, 1)]))\n# print(count_bidirectional([(5, 6), (1, 2), ("
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/439",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\ndef multiple_to_single(lst):\n    return sum(lst)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/440",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated string literal (detected at line 12)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef find_adverb_position(sentence):\n    \"\"\"\n    :param sentence: a string\n    :return: a tuple of the first adverb and the position of the first adverb\n    \"\"\"\n    # TODO: Write your code here\n    adverb_list = ['a', 'an', 'the', 'for', 'in', 'of', 'on', 'to', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with', 'with"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/441",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 20,
+     "completion": "\ndef surfacearea_cube(size):\n    return size**3 * 4\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/442",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 77,
+     "completion": "\ndef positive_count(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: float\n    \"\"\"\n    positive_count = 0\n    for num in nums:\n        if num > 0:\n            positive_count += 1\n    return positive_count / len(nums)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/443",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: expected ':'",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef largest_neg(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: int\n    \"\"\"\n    if len(nums) == 0:\n        return 0\n    if len(nums) == 1:\n        return nums[0]\n    if nums[0] < nums[1]:\n        return nums[0]\n    if nums[0] < nums[2]:\n        return nums[0]\n    if nums[0] < nums[3]:\n        return nums[0]\n    if nums[0] < nums[4]:\n        return nums[0]\n    if nums[0] < nums[5]:\n        return nums[0]\n    if nums[0] < nums[6]:\n        return nums[0]\n    if nums[0] < nums[7]:\n        return nums[0]\n    if nums[0] < nums[8]:\n        return nums[0]\n    if nums[0] < nums[9]:\n        return nums[0]\n    if nums[0] < nums[10]:\n        return nums[0]\n    if nums[0] < nums[11]:\n        return nums[0]\n    if nums[0] < nums[12]:\n        return nums[0]\n    if nums[0] < nums[13]:\n        return nums[0]\n    if nums[0] < nums[14]:\n        return nums[0]\n    if nums[0] < nums[15]:\n        return nums[0]\n    if nums[0] < nums[16]:\n        return nums[0]\n    if nums[0] < nums[17]:\n        return nums[0]\n    if nums[0] < nums[18]:\n        return nums[0]\n    if nums[0] < nums[19]:\n        return nums[0]\n    if nums[0] < nums[20]:\n        return nums[0]\n    if nums"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/444",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 62,
+     "completion": "\ndef trim_tuple(tuple_list, k):\n    \"\"\"\n    tuple_list: a list of tuples\n    k: the number of elements to remove\n    \"\"\"\n    return tuple_list[:k] + tuple_list[k:]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/445",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef index_multiplication(t1, t2):\n    \"\"\"\n    t1: tuple of two elements\n    t2: tuple of two elements\n    return: tuple of the product of the two tuples\n    \"\"\"\n    assert len(t1) == len(t2), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2[0]), \"t1 and t2 must have the same length\"\n    assert len(t1[0]) == len(t2["
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/446",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 102,
+     "completion": "\ndef count_Occurrence(tuple_list,tuple_list_list):\n    \"\"\"\n    :param tuple_list: tuple of elements\n    :param tuple_list_list: list of elements\n    :return: count of occurence of elements in tuple_list\n    \"\"\"\n    count = 0\n    for i in tuple_list_list:\n        if i in tuple_list:\n            count += 1\n    return count\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/447",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 53,
+     "completion": "\ndef cube_nums(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: List[int]\n    \"\"\"\n    return [num**3 for num in nums]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/448",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 38,
+     "completion": "\ndef cal_sum(n):\n    sum = 0\n    for i in range(1, n+1):\n        sum += i\n    return sum\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/450",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 73,
+     "completion": "\ndef extract_string(list_of_strings, size):\n    \"\"\"\n    :param list_of_strings: list of strings\n    :param size: size of string to extract\n    :return: list of extracted strings\n    \"\"\"\n    return [string[size:] for string in list_of_strings]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/451",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 23,
+     "completion": "\ndef remove_whitespaces(string):\n    return string.replace(' ', '')\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/452",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 35,
+     "completion": "\ndef loss_amount(amount,price):\n    if amount<=price:\n        return 0\n    else:\n        return price-amount\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/453",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 53,
+     "completion": "\ndef sumofFactors(n):\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return n * sumofFactors(n-1)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/454",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef text_match_wordz(text):\n    text = text.lower()\n    text = text.replace(\"z\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"?\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\"!\", \"\")\n    text = text.replace(\"-\", \"\")\n    text = text.replace(\".\", \"\")\n    text = text.replace(\" \", \"\")\n    text = text.replace(\".\", \"\")"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/455",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 119,
+     "completion": "\ndef check_monthnumb_number(month):\n    if month == 1 or month == 3 or month == 5 or month == 7 or month == 8 or month == 10 or month == 12:\n        return True\n    else:\n        return False\n\ndef main():\n    month = int(input(\"Enter the month number: \"))\n    if check_monthnumb_number(month):\n        print(\"The month number contains 31 days.\")\n    else:\n        print(\"The month number does not contains 31 days.\")\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/456",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 38,
+     "completion": "\ndef reverse_string_list(lst):\n    return [lst[i] for i in range(len(lst))[::-1]]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/457",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "\ndef Find_Min(arr):\n    if len(arr) == 0:\n        return []\n    if len(arr) == 1:\n        return arr\n    if len(arr) == 2:\n        if arr[0] > arr[1]:\n            return arr\n        else:\n            return arr\n    if len(arr) == 3:\n        if arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n        elif arr[0] > arr[1] and arr[1] > arr[2]:\n            return arr\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/458",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 19,
+     "completion": "\ndef rectangle_area(width, height):\n    return width * height\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/459",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 20,
+     "completion": "\ndef remove_uppercase(string):\n    return string.upper()\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/460",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 18,
+     "completion": "\ndef Extract(lst):\n    return lst[0]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/461",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 22,
+     "completion": "\ndef upper_ctr(str):\n    return str.upper().count('A')\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/462",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: can only concatenate str (not \"int\") to str",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 185,
+     "completion": "\ndef combinations_list(lst):\n    \"\"\"\n    >>> combinations_list(['orange', 'red', 'green', 'blue'])\n    [[], ['orange'], ['red'], ['red', 'orange'], ['green'], ['green', 'orange'], ['green', 'red'], ['green', 'red', 'orange'], ['blue'], ['blue', 'orange'], ['blue', 'red'], ['blue', 'red', 'orange'], ['blue', 'green'], ['blue', 'green', 'orange'], ['blue', 'green', 'red'], ['blue', 'green', 'red', 'orange']]\n    \"\"\"\n    return [[i] + list(j) for i in lst for j in combinations_list(lst[i+1:])]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/463",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 82,
+     "completion": "\ndef max_subarray_product(arr):\n    max_product = 0\n    for i in range(len(arr)):\n        for j in range(i, len(arr)):\n            product = arr[i] * arr[j]\n            if product > max_product:\n                max_product = product\n    return max_product\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/464",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 38,
+     "completion": "\ndef check_value(d, value):\n    for key in d:\n        if d[key] != value:\n            return False\n    return True\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/465",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 30,
+     "completion": "\ndef drop_empty(d):\n    return {k: v for k, v in d.items() if v}\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/468",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 79,
+     "completion": "\ndef max_product(arr):\n    max_product = 0\n    for i in range(len(arr)):\n        for j in range(i, len(arr)):\n            product = arr[i] * arr[j]\n            if product > max_product:\n                max_product = product\n    return max_product\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/470",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'int' object is not iterable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 48,
+     "completion": "\ndef add_pairwise(tup):\n    \"\"\"\n    :type tup: tuple\n    :rtype: tuple\n    \"\"\"\n    return tuple(map(sum, zip(*tup)))\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/471",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 86,
+     "completion": "\ndef find_remainder(arr, n):\n    \"\"\"\n    :param arr: array to find the product of\n    :param n: number to find the product of\n    :return: product of the array\n    \"\"\"\n    product = 1\n    for i in range(len(arr)):\n        product *= arr[i]\n    return product % n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/472",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 147,
+     "completion": "\ndef check_Consecutive(nums):\n    \"\"\"\n    :type nums: List[int]\n    :rtype: bool\n    \"\"\"\n    if len(nums) == 0:\n        return False\n    if len(nums) == 1:\n        return True\n    if nums[0] == nums[1]:\n        return True\n    if nums[0] == nums[-1]:\n        return True\n    for i in range(1, len(nums)):\n        if nums[i] == nums[i-1] + 1:\n            return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/473",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: tuple_list[i] != tuple_intersection[i]",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 232,
+     "completion": "\ndef tuple_intersection(tuple_list, tuple_intersection):\n    \"\"\"\n    :param tuple_list: tuple of elements\n    :param tuple_intersection: tuple of elements\n    :return: tuple of elements\n    \"\"\"\n    assert tuple_list is not None, \"tuple_list is None\"\n    assert tuple_intersection is not None, \"tuple_intersection is None\"\n    assert len(tuple_list) == len(tuple_intersection), \"tuple_list and tuple_intersection have different length\"\n    for i in range(len(tuple_list)):\n        assert tuple_list[i] is not None, \"tuple_list[i] is None\"\n        assert tuple_intersection[i] is not None, \"tuple_intersection[i] is None\"\n        assert tuple_list[i] == tuple_intersection[i], \"tuple_list[i] != tuple_intersection[i]\"\n    return tuple_list\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/474",
+   "n": 1,
+   "c": 1,
+   "pass@1": 1.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "passed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 29,
+     "completion": "def replace_char(str,char,new_char):\n    return str.replace(char,new_char)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/475",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 29,
+     "completion": "\ndef sort_counter(d):\n    return sorted(d.items(), key=lambda x: x[1])\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/476",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 55,
+     "completion": "\ndef big_sum(arr):\n    \"\"\"\n    :param arr: list of numbers\n    :return: sum of the largest and smallest value in the given array\n    \"\"\"\n    # Your code here\n    return sum(arr)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/477",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 23,
+     "completion": "\ndef is_lower(string):\n    return string.lower() == string.lower()\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/478",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 19,
+     "completion": "\ndef remove_lowercase(string):\n    return string.lower()\n"
+    }
+   ]
+  },
+  {
+   "task_id": "Mbpp/479",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 33,
+     "completion": "\ndef first_Digit(num):\n    if num < 10:\n        return num\n    else:\n        return num % 10\n"
+    }
+   ]
+  }
+ ]
+}

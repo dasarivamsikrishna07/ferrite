@@ -1,0 +1,46 @@
+$ cd /tmp/ferrite/eval/ferrite-gen && cargo clippy --release --locked --all-targets -- -D warnings 2>&1
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded crossbeam-deque v0.8.8
+  Downloaded bit-vec v0.8.0
+  Downloaded crossbeam-epoch v0.9.21
+  Downloaded bit-set v0.8.0
+  Downloaded itoa v1.0.19
+  Downloaded either v1.19.0
+  Downloaded zmij v1.0.23
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded rayon-core v1.13.0
+  Downloaded serde_core v1.0.230
+  Downloaded aho-corasick v1.1.5
+  Downloaded memchr v2.8.4
+  Downloaded serde_json v1.0.157
+  Downloaded rayon v1.12.0
+  Downloaded fancy-regex v0.22.0
+  Downloaded regex-syntax v0.8.12
+  Downloaded regex-automata v0.4.19
+   Compiling crossbeam-utils v0.8.23
+   Compiling crossbeam-epoch v0.9.21
+   Compiling crossbeam-deque v0.8.8
+    Checking memchr v2.8.4
+   Compiling serde_core v1.0.230
+   Compiling rayon-core v1.13.0
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+    Checking itoa v1.0.19
+    Checking either v1.19.0
+    Checking aho-corasick v1.1.5
+    Checking bit-vec v0.8.0
+    Checking regex-syntax v0.8.12
+    Checking rayon v1.12.0
+    Checking bit-set v0.8.0
+    Checking regex-automata v0.4.19
+    Checking ferrite-core v0.1.0 (/tmp/ferrite/ferrite-core)
+    Checking ferrite-nn v0.1.0 (/tmp/ferrite/ferrite-nn)
+    Checking fancy-regex v0.22.0
+    Checking ferrite-tok v0.1.0 (/tmp/ferrite/ferrite-tok)
+    Checking ferrite-data v0.1.0 (/tmp/ferrite/ferrite-data)
+    Checking ferrite-train v0.1.0 (/tmp/ferrite/ferrite-train)
+    Checking ferrite-gen v0.1.0 (/tmp/ferrite/eval/ferrite-gen)
+    Finished `release` profile [optimized] target(s) in 9.18s
+
+[exit 0, 9s]

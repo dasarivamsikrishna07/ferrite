@@ -1,0 +1,20 @@
+$ cd /tmp/ferrite/eval && python -m unittest discover -s tests -t . -v 2>&1
+test_extremes (tests.test_harness.PassAtK.test_extremes) ... ok
+test_k_above_n_refused (tests.test_harness.PassAtK.test_k_above_n_refused) ... ok
+test_matches_closed_form (tests.test_harness.PassAtK.test_matches_closed_form) ... ok
+test_mean (tests.test_harness.PassAtK.test_mean) ... ok
+test_pass_at_1_is_fraction_correct (tests.test_harness.PassAtK.test_pass_at_1_is_fraction_correct) ... ok
+test_humaneval_program (tests.test_harness.Programs.test_humaneval_program) ... ok
+test_mbpp_program (tests.test_harness.Programs.test_mbpp_program) ... ok
+test_stripped_canonical_still_runs (tests.test_harness.Programs.test_stripped_canonical_still_runs) ... ok
+test_earliest_stop_wins (tests.test_harness.Truncation.test_earliest_stop_wins) ... ok
+test_eos (tests.test_harness.Truncation.test_eos) ... ok
+test_indented_not_cut (tests.test_harness.Truncation.test_indented_not_cut) ... ok
+test_mbpp_keeps_helpers (tests.test_harness.Truncation.test_mbpp_keeps_helpers) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.005s
+
+OK
+
+[exit 0, 0s]

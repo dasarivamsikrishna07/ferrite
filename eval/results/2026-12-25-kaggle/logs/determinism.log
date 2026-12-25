@@ -1,0 +1,10 @@
+$ python - <<'EOF'
+import json
+a=[json.loads(l) for l in open('/kaggle/working/out/det-b1.jsonl')]
+b=[json.loads(l) for l in open('/kaggle/working/out/det-b8.jsonl')]
+same=[x['raw_completion']==y['raw_completion'] for x,y in zip(a,b)]
+print('batch1 vs batch8 identical raw completions:', sum(same), '/', len(same))
+EOF
+batch1 vs batch8 identical raw completions: 8 / 8
+
+[exit 0, 0s]

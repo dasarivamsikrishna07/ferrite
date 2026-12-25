@@ -1,0 +1,41 @@
+{
+  "humaneval": {
+    "repo": "openai/openai_humaneval",
+    "revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+    "split": "test",
+    "config": "openai_humaneval",
+    "files": {
+      "openai_humaneval/test-00000-of-00001.parquet": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6"
+    },
+    "prompt_style": "verbatim (Codex paper)",
+    "problems_file": "humaneval.jsonl",
+    "problems_sha256": "fc9c3c76a434411a4c87abab9814c78b320479d4c22b92a648033f4cc5ccf5d5",
+    "n_problems": 164
+  },
+  "humaneval-stripped": {
+    "repo": "openai/openai_humaneval",
+    "revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+    "split": "test",
+    "config": "openai_humaneval",
+    "files": {
+      "openai_humaneval/test-00000-of-00001.parquet": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6"
+    },
+    "prompt_style": "prompt.strip() (bigcode-evaluation-harness)",
+    "problems_file": "humaneval-stripped.jsonl",
+    "problems_sha256": "e4b21fa41382bd30a00a4e89926e12abe284465fa11052eedc5cdde6d57dc3f5",
+    "n_problems": 164
+  },
+  "mbpp": {
+    "repo": "google-research-datasets/mbpp",
+    "revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+    "split": "test",
+    "config": "sanitized",
+    "files": {
+      "sanitized/test-00000-of-00001.parquet": "e9e9efa2c0d59ef5e55537a9d126b8f875d5ac010a8d75628d76824884e15850"
+    },
+    "prompt_style": "zero-shot docstring with the first test (bigcode-evaluation-harness)",
+    "problems_file": "mbpp.jsonl",
+    "problems_sha256": "b5437f287b6b5857833f00663e7d80b2a909b29fa50b37b5e129a3fd059714be",
+    "n_problems": 257
+  }
+}
