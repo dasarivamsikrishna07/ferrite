@@ -137,6 +137,9 @@ NVIDIA here. The plan is to call **cuBLAS / cuBLASLt**, NVIDIA's tuned libraries
 - **Batched GEMM** (strided batched) handles attention's per-head `QKᵀ` and `PV` over `[B·H]`
   independent `[T,D]` matrices in one call.
 
+Implemented in M8 (§7.4): `cublasGemmEx` with fp16 operands, `CUBLAS_COMPUTE_32F` and f32 output,
+4–6× faster than `cublasSgemm` on the T4 for the layer GEMMs of a ~100M model.
+
 Writing *its own* kernels is where Ferrite's "from scratch" value lies (§5). Matmul is the one place where
 a vendor library is the right engineering call. The same is true of llm.c and PyTorch.
 
@@ -553,6 +556,165 @@ BPE vocabulary, 486,776 training tokens and 12,348 validation tokens. The run us
 - Generation (the KV cache, batched sampling) is still CPU-only.
 
 Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-m7c-cuda` (private), version 3 (GPU) and version
+2 (default-build tests).
+
+### 7.4 Mixed precision: fp16 GEMMs on the tensor cores (M8)
+
+**Design: an fp16 GEMM boundary, everything stored in f32.**
+
+- *The switch.* `ferrite_core::precision` has a per-thread `MatmulPrecision::{F32, F16}` (default
+  `F32`, bit-identical to M7). `ferrite-train train --precision fp16` sets it for the whole run,
+  evaluation included.
+- *What runs in fp16.* With `F16`, every GPU matmul converts its two f32 operands to fp16 and calls
+  `cublasGemmEx`: fp16 A and B, `CUBLAS_COMPUTE_32F`, f32 C. That covers the forward GEMM and both
+  backward GEMMs of every `matmul` / `matmul_t`, so the Linear layers, `Q·Kᵀ`, `P·V` and the LM
+  head. In the backward the output gradient is converted once and used by both GEMMs.
+- *The conversion* is Ferrite's own kernel, `ferrite_to_f16`. It is inline PTX `cvt.rn.f16.f32`
+  (round to nearest even, overflow to ±inf), so the NVRTC compile needs no toolkit headers. The fp16
+  copies come from their own free lists (`HalfBuf`) and go back to them after the GEMM is queued,
+  so they cost transient memory only.
+- *What stays f32:* weights (the "master weights"), activations, gradients, AdamW moments, every
+  saved value, softmax, LayerNorm / RMSNorm, RoPE, the activations' nonlinearities, cross-entropy
+  and every reduction (f32 or f64 as before). The CPU ignores the switch.
+- *Dynamic loss scaling* (`ferrite_nn::LossScaler`; the T4 has no bf16 tensor cores, so fp16 range
+  is the constraint):
+  - starts at 2¹⁶;
+  - on non-finite gradients, skips the step (nothing changes) and halves;
+  - after 2000 finite steps in a row, doubles;
+  - stays between 1 and 2²⁴, always a power of two, so scaling is exact.
+
+  `clip_grad_norm_scaled` computes the norm of the scaled gradients with the existing device path.
+  A non-finite norm means skip. Otherwise one in-place pass multiplies every gradient by
+  `(1/S)·clip`, which is the same as unscaling and then clipping. An overflow skip does not count
+  toward `max_skips` unless the scale is already 1. `log.csv` gains a `loss_scale` column. The
+  checkpoint stores the scaler state (`ferrite_train.loss_scaler`), so fp16 resume is
+  bit-identical. `precision` and the two loss-scale keys join an fp16 run's trajectory; an fp32
+  run's trajectory text is unchanged, so pre-M8 checkpoints still resume.
+- *Not done:* fp16 activation storage. It would halve activation memory, but it needs a dtype in
+  the tensor engine. `finetune` refuses `precision = fp16`.
+
+**Verification on a Tesla T4** (Kaggle, 2026-12-25, run `ferrite-m8-cuda` version 4, commit
+`0181e0c` = M8 merged with main `3b4ce28`, rustc 1.101.0, cuBLAS 13.1.1):
+
+- With `--features cuda` on the T4, 0 failed in every crate:
+  - ferrite-cuda: 36 passed;
+  - ferrite-core: 127 passed, with the GPU golden run at 134 of 134;
+  - ferrite-nn: 107 passed, 1 ignored;
+  - ferrite-train: 19 passed.
+- fmt, clippy `-D warnings` and rustdoc `-D warnings` passed for the default build and for the
+  `cuda` features.
+- Default-build workspace tests (Kaggle CPU session, version 2, commit `940c790`, before the
+  merge): 249 passed, 0 failed, 1 ignored.
+
+What the new tests check (measured worst cases in brackets):
+
+- *Conversion.* The GPU `f32 → fp16` kernel is bit-identical to the host reference (ties to even,
+  overflow to inf, subnormals, underflow) on 1.1M values. `fp16 → f32` is exact for all 65,536
+  bit patterns. The host converter matches a nearest-neighbour reference on 200k values. These
+  run in CPU CI.
+- *fp16 GEMM.* Compared per element against `S = Σ|a||b|`:
+  - against the f32 product of the fp16-rounded operands, tolerance 1e-4·S [8.3e-7·S];
+  - against the plain f32 product, tolerance 1.1e-3·S [5.7e-4·S];
+  - the cases cover plain, transposed-B, shared-weight, per-batch and attention shapes, the
+    weight-gradient `Aᵀ·B`, and 512 × 2048 × 768 layer shapes.
+- *Tensor ops.* `matmul` / `matmul_t` forward and both gradients with `F16` stay within 5e-3 of
+  the largest value of each tensor [4.2e-4]. They are not bit-equal to the f32 GPU path, which
+  shows the switch is live, and the f32 default is unchanged. An activation above 65,504 gives
+  inf in fp16 and stays finite in f32.
+- *PyTorch goldens with fp16 GEMMs* (loss scaled by 1024 for backward):
+  - `gpt_tiny`: loss 5.185081 against 5.185013, worst gradient error 3.6e-3 of the tensor maximum
+    (tolerance 1e-2 on the loss, 2e-2 on gradients);
+  - `llama_tiny`: loss 5.618433 against 5.617758, worst gradient error 2.7e-3.
+- *Training.* Tiny Llama-style and GPT-2 models trained 30 steps with fp16 plus the scaler track
+  the f32 GPU run. The worst per-step loss difference is 1.2e-4 (tolerance 2e-2). The scale grew
+  1024 → 2048 → 4096.
+- *Overflow recovery.* Starting at 2²⁴, the scale halved five times (steps skipped) to 2¹⁹, then
+  grew and backed off as designed, and the loss fell.
+- *CLI* (CPU and GPU):
+  - poisoned steps act as fp16 overflows: the step is skipped, the scale halves, `max_skips` is
+    not consumed;
+  - growth after `loss_scale_growth` clean steps, checked row by row in `log.csv`;
+  - kill-and-resume is bit-identical (checkpoint files, logs, scale column);
+  - an fp32 checkpoint refuses to continue as fp16;
+  - on a tiny corpus, the fp16 GPU run's validation losses stay within 0.05 of the fp32 GPU run's.
+
+**GEMMs alone** (`cargo run -p ferrite-cuda --release --features cuda --example bench_gemm_f16`,
+CUDA events, best of 5 × 20 launches, ~100M model at batch 8 × 512):
+
+| GEMM | f32 ms | f32 TFLOP/s | fp16 ms | fp16 TFLOP/s | Speed-up |
+|---|---|---|---|---|---|
+| q proj [4096,768]·[768,768] | 1.669 | 2.90 | 0.281 | 17.17 | 5.9× |
+| kv proj [4096,768]·[768,512] | 0.792 | 4.07 | 0.168 | 19.18 | 4.7× |
+| SwiGLU gate/up [4096,768]·[768,2048] | 2.134 | 6.04 | 0.540 | 23.85 | 4.0× |
+| SwiGLU down [4096,2048]·[2048,768] | 2.119 | 6.08 | 0.454 | 28.38 | 4.7× |
+| LM head [4096,768]·[16384,768]ᵀ | 24.795 | 4.16 | 5.407 | 19.06 | 4.6× |
+| attention scores 96×[512,64]·[512,64]ᵀ | 0.709 | 4.54 | 0.580 | 5.55 | 1.2× |
+| attention P·V 96×[512,512]·[512,64] | 0.859 | 3.75 | 0.432 | 7.45 | 2.0× |
+| square 4096³ | 34.421 | 3.99 | 6.709 | 20.49 | 5.1× |
+
+The conversion kernel runs at 254 GB/s ([4096, 2048] in 0.198 ms). The head-dimension-64
+attention GEMMs gain least: with K = 64 or N = 64 they are memory-bound.
+
+**Training step, f32 vs fp16** (`bench_train_step --precision fp32|fp16`, same session; method as
+in §7.3: trainer `accumulate`, clipping, AdamW, `zero_grad`, median of 10 steps after 3, Llama-style,
+random tokens). TFLOP/s is `6 · params` FLOPs per token over the median step; the attention column
+adds `12 · layers · ctx · width` per token. No fp16 step overflowed at the default scale 2¹⁶.
+
+| Model | Batch × ctx | Precision | Step | Tokens/s | TFLOP/s (6N) | TFLOP/s (+attn) | GPU memory |
+|---|---|---|---|---|---|---|---|
+| M5, 5.36M | 8 × 4 accum × 256 | fp32 | 148.9 ms | 55,002 | 1.77 | 2.03 | 1,064 MiB |
+| M5, 5.36M | 8 × 4 accum × 256 | fp16 | 108.1 ms | 75,759 | 2.44 | 2.80 | 1,098 MiB |
+| ~30M, 31.5M | 8 × 512 | fp32 | 302.9 ms | 13,521 | 2.56 | 2.90 | 5,406 MiB |
+| ~30M, 31.5M | 8 × 512 | fp16 | 157.0 ms | 26,095 | 4.93 | 5.59 | 5,614 MiB |
+| ~30M, 31.5M | 16 × 512 | fp32 | 606.4 ms | 13,509 | 2.55 | 2.89 | 10,098 MiB |
+| ~30M, 31.5M | 16 × 512 | fp16 | 304.1 ms | 26,943 | 5.09 | 5.77 | 10,580 MiB |
+| ~100M, 88.1M | 8 × 512 | fp32 | 783.5 ms | 5,228 | 2.76 | 3.06 | 10,742 MiB |
+| ~100M, 88.1M | 8 × 512 | **fp16** | **356.1 ms** | **11,502** | **6.08** | **6.73** | 10,988 MiB |
+| ~100M, 88.1M | 12 × 512 | fp32 | 1,336.3 ms | 4,598 | 2.43 | 2.69 | 14,780 MiB |
+| ~100M, 88.1M | 12 × 512 | fp16 | 585.0 ms | 10,503 | 5.55 | 6.15 | 14,344 MiB |
+| ~100M, 88.1M | 16 × 512 | fp16 | out of memory (also 20, 24) | — | — | — | — |
+
+- fp16 makes the ~100M step **2.2× faster** (5,228 → 11,502 tokens/s at batch 8), the ~30M step
+  2.0×, M5 1.4× (small GEMMs, so the step is dominated by memory-bound kernels and launches).
+- The largest ~100M batch is still **12 × 512**, the same as f32. Activations are f32, so memory
+  barely changes (+2% at batch 8, −3% at batch 12). Batch 8 is again faster per token; use gradient accumulation for larger batches.
+- 6.1 TFLOP/s of model FLOPs is about 9% of the T4's 65 TFLOP/s fp16 tensor peak. The GEMMs
+  themselves reach 17–28 TFLOP/s in isolation. At ~20 TFLOP/s the step's ~2.4 TFLOP of matmuls
+  would take about 120 ms of the 356 ms. That is an estimate, not a per-kernel profile, but it
+  points at the f32 memory-bound work (norms, softmax, SwiGLU, cross-entropy over 16k logits, the
+  optimizer, the conversions) as the next lever.
+- **Projection for Ember (~100M, 1B tokens)**: 10⁹ / 11,502 tokens/s ≈ 86,900 s ≈ **24 T4-hours**
+  of step time on one T4 at batch 8. That excludes evaluation, checkpoints and samples. In f32,
+  at 5,228 tokens/s, it would be 53 hours.
+
+**A real CLI comparison on the Ember data** (Kaggle dataset `ember-smol-tokens`: 16.2M training and
+318k validation tokens, 16k code tokenizer). The ~30M shape (8 L, 512 wide, 8 h / 4 kv, ctx 512),
+batch 8, lr 1e-3 with 30 warm-up steps, 300 steps, validation every 25 steps on 20 fixed batches,
+`--device cuda`, once with `--precision fp32` and once with `--precision fp16` (same seed, same data
+order):
+
+| Step | 0 | 25 | 50 | 100 | 150 | 200 | 250 | 300 |
+|---|---|---|---|---|---|---|---|---|
+| val loss, fp32 | 9.8111 | 7.1754 | 6.8546 | 6.2860 | 5.9049 | 5.6618 | 5.5194 | 5.4529 |
+| val loss, fp16 | 9.8111 | 7.1770 | 6.8420 | 6.2511 | 5.8888 | 5.6313 | 5.4903 | 5.4243 |
+
+- The curves agree to within 0.053 at every evaluation (largest gap at step 125: 6.0694 against
+  6.0162), and fp16 ends 0.029 lower. With one run of each, that difference is not evidence
+  that either precision trains better.
+- fp16 never overflowed; the scale stayed at 65,536.
+- Training throughput between log rows: about 16,600 tokens/s in fp16 against 8,000 in fp32. Over
+  the whole run, wall clock including evaluation and the CPU samples: 15,653 against 7,850.
+
+**Limits and future work.**
+
+- Activations are stored in f32, so fp16 buys speed, not memory.
+- Elementwise kernels are unfused and run in f32; they are now most of the step.
+- The attention GEMMs at head dimension 64 barely gain (1.2–2×); fused attention would help more.
+- Kaggle's second T4 is still unused; data parallelism across two T4s is future work (out of
+  scope for M8).
+- `finetune` is fp32-only.
+
+Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-m8-cuda` (private), version 4 (GPU) and version
 2 (default-build tests).
 
 ### Other practical details
