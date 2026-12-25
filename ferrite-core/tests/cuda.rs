@@ -531,7 +531,7 @@ fn max_dim_index_select_and_gather() {
         for keep in [false, true] {
             parity(
                 &format!("max_dim {shape:?} d{dim} keep={keep}"),
-                &[x.clone()],
+                std::slice::from_ref(&x),
                 1e-6,
                 1e-6,
                 &|t| t[0].max_dim(dim, keep),
@@ -574,23 +574,35 @@ fn max_dim_index_select_and_gather() {
     );
 
     let x = randn(&[5, 3], 210);
-    parity("index_select d0 repeated", &[x.clone()], 1e-6, 1e-6, &|t| {
-        t[0].index_select(0, &[4, 0, 4, 2, 4])
-    });
+    parity(
+        "index_select d0 repeated",
+        std::slice::from_ref(&x),
+        1e-6,
+        1e-6,
+        &|t| t[0].index_select(0, &[4, 0, 4, 2, 4]),
+    );
     let y = randn(&[2, 6, 3], 211);
-    parity("index_select d1", &[y.clone()], 1e-6, 1e-6, &|t| {
-        t[0].index_select(1, &[5, 1, 1])
-    });
-    parity("index_select d2", &[y.clone()], 1e-6, 1e-6, &|t| {
-        t[0].index_select(2, &[2, 2, 0, 1])
-    });
+    parity(
+        "index_select d1",
+        std::slice::from_ref(&y),
+        1e-6,
+        1e-6,
+        &|t| t[0].index_select(1, &[5, 1, 1]),
+    );
+    parity(
+        "index_select d2",
+        std::slice::from_ref(&y),
+        1e-6,
+        1e-6,
+        &|t| t[0].index_select(2, &[2, 2, 0, 1]),
+    );
     let big = randn(&[1000, 64], 212);
     let ids: Vec<usize> = (0..300).map(|i| (i * 37) % 1000).collect();
     parity("index_select [1000,64] d0", &[big], 1e-6, 1e-6, &|t| {
         t[0].index_select(0, &ids)
     });
     let z = randn(&[3, 4], 213);
-    parity("gather d1", &[z.clone()], 1e-6, 1e-6, &|t| {
+    parity("gather d1", std::slice::from_ref(&z), 1e-6, 1e-6, &|t| {
         t[0].gather(1, &[3, 3, 0, 1, 2, 2, 0, 0, 1, 3, 3, 3], &[3, 4])
     });
     let w = randn(&[4, 3], 214);
