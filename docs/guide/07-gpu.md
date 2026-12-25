@@ -362,12 +362,12 @@ Generation with the KV cache, checkpoint save/load and the training CLI are CPU-
   1/std, RMSNorm its 1/rms, cross-entropy its probabilities. Version counters work unchanged, so an
   in-place update of a saved GPU tensor makes backward fail as it does on the CPU.
 
-**Verification on a Tesla T4** (Kaggle, 2026-12-25, `ferrite-m7b-cuda`). All of the following run with
-`--features cuda` on the GPU:
+**Verification on a Tesla T4** (Kaggle, 2026-12-25, run `ferrite-m7b-cuda` version 5, commit `1a0b334`,
+rustc 1.101.0). All of the following run with `--features cuda` on the GPU:
 
 - every PyTorch golden op case (reference/golden) a second time with the inputs on the GPU, against the
-  same PyTorch values and tolerances (`all_ops_match_pytorch_on_gpu`; the `max_dim`, `index_select` and
-  `gather` cases are skipped there);
+  same PyTorch values and tolerances: 121 of the 134 op cases matched (`all_ops_match_pytorch_on_gpu`);
+  the other 13 are the `max_dim`, `index_select` and `gather` cases, which have no GPU implementation;
 - the tiny GPT-2 and Llama-style models (GQA, RoPE, RMSNorm, SwiGLU) against PyTorch with the whole
   model on the GPU: loss 5.185013 and 5.617758, equal to PyTorch to the printed digits, worst gradient
   error 9.1e-7 and 8.5e-7 relative to each tensor's largest value (the CPU tests hold 1e-4);
@@ -381,7 +381,12 @@ Generation with the KV cache, checkpoint save/load and the training CLI are CPU-
 - `ferrite-cuda/tests/ops.rs`: five fused AdamW steps (bit-identical to the CPU update), the f64 sum of
   squares, argument validation.
 
-The test counts of the final run are listed under "Raw logs" below.
+Test counts in that run: `cargo test --workspace --release --locked` (default features) 189 passed,
+0 failed, 1 ignored; with `--features cuda` on the T4, ferrite-cuda 23 passed, ferrite-core 106 passed
+(its whole suite, including the 22 GPU tests in `tests/cuda.rs` and the GPU golden run), ferrite-nn 54
+passed and 1 ignored (including the two whole-model GPU tests); 0 failed. `cargo fmt --check`, clippy with
+`-D warnings` (default features, and with the `cuda` features of ferrite-cuda, ferrite-core and
+ferrite-nn), and `cargo doc` with `-D warnings` (both ways) passed.
 
 **Training step, CPU vs GPU** (same session, `cargo run -p ferrite-nn --features cuda --release
 --example bench_gpu_step`; wall clock, median of 3 CPU steps after 1 warm-up and of 10 GPU steps after
@@ -391,15 +396,16 @@ both devices (10.890648 and 10.907571).
 
 | Model | CPU fwd+bwd | GPU fwd+bwd | Speed-up | CPU full step | GPU full step | Speed-up |
 |---|---|---|---|---|---|---|
-| GPT-2 arch, 30.1M params | 9,275 ms | 140 ms | 66× | 9,929 ms | 966 ms | 10.3× |
-| Llama arch, 28.8M params | 8,948 ms | 142 ms | 63× | 9,593 ms | 956 ms | 10.0× |
+| GPT-2 arch, 30.1M params | 9,155 ms | 139 ms | 66× | 9,816 ms | 979 ms | 10.0× |
+| Llama arch, 28.8M params | 8,553 ms | 141 ms | 61× | 9,184 ms | 949 ms | 9.7× |
 
 "Full step" adds `clip_grad_norm` and `AdamW::step`, which run on the host. On the GPU they take
-~825 ms of the 966 ms step: every 30M-value gradient is copied to the host for the norm and again for
+~840 ms of the 979 ms step: every 30M-value gradient is copied to the host for the norm and again for
 AdamW (plus an upload when clipping rescales it), every weight goes down and back up, all through
 pageable memory, and the update itself runs on the CPU. Moving the optimizer and the gradient norm onto the GPU is the next
-step; until then GPU training is ~10× faster than this CPU, not ~65×. Throughput: ~1,060 tokens/s on
-the GPU vs ~105 on the CPU for the full step.
+step; until then GPU training is ~10× faster than this CPU, not ~65×. Throughput: ~1,050–1,080 tokens/s on
+the GPU vs ~105 on the CPU for the full step. The same benchmark in the previous run (version 3, same
+code) measured 140 / 142 ms GPU fwd+bwd and 966 / 956 ms GPU full steps.
 
 Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-m7b-cuda` (private); outputs `test.log` (default
 build), `test_cuda_ferrite_{cuda,core,nn}.log`, `bench_gpu_step.log`, `clippy*.log`, `doc*.log`.
