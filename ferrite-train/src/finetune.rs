@@ -44,7 +44,7 @@ use std::time::Instant;
 
 use ferrite_core::{Tensor, no_grad, safetensors::SafeTensors};
 use ferrite_data::sampler::splitmix64;
-use ferrite_nn::lora::{self, LoraConfig};
+use ferrite_nn::lora;
 use ferrite_nn::sft::{self, SftRow, sft_row};
 use ferrite_nn::{AdamW, Config, Gpt, IGNORE_INDEX, Module, clip_grad_norm, cosine_lr};
 use ferrite_tok::Tokenizer;
