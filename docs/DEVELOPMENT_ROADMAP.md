@@ -24,7 +24,7 @@ matmul, an evaluation harness, FP16 training (M8), a 20-30M pilot, then the full
 | M5 | First SLM: 5–10M parameters on TinyStories, full run, validation loss and perplexity, report | **In progress**: 6,000-step CPU run started 2026-12-25 | M4 |
 | M6 | Benchmark harness: JSON results; Ferrite vs PyTorch / Candle / Burn on CPU | **Done** (2026-12-25): `benchmarks/` workspace, one Kaggle CPU session, all five frameworks share weights and inputs; results in `benchmarks/results/2026-12-25-kaggle-cpu/` | M2 |
 | M7 | CUDA backend: device storage, cuBLAS, FP32 kernels, CPU/GPU parity on a real T4 | **In progress**: step 1 (ferrite-cuda kernels, SGEMM) and step 2 (device tensors in autograd, `b94aade`) and step 3 (GPU optimizer, all ops, `--device cuda` training, `484fa0e`) done. Remaining: GPU generation, second-GPU use | M2 |
-| M8 | FP16 with FP32 master weights, loss scaling; 20–30M SLM on a T4 | Planned (T4 needed) | M7 |
+| M8 | FP16 with FP32 master weights, loss scaling; 20–30M SLM on a T4 | FP16 done (2026-12-25, 2.2x on the 100M preset); 20–30M pilot next | M7 |
 | M9 | PEFT: SFT, LoRA, RSLoRA, then QLoRA (after quantization), DoRA | **Part 1 done** (`f7b726a`, 222 tests on Kaggle): LoRA, RSLoRA, SFT, finetune/merge CLI. QLoRA and DoRA later | M3, M4 |
 | M10 | Inference: top-p, repetition penalty, EOS, streaming, batched KV cache; INT8/INT4 | **Part 1 done** (`0860b6b`, 200 tests on Kaggle): sampling, streaming, batched KV cache. INT8/INT4 next | M3 |
 | M11 | Research: MoE, Mamba/SSM (separate family), hybrids, with baselines and multi-seed ablations | Planned | M5, M7 |

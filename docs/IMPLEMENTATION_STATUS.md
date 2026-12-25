@@ -34,8 +34,8 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
 | Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
 | Tokenizer | extra special tokens at training time (`train-tokenizer --special-tokens`), Ember 16k code tokenizer | **Verified** (2026-12-25) | CLI test; [ember/data-pipeline.md](ember/data-pipeline.md) |
-| Backend | CUDA / GPU | **Verified for f32 training** (M7 step 3, 2026-12-25): device tensors in autograd behind the `cuda` feature; forward, backward, clipping and AdamW on the GPU; `ferrite-train train/finetune --device cuda`; checkpoints move between CPU and GPU. Generation is CPU-only; no FP16 yet | `ferrite-core/tests/cuda.rs`, GPU golden run (121/121 eligible cases), see M7 step 2 below |
-| Precision | FP16 / mixed precision | Missing | |
+| Backend | CUDA / GPU | **Verified for f32 training** (M7 step 3, 2026-12-25): device tensors in autograd behind the `cuda` feature; forward, backward, clipping and AdamW on the GPU; `ferrite-train train/finetune --device cuda`; checkpoints move between CPU and GPU. Generation is CPU-only. FP16 GEMMs with loss scaling since M8 | `ferrite-core/tests/cuda.rs`, GPU golden run (121/121 eligible cases), see M7 step 2 below |
+| Precision | FP16 / mixed precision | **Verified on a T4** (M8, 2026-12-25): `precision = fp16` runs every GPU matmul as an fp16 tensor-core GEMM (`cublasGemmEx`, f32 accumulate) with f32 weights, activations, gradients and optimizer state, plus dynamic loss scaling. 2.2x faster training step on the 100M preset. No bf16 (T4 has none); activations still f32 | `ferrite-cuda/tests/fp16.rs`, `ferrite-core/tests/precision.rs`, `ferrite-nn/tests/amp.rs`, see M8 below |
 | PEFT | LoRA and RSLoRA adapters (column blocks for fused qkv), merge/unmerge, adapter-only checkpoints, loss-masked SFT, `ferrite-train finetune` / `merge` | **Verified** (M9 part 1, 2026-12-25) | `ferrite-nn/tests/lora.rs` (13 tests), `ferrite-train/tests/finetune.rs` (3 end-to-end); no PyTorch PEFT golden yet |
 | PEFT | QLoRA, DoRA, full fine-tuning | Missing | |
 | Quantization | any | Missing | |
@@ -59,6 +59,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-25 | M9 part 1 merged with main, `f7b726a` (Kaggle CPU; CI steps mirrored) | `cargo test --workspace --release --locked` | **222 passed, 1 ignored**; fmt, clippy, rustdoc `-D warnings` clean |
 | 2026-12-25 | M7 step 2 merged with main, `12d9965` (Kaggle T4) | default `cargo test --workspace --release --locked`; then `--features cuda` for ferrite-cuda / core / nn | **227 passed, 1 ignored** (default); cuda: **23 + 106 + 89 passed, 1 ignored**, 0 failed; clippy and rustdoc clean both ways |
 | 2026-12-25 | CPU GEMM (FMA) merged with main, `f605a2e` (Kaggle CPU and T4) | default workspace tests; 1-thread subset; cuda suites | **243 passed, 1 ignored**; 1 thread: 44 passed; cuda: **26 + 122 + 95 + 15 passed, 1 ignored**, 0 failed; GPU golden 134/134 |
+| 2026-12-25 | M8 fp16 merged with main, `0181e0c` (T4) and `b09358f` (CPU, docs-only change after `0181e0c`) | default workspace tests; cuda suites | **260 passed, 1 ignored**; cuda: **36 + 127 + 107 + 19 passed, 1 ignored**, 0 failed; GPU golden 134/134 |
 | 2026-12-25 | M7 step 3 merged with main, `484fa0e` (Kaggle T4) | default workspace tests; `--features cuda` for ferrite-cuda / core / nn / train | **232 passed, 1 ignored** (default); cuda: **26 + 111 + 95 + 15 passed, 1 ignored**, 0 failed; GPU golden run 134/134 |
 
 ## Completed tasks
@@ -204,6 +205,24 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Measured** (one Kaggle CPU session, Xeon 2.20 GHz, 4 threads, median): SGEMM 2048 old 28.0, new **94.4** GFLOP/s (Candle 101.6, PyTorch 130.5); forward 1,844.9 to **1,193.4** ms (Candle 703.9, PyTorch 390.6); training 351.8 to **536.8** tokens/s (Candle 426.9, PyTorch 2,031.6). Kaggle sessions vary by up to about 20%.
 - **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
 - **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
+
+### M8, fp16 mixed precision (2026-12-25, `940c790`..`b09358f`)
+- **Design:** a per-thread `MatmulPrecision` switch (default F32, bit-identical to before). With F16, every GPU `matmul`/`matmul_t` (forward and both backward GEMMs) converts f32 operands to fp16 (NVRTC kernel, round-to-nearest-even) and calls `cublasGemmEx` with f32 accumulation and f32 output. Weights, activations, gradients, AdamW state, softmax, norms and reductions stay f32.
+- **Loss scaling:** `ferrite_nn::LossScaler`, start 2^16, halve and skip on a non-finite step, double after 2000 clean steps, range [1, 2^24]. `ferrite-train` keys `precision`, `loss_scale_init`, `loss_scale_growth`; scaler state is checkpointed and kill-and-resume is bit-identical on CPU and GPU. `finetune` is fp32-only.
+- **Accuracy:** GPU fp16 conversion is bit-identical to the host reference (1.1M values). PyTorch goldens with fp16 GEMMs: gpt_tiny loss 5.185081 vs 5.185013, llama_tiny 5.618433 vs 5.617758 (tolerance 1e-2). On Ember data (30M shape, 300 steps) fp16 and fp32 validation loss differ by at most 0.053 (step 300: 5.4243 vs 5.4529, one run each).
+- **Measured on a T4** (`bench_train_step`, median of 10 steps):
+
+| Config | Batch x ctx | f32 tokens/s | fp16 tokens/s | Speed-up |
+|---|---|---|---|---|
+| M5 5.36M | 8x4 accum x 256 | 55,002 | 75,759 | 1.38x |
+| 30M | 8 x 512 | 13,521 | 26,095 | 1.93x |
+| 100M (88.1M) | 8 x 512 | 5,228 | **11,502** | **2.20x** |
+| 100M | 12 x 512 | 4,598 | 10,503 | 2.28x |
+
+  Layer GEMMs alone reach 17-28 TFLOP/s in fp16 (4.0-5.9x f32); head-dim-64 attention GEMMs gain only 1.2-2.0x. Max batch for 100M is still 12 x 512 (16 runs out of memory): fp16 buys speed, not memory.
+- **Implication for Ember:** 1B tokens at 100M is about 24 T4-hours of step time in fp16 (about 53 in f32).
+- **Not done:** fp16 activation storage, fused elementwise kernels (most of the remaining step time, estimated), data parallelism across the second T4.
+- **Logs:** `C:\Users\dasari\audit\kaggle\m8\final\` (T4 tests and benchmarks) and `final\cpu_run_b09358f\` (default tests).
 
 ### M7 step 3, GPU training (2026-12-25, `e7e1c34`..`484fa0e`)
 - **Optimizer on the device:** fused AdamW kernel (bit-identical to the CPU loop over 7 steps, including frozen parameters and skipped gradients), moments on the parameter's device, global-norm clipping and non-finite refusal with one f64 read-back per step.
