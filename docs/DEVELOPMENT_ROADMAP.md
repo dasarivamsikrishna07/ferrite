@@ -11,7 +11,7 @@ speculative decoding), with mixture-of-experts as a later option. Data plan:
 [ember/code-data.md](ember/code-data.md).
 
 Critical path: GPU optimizer, remaining GPU ops and GPU training in the CLI (M7 step 3), faster CPU
-matmul, an evaluation harness, FP16 training (M8), a 20-30M pilot, then the full run on Kaggle T4s
+matmul, an evaluation harness, FP16 training (M8) (all four done 2026-12-25), a 20-30M pilot, then the full run on Kaggle T4s
 (estimated 30-60 GPU-hours), then INT4 quantization (M10) and release (M12).
 
 | # | Milestone | Status | Depends on |
