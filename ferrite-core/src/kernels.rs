@@ -1,7 +1,12 @@
-//! CPU kernels. Plain loops in cache-friendly order, parallel over independent rows with rayon.
-//! These are the reference implementations every faster backend is tested against.
+//! CPU kernels, parallel with rayon. These are the reference implementations every faster backend
+//! is tested against. The matmuls share one packed, cache-blocked GEMM (`kernels/gemm.rs`) with a
+//! micro-kernel chosen at run time: AVX2/FMA where the CPU has it, otherwise AVX or portable code
+//! (those two compute identical bits). See [`fused_multiply_add`].
 
 use rayon::prelude::*;
+
+mod gemm;
+use gemm::View;
 
 /// Rows below this many multiply-adds run serially: thread hand-off would cost more than it saves.
 pub const PAR_THRESHOLD: usize = 1 << 15;
@@ -126,10 +131,51 @@ pub fn rope_rotate(x: &mut [f32], cos: &[f32], sin: &[f32], inverse: bool) {
     }
 }
 
+/// Whether the matmul kernels (and [`dot`], [`axpy`], [`dot_rows`]) fuse each multiply-add into
+/// one FMA (one rounding) on this CPU: true on x86-64 with AVX and FMA, false elsewhere, where
+/// each step is a separately rounded multiply then add. Fixed for the life of the process, so all
+/// of a run's results are computed one way; results can differ in the last bits between CPUs
+/// that differ here.
+pub fn fused_multiply_add() -> bool {
+    gemm::uses_fma()
+}
+
+/// Σ_i `a[i]` · `b[i]` accumulated from 0.0 in i order with the matmul kernels' per-step
+/// arithmetic, so it is bit-identical to the matching element of a [`matmul`]. `a` and `b` must
+/// have the same length.
+pub fn dot(a: &[f32], b: &[f32]) -> f32 {
+    assert_eq!(a.len(), b.len(), "dot: lengths differ");
+    gemm::dot(a, b)
+}
+
+/// `y[j] ← y[j] + alpha · x[j]` with the matmul kernels' per-step arithmetic: applying it for
+/// kk = 0, 1, … to a zeroed `y` with `alpha = a[i, kk]`, `x = w[kk, ..]` reproduces row i of
+/// [`matmul`] bit for bit. `y` and `x` must have the same length.
+pub fn axpy(y: &mut [f32], alpha: f32, x: &[f32]) {
+    assert_eq!(y.len(), x.len(), "axpy: lengths differ");
+    gemm::axpy(y, alpha, x);
+}
+
+/// `out[r]` = [`dot`]`(x, rows[r·k .. (r+1)·k])` for every row r, k = `x.len()`: one row of
+/// [`matmul_bt`] without packing `rows` (a decode step's output head), several dot products in
+/// flight at once.
+pub fn dot_rows(x: &[f32], rows: &[f32], out: &mut [f32]) {
+    assert_eq!(
+        rows.len(),
+        x.len() * out.len(),
+        "dot_rows: rows is not out.len() × x.len()"
+    );
+    gemm::dot_rows(x, rows, out);
+}
+
 /// `out[b] = a[b] @ w[b or shared]`: a is [batch, m, k], w is [batch?, k, n], out is [batch, m, n].
 ///
-/// i-k-j loop order: the inner loop walks a row of `w` and a row of `out` contiguously, which the
-/// compiler auto-vectorises. Parallel over the batch*m output rows.
+/// Every output element is Σ_kk `a[i,kk]` · `w[kk,j]` accumulated from 0.0 in kk order, one
+/// multiply-add per step (fused or not, see [`fused_multiply_add`]), whatever the shapes and
+/// thread count (see the private `gemm` module): the KV-cache decoder relies on that to match a
+/// full forward pass bit for bit. A shared `w` makes the whole batch one [batch·m, k] @ [k, n]
+/// product. A batched `w` runs one product per batch, in parallel
+/// over the batch when there are at least as many batches as threads.
 pub fn matmul(
     a: &[f32],
     w: &[f32],
@@ -140,81 +186,67 @@ pub fn matmul(
     w_batched: bool,
 ) -> Vec<f32> {
     let mut out = vec![0.0f32; batch * m * n];
-    if out.is_empty() {
-        // batch, m or n is 0: nothing to compute (and chunks of size m·n or 4·n would be 0).
-        // k == 0 with a non-empty output falls through and correctly yields all zeros.
+    if out.is_empty() || k == 0 {
+        // batch, m or n is 0: nothing to compute; k == 0: an empty sum, all zeros
         return out;
     }
-    // Register blocking: compute ROWS output rows together so each row of `w` pulled from cache is
-    // reused ROWS times (the one-row version was bound by re-reading `w` for every output row).
-    const ROWS: usize = 4;
-    let block = |bi: usize, first_row: usize, out_blk: &mut [f32]| {
-        let wb = if w_batched {
-            &w[bi * k * n..(bi + 1) * k * n]
-        } else {
-            w
-        };
-        let nrows = out_blk.len() / n;
-        let base = (bi * m + first_row) * k;
-        if nrows == ROWS {
-            let (o01, o23) = out_blk.split_at_mut(2 * n);
-            let (o0, o1) = o01.split_at_mut(n);
-            let (o2, o3) = o23.split_at_mut(n);
-            for kk in 0..k {
-                let (a0, a1, a2, a3) = (
-                    a[base + kk],
-                    a[base + k + kk],
-                    a[base + 2 * k + kk],
-                    a[base + 3 * k + kk],
-                );
-                let w_row = &wb[kk * n..(kk + 1) * n];
-                for j in 0..n {
-                    let wv = w_row[j];
-                    o0[j] += a0 * wv;
-                    o1[j] += a1 * wv;
-                    o2[j] += a2 * wv;
-                    o3[j] += a3 * wv;
-                }
-            }
-        } else {
-            for (i, out_row) in out_blk.chunks_mut(n).enumerate() {
-                let a_row = &a[base + i * k..base + (i + 1) * k];
-                for (kk, &av) in a_row.iter().enumerate() {
-                    let w_row = &wb[kk * n..(kk + 1) * n];
-                    for (o, &wv) in out_row.iter_mut().zip(w_row) {
-                        *o += av * wv;
-                    }
-                }
-            }
-        }
-    };
-    // blocks never cross a batch boundary (each batch may use a different w)
-    let per_batch = |(bi, ob): (usize, &mut [f32])| {
-        ob.chunks_mut(ROWS * n)
-            .enumerate()
-            .for_each(|(blk, o)| block(bi, blk * ROWS, o));
-    };
-    let par_rows = |(bi, ob): (usize, &mut [f32])| {
-        ob.par_chunks_mut(ROWS * n)
-            .enumerate()
-            .for_each(|(blk, o)| block(bi, blk * ROWS, o));
-    };
-    if work(batch, m, k, n) < PAR_THRESHOLD {
-        out.chunks_mut(m * n).enumerate().for_each(per_batch);
-    } else if batch >= rayon::current_num_threads() {
-        out.par_chunks_mut(m * n).enumerate().for_each(per_batch);
-    } else {
-        out.chunks_mut(m * n).enumerate().for_each(par_rows);
+    if !w_batched {
+        let par = work(batch, m, k, n) >= PAR_THRESHOLD;
+        gemm::gemm(
+            batch * m,
+            k,
+            n,
+            View::row_major(a, k),
+            View::row_major(w, n),
+            &mut out,
+            par,
+        );
+        return out;
     }
+    per_batch(&mut out, m * n, batch, m, k, n, |bi, ob, par| {
+        let ab = &a[bi * m * k..(bi + 1) * m * k];
+        let wb = &w[bi * k * n..(bi + 1) * k * n];
+        gemm::gemm(
+            m,
+            k,
+            n,
+            View::row_major(ab, k),
+            View::row_major(wb, n),
+            ob,
+            par,
+        );
+    });
     out
 }
 
+/// Run `f(batch_index, out_chunk, parallel_inside)` for every `chunk`-long slice of `out`: in
+/// parallel over the batch when there are at least as many batches as threads (each product
+/// serial), otherwise one batch at a time with each product parallel. `m, k, n` size the work.
+fn per_batch(
+    out: &mut [f32],
+    chunk: usize,
+    batch: usize,
+    m: usize,
+    k: usize,
+    n: usize,
+    f: impl Fn(usize, &mut [f32], bool) + Sync + Send,
+) {
+    let big = work(batch, m, k, n) >= PAR_THRESHOLD;
+    if big && batch >= rayon::current_num_threads() {
+        out.par_chunks_mut(chunk)
+            .enumerate()
+            .for_each(|(bi, ob)| f(bi, ob, false));
+    } else {
+        out.chunks_mut(chunk)
+            .enumerate()
+            .for_each(|(bi, ob)| f(bi, ob, big));
+    }
+}
+
 /// Gradient w.r.t. `a` of out = a @ w:  da = dout @ wᵀ.
-/// da[i, kk] = Σ_j dout[i, j] · w[kk, j]  (a dot product of two contiguous rows).
+/// da[i, kk] = Σ_j dout[i, j] · w[kk, j], summed in j order from 0.0.
 ///
-/// Computed as dout @ (wᵀ) with w transposed once up front, so it reuses the vectorisable i-k-j
-/// kernel. (The obvious row·row dot-product version is a serial floating-point reduction that the
-/// compiler may not reorder, so it cannot use SIMD: it measured ~3x slower.)
+/// The GEMM reads `w` transposed in place (as a strided view), so no transposed copy is made.
 pub fn matmul_grad_a(
     dout: &[f32],
     w: &[f32],
@@ -224,25 +256,43 @@ pub fn matmul_grad_a(
     n: usize,
     w_batched: bool,
 ) -> Vec<f32> {
-    let w_batches = if w_batched { batch } else { 1 };
-    let mut wt = vec![0.0f32; w.len()];
-    for b in 0..w_batches {
-        let (src, dst) = (
-            &w[b * k * n..(b + 1) * k * n],
-            &mut wt[b * k * n..(b + 1) * k * n],
-        );
-        for kk in 0..k {
-            for j in 0..n {
-                dst[j * k + kk] = src[kk * n + j];
-            }
-        }
+    let mut da = vec![0.0f32; batch * m * k];
+    if da.is_empty() || n == 0 {
+        return da;
     }
-    matmul(dout, &wt, batch, m, n, k, w_batched)
+    // wᵀ is [n, k]: element (j, kk) is w[kk·n + j]
+    if !w_batched {
+        let par = work(batch, m, k, n) >= PAR_THRESHOLD;
+        gemm::gemm(
+            batch * m,
+            n,
+            k,
+            View::row_major(dout, n),
+            View::transposed(w, n),
+            &mut da,
+            par,
+        );
+        return da;
+    }
+    per_batch(&mut da, m * k, batch, m, k, n, |bi, db, par| {
+        let gb = &dout[bi * m * n..(bi + 1) * m * n];
+        let wb = &w[bi * k * n..(bi + 1) * k * n];
+        gemm::gemm(
+            m,
+            n,
+            k,
+            View::row_major(gb, n),
+            View::transposed(wb, n),
+            db,
+            par,
+        );
+    });
+    da
 }
 
 /// Gradient w.r.t. `w`:  dw = aᵀ @ dout, summed over the batch when `w` is shared (a Linear layer's
-/// weight is used by every token). dw[kk, j] = Σ_{b,i} `a[b,i,kk]` · `dout[b,i,j]`.
-/// Parallel over rows kk of dw, so no two threads write the same memory.
+/// weight is used by every token). dw[kk, j] = Σ_{b,i} `a[b,i,kk]` · `dout[b,i,j]`, summed in
+/// (b, i) order from 0.0. `a` is read transposed in place.
 ///
 /// Every term is computed, including those with a zero activation: IEEE (and PyTorch) give
 /// 0 · NaN = NaN and 0 · inf = NaN, so a non-finite upstream gradient must reach dw even where
@@ -261,207 +311,71 @@ pub fn matmul_grad_w(
     if dw.is_empty() {
         return dw; // k or n (or a batched w's batch) is 0
     }
-    // Transpose a once per weight matrix ([rows, k] -> [k, rows]) so the loop below reads a
-    // contiguous column of `a` instead of striding by k on every element (the slow version).
-    let rows_per = if w_batched { m } else { batch * m };
-    let mut at = vec![0.0f32; a.len()];
-    for wb in 0..w_batches {
-        let src = &a[wb * rows_per * k..(wb + 1) * rows_per * k];
-        let dst = &mut at[wb * rows_per * k..(wb + 1) * rows_per * k];
-        for r in 0..rows_per {
-            for kk in 0..k {
-                dst[kk * rows_per + r] = src[r * k + kk];
-            }
-        }
+    let rows = if w_batched { m } else { batch * m }; // the reduction length per weight matrix
+    if rows == 0 {
+        return dw;
     }
-    let fill = |slot: usize, dw_row: &mut [f32]| {
-        let wb = slot / k; // which weight matrix (0 when shared)
-        let kk = slot % k;
-        let col = &at[wb * rows_per * k + kk * rows_per..wb * rows_per * k + (kk + 1) * rows_per];
-        for (i, &av) in col.iter().enumerate() {
-            let r = wb * rows_per + i;
-            let g = &dout[r * n..(r + 1) * n];
-            for (d, &gv) in dw_row.iter_mut().zip(g) {
-                *d += av * gv;
-            }
-        }
-    };
-    if work(batch, m, k, n) >= PAR_THRESHOLD {
-        dw.par_chunks_mut(n)
-            .enumerate()
-            .for_each(|(s, d)| fill(s, d));
-    } else {
-        dw.chunks_mut(n).enumerate().for_each(|(s, d)| fill(s, d));
+    // aᵀ is [k, rows]: element (kk, r) is a[r·k + kk]
+    if !w_batched {
+        let par = work(batch, m, k, n) >= PAR_THRESHOLD;
+        gemm::gemm(
+            k,
+            rows,
+            n,
+            View::transposed(a, k),
+            View::row_major(dout, n),
+            &mut dw,
+            par,
+        );
+        return dw;
     }
+    per_batch(&mut dw, k * n, batch, m, k, n, |bi, dwb, par| {
+        let ab = &a[bi * m * k..(bi + 1) * m * k];
+        let gb = &dout[bi * m * n..(bi + 1) * m * n];
+        gemm::gemm(
+            k,
+            m,
+            n,
+            View::transposed(ab, k),
+            View::row_major(gb, n),
+            dwb,
+            par,
+        );
+    });
     dw
 }
-
-/// Columns of `out` (rows of `w`) per tile in [`matmul_bt`]: the tile of `w` is transposed into a
-/// `[k, BT_TILE]` scratch buffer (196 KB for k = 768), small enough to stay in L2.
-const BT_TILE: usize = 64;
 
 /// `out = a @ wᵀ` for `a` `[m, k]` and `w` `[n, k]`, without ever materialising `wᵀ`. This is the
 /// tied LM head (`x @ wteᵀ`), where `wᵀ` would be a full copy of the embedding table.
 ///
 /// Every output is Σ_kk `a[i,kk]` · `w[j,kk]` accumulated from 0.0 in kk order, which is exactly what
-/// [`matmul`] computes for `matmul(a, wᵀ)`: the two are bit-identical. Columns are processed in
-/// tiles of `BT_TILE` rows of `w`; each tile is transposed into a small scratch buffer so the inner
-/// loop is the same vectorisable i-k-j loop with 4-row register blocking. Parallel over blocks of
-/// output rows when there are enough rows, otherwise over column tiles.
+/// [`matmul`] computes for `matmul(a, wᵀ)`: the two are bit-identical. The GEMM packs `w`'s rows
+/// directly into its column panels.
 pub fn matmul_bt(a: &[f32], w: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
     let mut out = vec![0.0f32; m * n];
     if out.is_empty() || k == 0 {
         return out; // nothing to compute, or an empty sum (all zeros)
     }
-    let threads = rayon::current_num_threads();
-    let tiles = n.div_ceil(BT_TILE);
-    // all column tiles for the output rows `a_rows` / `out_rows` (`ld` = row stride of out_rows)
-    let row_block = |a_rows: &[f32], out_rows: &mut [f32], ld: usize, col0: usize, ncols: usize| {
-        let mut wt = vec![0.0f32; k * BT_TILE];
-        let mut j0 = 0;
-        while j0 < ncols {
-            let nb = BT_TILE.min(ncols - j0);
-            bt_tile(
-                a_rows,
-                &w[(col0 + j0) * k..(col0 + j0 + nb) * k],
-                k,
-                nb,
-                out_rows,
-                ld,
-                j0,
-                &mut wt,
-            );
-            j0 += nb;
-        }
-    };
-    if work(1, m, k, n) < PAR_THRESHOLD {
-        row_block(a, &mut out, n, 0, n);
-    } else if m >= 4 * threads {
-        // enough rows: every task owns whole output rows (and transposes each tile of w itself,
-        // an extra k·n copy per task, i.e. about threads/m of the multiply-add work)
-        let rows_per = m.div_ceil(threads).next_multiple_of(4);
-        out.par_chunks_mut(rows_per * n)
-            .zip(a.par_chunks(rows_per * k))
-            .for_each(|(o, ar)| row_block(ar, o, n, 0, n));
-    } else {
-        // few rows (small batch): split the columns; each task fills an [m, cols] block, copied
-        // into place afterwards (a transient buffer the size of the output)
-        let per_task = tiles.div_ceil(threads) * BT_TILE;
-        let blocks: Vec<(usize, Vec<f32>)> = (0..n.div_ceil(per_task))
-            .into_par_iter()
-            .map(|t| {
-                let col0 = t * per_task;
-                let ncols = per_task.min(n - col0);
-                let mut blk = vec![0.0f32; m * ncols];
-                row_block(a, &mut blk, ncols, col0, ncols);
-                (col0, blk)
-            })
-            .collect();
-        for (col0, blk) in blocks {
-            let ncols = blk.len() / m;
-            for (orow, brow) in out.chunks_mut(n).zip(blk.chunks(ncols)) {
-                orow[col0..col0 + ncols].copy_from_slice(brow);
-            }
-        }
-    }
+    let av = View::row_major(a, k);
+    // wᵀ is [k, n]: element (kk, j) is w[j·k + kk]
+    let wt = View::transposed(w, k);
+    gemm::gemm(m, k, n, av, wt, &mut out, work(1, m, k, n) >= PAR_THRESHOLD);
     out
-}
-
-/// One column tile of [`matmul_bt`]: `out[r·ld + off + jj] += Σ_kk a[r,kk] · w_tile[jj,kk]` for
-/// every row r of `a`, with `w_tile` the `nb` rows of `w` of this tile.
-#[allow(clippy::too_many_arguments)] // a private kernel; the arguments are the loop bounds
-fn bt_tile(
-    a: &[f32],
-    w_tile: &[f32],
-    k: usize,
-    nb: usize,
-    out: &mut [f32],
-    ld: usize,
-    off: usize,
-    wt: &mut [f32],
-) {
-    for (jj, wrow) in w_tile.chunks(k).enumerate() {
-        for (kk, &v) in wrow.iter().enumerate() {
-            wt[kk * nb + jj] = v;
-        }
-    }
-    let wt = &wt[..k * nb];
-    let rows = a.len() / k;
-    let mut r = 0;
-    while r + 4 <= rows {
-        let blk = &mut out[r * ld..(r + 3) * ld + off + nb];
-        let (o0, rest) = blk.split_at_mut(ld);
-        let (o1, rest) = rest.split_at_mut(ld);
-        let (o2, o3) = rest.split_at_mut(ld);
-        let (o0, o1, o2, o3) = (
-            &mut o0[off..off + nb],
-            &mut o1[off..off + nb],
-            &mut o2[off..off + nb],
-            &mut o3[off..off + nb],
-        );
-        let base = r * k;
-        for kk in 0..k {
-            let (a0, a1, a2, a3) = (
-                a[base + kk],
-                a[base + k + kk],
-                a[base + 2 * k + kk],
-                a[base + 3 * k + kk],
-            );
-            let wr = &wt[kk * nb..(kk + 1) * nb];
-            for j in 0..nb {
-                let wv = wr[j];
-                o0[j] += a0 * wv;
-                o1[j] += a1 * wv;
-                o2[j] += a2 * wv;
-                o3[j] += a3 * wv;
-            }
-        }
-        r += 4;
-    }
-    while r < rows {
-        let o = &mut out[r * ld + off..r * ld + off + nb];
-        for (kk, &av) in a[r * k..(r + 1) * k].iter().enumerate() {
-            for (ov, &wv) in o.iter_mut().zip(&wt[kk * nb..(kk + 1) * nb]) {
-                *ov += av * wv;
-            }
-        }
-        r += 1;
-    }
 }
 
 /// Gradient w.r.t. `w` of `out = a @ wᵀ` ([`matmul_bt`]): `dw = doutᵀ @ a`, shape `[n, k]`,
 /// `dw[j, kk]` = Σ_r `dout[r, j]` · `a[r, kk]` summed in r order from 0.0. That is the same sum, in
 /// the same order, as `matmul_grad_w(a, dout)` (which gives `d(wᵀ)`) followed by a transpose, so
 /// the result is bit-identical to the old transpose-based head, with neither transposed copy.
-/// Parallel over blocks of rows of `dw`; each block reads its slice of every `dout` row.
 pub fn matmul_bt_grad_w(a: &[f32], dout: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
     let mut dw = vec![0.0f32; n * k];
-    if dw.is_empty() {
+    if dw.is_empty() || m == 0 {
         return dw;
     }
-    const JB: usize = 16; // rows of dw per task: 16·k floats stay in L1/L2 across the r loop
-    let fill = |blk: usize, dwb: &mut [f32]| {
-        let j0 = blk * JB;
-        let nj = dwb.len() / k;
-        for r in 0..m {
-            let ar = &a[r * k..(r + 1) * k];
-            let gr = &dout[r * n + j0..r * n + j0 + nj];
-            for (dwr, &gv) in dwb.chunks_mut(k).zip(gr) {
-                for (d, &av) in dwr.iter_mut().zip(ar) {
-                    *d += gv * av;
-                }
-            }
-        }
-    };
-    if work(1, m, k, n) >= PAR_THRESHOLD {
-        dw.par_chunks_mut(JB * k)
-            .enumerate()
-            .for_each(|(b, d)| fill(b, d));
-    } else {
-        dw.chunks_mut(JB * k)
-            .enumerate()
-            .for_each(|(b, d)| fill(b, d));
-    }
+    // doutᵀ is [n, m]: element (j, r) is dout[r·n + j]
+    let gt = View::transposed(dout, n);
+    let av = View::row_major(a, k);
+    gemm::gemm(n, m, k, gt, av, &mut dw, work(1, m, k, n) >= PAR_THRESHOLD);
     dw
 }
 
