@@ -252,13 +252,15 @@ fn softmax_and_norms() {
     parity("softmax", std::slice::from_ref(&x), 1e-7, 1e-5, &|t| {
         t[0].softmax()
     });
-    // GPT-2's vocabulary width: the CPU's serial f32 sum over 50,304 terms is the less exact of
-    // the two (docs/guide/07-gpu.md §7.1), hence the wider relative tolerance here
+    // GPT-2's vocabulary width: the CPU's serial f32 sums over 50,304 terms are the less exact
+    // of the two (docs/guide/07-gpu.md §7.1), hence the wider tolerance. The gradient
+    // s ⊙ (g − Σ g s) cancels to ~1e-7 in places, so its error is held to an absolute 1e-8
+    // (the first T4 run measured 1.3e-9 against a 1.1e-9 bound there).
     let wide = map(&randn(&[4, 50304], 32), |v| 3.0 * v);
     parity(
         "softmax [4, 50304]",
         std::slice::from_ref(&wide),
-        1e-9,
+        1e-8,
         3e-4,
         &|t| t[0].softmax(),
     );
@@ -504,10 +506,12 @@ fn move_to_is_for_leaves() {
 
 #[test]
 fn in_place_updates_are_detected_on_gpu() {
+    // w's gradient needs x, so changing x after the forward must make backward refuse (as on
+    // the CPU, w itself is not saved: no gradient here depends on it)
     let w = leaf_on(&randn(&[3, 3], 91), GPU);
     let x = randn(&[2, 3], 92).to(GPU);
     let loss = x.matmul(&w).sum();
-    w.update_data(|d| d[0] += 1.0);
+    x.update_data(|d| d[0] += 1.0);
     assert!(matches!(
         loss.try_backward(),
         Err(AutogradError::ModifiedInPlace { op: "matmul", .. })

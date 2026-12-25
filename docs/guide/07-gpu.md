@@ -5,11 +5,13 @@ needs a GPU. This chapter explains what makes GPUs fast, which parts of a transf
 compute and which by memory, and the plan for `ferrite-cuda` (milestone M7 in the
 [roadmap](../DEVELOPMENT_ROADMAP.md)).
 
-> **Status (2026-12-25, M7 step 1):** the `ferrite-cuda` crate exists: device memory, streams, events,
-> NVRTC-compiled kernels (add, mul, scale, GELU, SiLU, row softmax, LayerNorm forward, embedding gather)
-> and cuBLAS SGEMM, all checked against the CPU kernels on a real Kaggle T4 (§7.1). It is **not yet
-> connected to autograd**: training still runs on the CPU, and the integration design is in §7.2
-> (planned). Figures in §§1–6 and 8 that are not in §7.1 are estimates or vendor numbers.
+> **Status (2026-12-25, M7 step 2):** the `ferrite-cuda` crate (device memory, streams, events,
+> NVRTC-compiled kernels and cuBLAS SGEMM, §7.1) is connected to autograd behind ferrite-core's `cuda`
+> feature: tensors and model parameters can live on a GPU, and every op the GPT-2 and Llama-style
+> models use runs there forward and backward, checked against the CPU path and the PyTorch goldens on
+> a Kaggle T4 (§7.2). The optimizer and gradient clipping still run on the host, so a full training
+> step is ~10× faster than the CPU, not the ~65× of forward plus backward. Figures in §§1–6 and 8 that
+> are not in §7.1 or §7.2 are estimates or vendor numbers.
 
 ### The measured target environment
 
@@ -300,33 +302,105 @@ What the numbers say:
 Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-m7-cuda` (private), version 2; outputs
 `test_cuda.log`, `bench_cuda.log`, `env.log`.
 
-### 7.2 Planned: device tensors in autograd
+### 7.2 Device tensors in autograd (M7 step 2)
 
-Not built yet. The design, so that the next step adds GPU training without rewriting the engine:
+Built behind ferrite-core's optional **`cuda`** feature (ferrite-nn forwards it as its own `cuda`
+feature). The default build is unchanged and CPU-only: `Device::Cuda` exists there, but `to` /
+`move_to` onto it return `DeviceError::NotCompiled`.
 
-- **Storage gets a device.** `Inner.data: RefCell<Vec<f32>>` becomes `RefCell<Storage>` with
-  `enum Storage { Cpu(Vec<f32>), Cuda(DeviceBuffer<f32>) }`; `grad` likewise, on the same device as the
-  data. `Tensor::device()` reports it. ferrite-core gets an optional `cuda` feature that depends on
-  ferrite-cuda, so the default build stays CPU-only.
-- **Explicit transfers.** `tensor.to(Device::Cuda(0))` copies, and it is a differentiable op whose
-  backward copies the gradient back. Ops on tensors from different devices are an error, never an
-  implicit copy, so stray PCIe traffic (§2) cannot hide.
-- **Op dispatch at the kernel boundary.** Each op's forward and backward already call slice kernels in
-  `kernels.rs`; they will match on the storage and call either the CPU kernel or the ferrite-cuda
-  wrapper. The `Op` enum, saved tensors, version counters and the topological backward walk stay as
-  they are: they are device-independent.
-- **Per-thread runtime.** `Tensor` is `Rc`-based and single-threaded already, so each thread holds one
-  lazily created `{ Context, Stream, Blas, Kernels }` per device in a thread-local. All work goes on that
-  stream; only `item()`, `to_vec()` and transfers to the CPU synchronise.
-- **Backward kernels needed:** GELU/SiLU derivatives, softmax backward, LayerNorm backward (using the
-  saved mean and 1/std the forward kernel already writes), deterministic embedding backward (no atomics:
-  rows owned per token id, as llm.c does), cross-entropy fused with softmax (§5), AdamW, and the gradient
-  norm. Matmul backward is two more GEMMs (`dA = dC·Bᵀ` uses the existing `trans_b`; `dB = Aᵀ·dC`
-  needs a `trans_a` flag in `RowMajorGemm`).
-- **Verification:** every existing gradcheck and PyTorch golden test runs a second time with the inputs
-  on the GPU, held to tolerances like those in §7.1.
-- **Memory:** a simple caching allocator (free lists by size), because `cuMemAlloc` per op per step is
-  slow and synchronises (§7 below).
+| Piece | Code |
+|---|---|
+| `Device { Cpu, Cuda(i) }`; storage `enum Storage { Cpu(Vec<f32>), Cuda(CudaBuf) }` for data and gradient | `ferrite-core/src/device.rs`, `tensor.rs` |
+| per-thread runtime per device: context, stream, cuBLAS handle, NVRTC module, caching allocator | `ferrite-core/src/cuda/mod.rs` |
+| GPU forward of each op (returns `None` for CPU operands, so the CPU code path is untouched) | `ferrite-core/src/cuda/ops.rs` |
+| GPU backward of each op, same formulas as the CPU backward | `ferrite-core/src/cuda/backward.rs` |
+| autograd kernels (27, NVRTC) and their validated launch wrappers | `ferrite-cuda/src/ops.cu`, `ferrite-cuda/src/ops.rs` |
+| broadcast / permute index geometry (CPU-tested in CI) | `ferrite-cuda/src/geom.rs` |
+| `Aᵀ·B` GEMM for weight gradients | `RowMajorGemmAt` in `ferrite-cuda/src/gemm.rs`, `Blas::gemm_at` |
+| `Module::move_to` (put a whole model on a device) | `ferrite-nn/src/module.rs` |
+
+**API.** `t.to(Device::Cuda(0))` returns a copy on the GPU and is differentiable: its backward copies
+the gradient back to `t`'s device. `t.move_to(device)` moves a leaf (a parameter) in place for every
+handle to it, gradient included; `model.move_to(Device::Cuda(0))` does it for every parameter.
+`to_vec()`, `item()` and `grad()` copy to the host (and so wait for the queued GPU work); `data()`
+panics on a GPU tensor, since device memory cannot be borrowed as a slice. An op whose operands are on
+different devices panics; there are no implicit copies.
+
+**Ops with a GPU forward and backward:** `add`, `sub`, `mul`, `div` (general broadcasting, with the
+gradient summed back to each operand's shape), `scale`, `exp`, `log`, `relu`, `sigmoid`, `tanh`,
+`neg`, `sqrt`, `gelu`, `silu`, `sum`, `mean`, `sum_dim`, `mean_dim`, `matmul` (2-D, shared-weight and
+batched; cuBLAS), `matmul_t`, `permute` / `transpose`, `reshape`, `narrow`, `concat`,
+`repeat_interleave`, `softmax`, `causal_softmax`, `layernorm`, `rmsnorm`, `rope`, `embedding`,
+`cross_entropy`, `cross_entropy_masked`, and `to` itself. That is every op the GPT-2 and Llama-style
+models in ferrite-nn use for training.
+
+**Not on the GPU:** `max_dim`, `argmax_dim`, `index_select` and `gather` panic on GPU tensors with a
+message naming the op. The optimizer and gradient clipping run on the host: `AdamW::step` and
+`clip_grad_norm` read each gradient with `grad()` and write weights with `update_data`, which on a
+GPU tensor is a device-to-host copy, the update on the CPU, and a host-to-device copy. It is correct
+but slow (measured below). A fused AdamW kernel and an f64 sum of squares for the gradient norm exist
+in ferrite-cuda and are tested against the CPU formulas, but they are not wired into ferrite-nn yet.
+Generation with the KV cache, checkpoint save/load and the training CLI are CPU-only.
+
+**Design points.**
+
+- *Determinism.* No kernel uses atomics. Broadcast-gradient reductions and `sum_dim` give each output
+  element to one thread, which sums in a fixed order; full sums are two-stage f64 reductions; the
+  embedding backward groups positions by token id on the host (a stable sort) and gives each
+  (id, channel) element to one thread that sums that id's positions in order, so no two threads write
+  the same gradient element. The same inputs give the same gradients run to run.
+- *Rounding.* The NVRTC module is compiled with `--fmad=false`, so `a*b + c` is not contracted into an
+  FMA and elementwise results round like the CPU's. In the parity tests the arithmetic ops, the
+  layout ops, `sum_dim` and RoPE stayed below 0.1% of their (already tight) tolerances, most of them
+  exactly equal; transcendental functions (`expf`, `tanhf`) differ by a few ulp, and GEMMs and long
+  reductions by summation order.
+- *Memory.* Buffers are recycled through a free list keyed by element count. Everything runs on one
+  stream, so a buffer freed while a kernel still reads it can only be reused by later work on the same
+  stream, which runs after that kernel. Host-side index uploads (token ids, targets) are kept alive
+  until the next synchronisation.
+- *Saved values* live on the op's device: softmax keeps (a copy of) its output, LayerNorm its mean and
+  1/std, RMSNorm its 1/rms, cross-entropy its probabilities. Version counters work unchanged, so an
+  in-place update of a saved GPU tensor makes backward fail as it does on the CPU.
+
+**Verification on a Tesla T4** (Kaggle, 2026-12-25, `ferrite-m7b-cuda`). All of the following run with
+`--features cuda` on the GPU:
+
+- every PyTorch golden op case (reference/golden) a second time with the inputs on the GPU, against the
+  same PyTorch values and tolerances (`all_ops_match_pytorch_on_gpu`; the `max_dim`, `index_select` and
+  `gather` cases are skipped there);
+- the tiny GPT-2 and Llama-style models (GQA, RoPE, RMSNorm, SwiGLU) against PyTorch with the whole
+  model on the GPU: loss 5.185013 and 5.617758, equal to PyTorch to the printed digits, worst gradient
+  error 9.1e-7 and 8.5e-7 relative to each tensor's largest value (the CPU tests hold 1e-4);
+- `ferrite-core/tests/cuda.rs`: every GPU op's output, loss and input gradients against the CPU path on
+  random inputs (odd and broadcast shapes, a [64,128,96] bias add, a 1M-element sum, [4, 50304] softmax,
+  [4, 50257] cross-entropy, attention and GQA compositions, a tied embedding/head), plus transfers,
+  mixed CPU/GPU graphs, accumulation over two backward passes, in-place detection, `no_grad`, empty
+  tensors and the error paths;
+- `ferrite-cuda/tests/ops.rs`: five fused AdamW steps (bit-identical to the CPU update), the f64 sum of
+  squares, argument validation.
+
+The test counts of the final run are listed under "Raw logs" below.
+
+**Training step, CPU vs GPU** (same session, `cargo run -p ferrite-nn --features cuda --release
+--example bench_gpu_step`; wall clock, median of 3 CPU steps after 1 warm-up and of 10 GPU steps after
+3; batch 4 × 256 tokens; f32 everywhere; CPU = the session's 4 vCPUs). Both models: vocabulary 50,304,
+6 layers, C = 384, 6 heads (the Llama variant with 2 KV heads). The first-step loss was identical on
+both devices (10.890648 and 10.907571).
+
+| Model | CPU fwd+bwd | GPU fwd+bwd | Speed-up | CPU full step | GPU full step | Speed-up |
+|---|---|---|---|---|---|---|
+| GPT-2 arch, 30.1M params | 9,275 ms | 140 ms | 66× | 9,929 ms | 966 ms | 10.3× |
+| Llama arch, 28.8M params | 8,948 ms | 142 ms | 63× | 9,593 ms | 956 ms | 10.0× |
+
+"Full step" adds `clip_grad_norm` and `AdamW::step`, which run on the host. On the GPU they take
+~825 ms of the 966 ms step: every 30M-value gradient is copied to the host for the norm and again for
+AdamW (plus an upload when clipping rescales it), every weight goes down and back up, all through
+pageable memory, and the update itself runs on the CPU. Moving the optimizer and the gradient norm onto the GPU is the next
+step; until then GPU training is ~10× faster than this CPU, not ~65×. Throughput: ~1,060 tokens/s on
+the GPU vs ~105 on the CPU for the full step.
+
+Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-m7b-cuda` (private); outputs `test.log` (default
+build), `test_cuda_ferrite_{cuda,core,nn}.log`, `bench_gpu_step.log`, `clippy*.log`, `doc*.log`.
 
 ### Other practical details
 
