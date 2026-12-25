@@ -154,11 +154,12 @@ Done (details and evidence in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STA
 - [x] KV cache for generation (exact; `--example bench_generate` measures the speed-up)
 - [x] Load OpenAI's GPT-2 124M weights and match Hugging Face logits
 - [x] Experiment 01: modern-upgrade ablation on CPU
+- [x] Data pipeline (`ferrite-data`: token shards, manifest, resumable sampler) and `ferrite-train` CLI with gradient accumulation; TinyStories V2 tokenized (552.5M train tokens, 26.6 s)
 
 Next, in dependency order ([DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md)):
 
-- [ ] Data pipeline (token shards, resumable sampler) and a training CLI with gradient accumulation
-- [ ] A first 5–10M-parameter model on TinyStories, and a CPU benchmark harness
+- [ ] A first 5–10M-parameter model on TinyStories (training on CPU now), and a CPU benchmark harness
+- [ ] A small Python-code model (data choice in [docs/ember/code-data.md](docs/ember/code-data.md))
 - [ ] CUDA backend, tested for CPU/GPU parity on a real T4, then FP16 mixed precision
 - [ ] LoRA and other parameter-efficient fine-tuning; inference features (top-p, EOS, batching)
 

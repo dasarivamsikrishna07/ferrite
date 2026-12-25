@@ -1,0 +1,685 @@
+//! Training configuration: a `key = value` file and/or `--key value` flags.
+//!
+//! The config file is one `key = value` per line; `#` starts a comment; string values may be
+//! quoted (`sample_prompt = "Once upon a time"`). Flags use the same keys with `--` and either
+//! `_` or `-` (`--n-layer 4`, `--n_layer=4`); a boolean flag alone means true (`--llama`), and
+//! `--no-bias` is `--bias false`. Flags override the file.
+//!
+//! Every key, its default and meaning is in [`KEYS`] (printed by `ferrite-train help`).
+
+use ferrite_nn::{Arch, Config, Mlp, Norm, Pos};
+
+/// (key, default, help)
+pub const KEYS: &[(&str, &str, &str)] = &[
+    (
+        "data",
+        "",
+        "dataset directory (built by `ferrite-train tokenize`)",
+    ),
+    (
+        "out",
+        "runs/train",
+        "run directory: ckpt.safetensors, best.safetensors, log.csv, samples.txt, run.txt",
+    ),
+    ("n_layer", "4", "transformer blocks"),
+    ("n_head", "4", "attention heads"),
+    (
+        "n_kv_head",
+        "0",
+        "key/value heads for grouped-query attention (0 = n_head)",
+    ),
+    ("n_embd", "128", "model width"),
+    (
+        "ctx_len",
+        "128",
+        "context length T (training windows are T + 1 tokens)",
+    ),
+    (
+        "llama",
+        "false",
+        "Llama-style: RMSNorm, RoPE, SwiGLU, no Linear biases (individual switches override)",
+    ),
+    ("norm", "", "layer | rms"),
+    ("pos", "", "learned | rope"),
+    ("mlp", "", "gelu | swiglu"),
+    ("bias", "", "true | false: biases in the Linear layers"),
+    (
+        "mlp_hidden",
+        "0",
+        "MLP hidden width (0 = default: 4C for GELU, 8*round(C/3) for SwiGLU)",
+    ),
+    ("lr", "1e-3", "peak learning rate"),
+    (
+        "min_lr",
+        "1e-4",
+        "final learning rate of the cosine schedule",
+    ),
+    ("warmup", "100", "linear warmup steps"),
+    (
+        "weight_decay",
+        "0.1",
+        "AdamW decoupled weight decay (matrices only)",
+    ),
+    (
+        "clip",
+        "1.0",
+        "global gradient-norm clip (0 = no clipping; non-finite steps are still skipped)",
+    ),
+    ("batch_size", "16", "micro-batch rows per forward/backward"),
+    (
+        "grad_accum",
+        "1",
+        "micro-batches per optimizer step (effective batch = batch_size * grad_accum)",
+    ),
+    (
+        "steps",
+        "1000",
+        "optimizer steps (also the length of the cosine schedule)",
+    ),
+    (
+        "eval_interval",
+        "100",
+        "validation every N steps (also at step 0 and at the end)",
+    ),
+    (
+        "eval_iters",
+        "20",
+        "validation batches of batch_size rows (a fixed set, the same every eval)",
+    ),
+    (
+        "ckpt_interval",
+        "250",
+        "checkpoint + sample every N steps (and at the end)",
+    ),
+    ("log_interval", "10", "log.csv / console row every N steps"),
+    ("seed", "1337", "weight initialisation seed"),
+    (
+        "data_seed",
+        "0",
+        "sampler seed (which windows each step trains on)",
+    ),
+    (
+        "max_skips",
+        "10",
+        "abort after N consecutive non-finite-gradient steps (0 = never)",
+    ),
+    (
+        "sample_prompt",
+        "Once upon a time",
+        "prompt for the sample written at each checkpoint",
+    ),
+    (
+        "sample_tokens",
+        "64",
+        "tokens per checkpoint sample (0 = no samples)",
+    ),
+    ("threads", "0", "rayon threads (0 = all cores)"),
+    (
+        "verify_data",
+        "true",
+        "hash every shard against the manifest before training",
+    ),
+    (
+        "stop_after",
+        "0",
+        "testing aid: exit after this many steps, as if killed (0 = off)",
+    ),
+    (
+        "debug_nan_at",
+        "",
+        "testing aid: poison a gradient with NaN at these steps (1-based, comma-separated)",
+    ),
+];
+
+/// Keys that change the training trajectory: a checkpoint only resumes under the same values.
+pub const TRAJECTORY_KEYS: &[&str] = &[
+    "n_layer",
+    "n_head",
+    "n_kv_head",
+    "n_embd",
+    "ctx_len",
+    "llama",
+    "norm",
+    "pos",
+    "mlp",
+    "bias",
+    "mlp_hidden",
+    "lr",
+    "min_lr",
+    "warmup",
+    "weight_decay",
+    "clip",
+    "batch_size",
+    "grad_accum",
+    "steps",
+    "seed",
+    "data_seed",
+    "debug_nan_at",
+];
+
+/// Keys that define the model shape (stored in checkpoints so `generate` can rebuild it).
+pub const MODEL_KEYS: &[&str] = &[
+    "n_layer",
+    "n_head",
+    "n_kv_head",
+    "n_embd",
+    "ctx_len",
+    "llama",
+    "norm",
+    "pos",
+    "mlp",
+    "bias",
+    "mlp_hidden",
+];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrainConfig {
+    pub data: String,
+    pub out: String,
+    pub n_layer: usize,
+    pub n_head: usize,
+    pub n_kv_head: usize,
+    pub n_embd: usize,
+    pub ctx_len: usize,
+    pub llama: bool,
+    pub norm: Option<Norm>,
+    pub pos: Option<Pos>,
+    pub mlp: Option<Mlp>,
+    pub bias: Option<bool>,
+    pub mlp_hidden: usize,
+    pub lr: f32,
+    pub min_lr: f32,
+    pub warmup: u64,
+    pub weight_decay: f32,
+    pub clip: f32,
+    pub batch_size: usize,
+    pub grad_accum: usize,
+    pub steps: u64,
+    pub eval_interval: u64,
+    pub eval_iters: usize,
+    pub ckpt_interval: u64,
+    pub log_interval: u64,
+    pub seed: u64,
+    pub data_seed: u64,
+    pub max_skips: u64,
+    pub sample_prompt: String,
+    pub sample_tokens: usize,
+    pub threads: usize,
+    pub verify_data: bool,
+    pub stop_after: u64,
+    pub debug_nan_at: Vec<u64>,
+}
+
+impl Default for TrainConfig {
+    fn default() -> Self {
+        let mut c = TrainConfig {
+            data: String::new(),
+            out: String::new(),
+            n_layer: 0,
+            n_head: 0,
+            n_kv_head: 0,
+            n_embd: 0,
+            ctx_len: 0,
+            llama: false,
+            norm: None,
+            pos: None,
+            mlp: None,
+            bias: None,
+            mlp_hidden: 0,
+            lr: 0.0,
+            min_lr: 0.0,
+            warmup: 0,
+            weight_decay: 0.0,
+            clip: 0.0,
+            batch_size: 0,
+            grad_accum: 0,
+            steps: 0,
+            eval_interval: 0,
+            eval_iters: 0,
+            ckpt_interval: 0,
+            log_interval: 0,
+            seed: 0,
+            data_seed: 0,
+            max_skips: 0,
+            sample_prompt: String::new(),
+            sample_tokens: 0,
+            threads: 0,
+            verify_data: true,
+            stop_after: 0,
+            debug_nan_at: Vec::new(),
+        };
+        for (k, d, _) in KEYS {
+            // the defaults in KEYS are valid by construction (unit test `defaults_parse`)
+            let _ = c.set(k, d);
+        }
+        c
+    }
+}
+
+fn canon(key: &str) -> String {
+    key.trim().replace('-', "_")
+}
+
+fn parse_bool(v: &str) -> Result<bool, String> {
+    match v {
+        "true" | "1" | "yes" | "on" => Ok(true),
+        "false" | "0" | "no" | "off" => Ok(false),
+        o => Err(format!("{o:?} is not a boolean (true/false)")),
+    }
+}
+
+impl TrainConfig {
+    /// Set one key from its text value.
+    pub fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
+        let key = canon(key);
+        let v = value.trim();
+        fn num<T: std::str::FromStr>(k: &str, v: &str) -> Result<T, String> {
+            v.parse()
+                .map_err(|_| format!("{k} = {v:?}: expected a number"))
+        }
+        match key.as_str() {
+            "data" => self.data = v.into(),
+            "out" => self.out = v.into(),
+            "n_layer" => self.n_layer = num(&key, v)?,
+            "n_head" => self.n_head = num(&key, v)?,
+            "n_kv_head" => self.n_kv_head = num(&key, v)?,
+            "n_embd" => self.n_embd = num(&key, v)?,
+            "ctx_len" => self.ctx_len = num(&key, v)?,
+            "llama" => self.llama = parse_bool(v).map_err(|e| format!("llama: {e}"))?,
+            "norm" => {
+                self.norm = match v {
+                    "" => None,
+                    "layer" => Some(Norm::LayerNorm),
+                    "rms" => Some(Norm::RmsNorm),
+                    o => return Err(format!("norm = {o:?}: expected layer or rms")),
+                }
+            }
+            "pos" => {
+                self.pos = match v {
+                    "" => None,
+                    "learned" => Some(Pos::Learned),
+                    "rope" => Some(Pos::Rope),
+                    o => return Err(format!("pos = {o:?}: expected learned or rope")),
+                }
+            }
+            "mlp" => {
+                self.mlp = match v {
+                    "" => None,
+                    "gelu" => Some(Mlp::Gelu),
+                    "swiglu" => Some(Mlp::SwiGlu),
+                    o => return Err(format!("mlp = {o:?}: expected gelu or swiglu")),
+                }
+            }
+            "bias" => {
+                self.bias = match v {
+                    "" => None,
+                    o => Some(parse_bool(o).map_err(|e| format!("bias: {e}"))?),
+                }
+            }
+            "mlp_hidden" => self.mlp_hidden = num(&key, v)?,
+            "lr" => self.lr = num(&key, v)?,
+            "min_lr" => self.min_lr = num(&key, v)?,
+            "warmup" => self.warmup = num(&key, v)?,
+            "weight_decay" => self.weight_decay = num(&key, v)?,
+            "clip" => self.clip = num(&key, v)?,
+            "batch_size" => self.batch_size = num(&key, v)?,
+            "grad_accum" => self.grad_accum = num(&key, v)?,
+            "steps" => self.steps = num(&key, v)?,
+            "eval_interval" => self.eval_interval = num(&key, v)?,
+            "eval_iters" => self.eval_iters = num(&key, v)?,
+            "ckpt_interval" => self.ckpt_interval = num(&key, v)?,
+            "log_interval" => self.log_interval = num(&key, v)?,
+            "seed" => self.seed = num(&key, v)?,
+            "data_seed" => self.data_seed = num(&key, v)?,
+            "max_skips" => self.max_skips = num(&key, v)?,
+            "sample_prompt" => self.sample_prompt = v.into(),
+            "sample_tokens" => self.sample_tokens = num(&key, v)?,
+            "threads" => self.threads = num(&key, v)?,
+            "verify_data" => {
+                self.verify_data = parse_bool(v).map_err(|e| format!("verify_data: {e}"))?
+            }
+            "stop_after" => self.stop_after = num(&key, v)?,
+            "debug_nan_at" => {
+                self.debug_nan_at = v
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| num::<u64>("debug_nan_at", s))
+                    .collect::<Result<_, _>>()?
+            }
+            other => {
+                let known: Vec<&str> = KEYS.iter().map(|k| k.0).collect();
+                return Err(format!(
+                    "unknown config key {other:?}; known keys: {}",
+                    known.join(", ")
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The current value of a key, as text (inverse of [`TrainConfig::set`]).
+    pub fn get(&self, key: &str) -> String {
+        let opt = |o: Option<&str>| o.unwrap_or("").to_string();
+        match canon(key).as_str() {
+            "data" => self.data.clone(),
+            "out" => self.out.clone(),
+            "n_layer" => self.n_layer.to_string(),
+            "n_head" => self.n_head.to_string(),
+            "n_kv_head" => self.n_kv_head.to_string(),
+            "n_embd" => self.n_embd.to_string(),
+            "ctx_len" => self.ctx_len.to_string(),
+            "llama" => self.llama.to_string(),
+            "norm" => opt(self.norm.map(|n| match n {
+                Norm::LayerNorm => "layer",
+                Norm::RmsNorm => "rms",
+            })),
+            "pos" => opt(self.pos.map(|p| match p {
+                Pos::Learned => "learned",
+                Pos::Rope => "rope",
+            })),
+            "mlp" => opt(self.mlp.map(|m| match m {
+                Mlp::Gelu => "gelu",
+                Mlp::SwiGlu => "swiglu",
+            })),
+            "bias" => self.bias.map(|b| b.to_string()).unwrap_or_default(),
+            "mlp_hidden" => self.mlp_hidden.to_string(),
+            // `{:?}` prints the shortest text that parses back to the same f32
+            "lr" => format!("{:?}", self.lr),
+            "min_lr" => format!("{:?}", self.min_lr),
+            "warmup" => self.warmup.to_string(),
+            "weight_decay" => format!("{:?}", self.weight_decay),
+            "clip" => format!("{:?}", self.clip),
+            "batch_size" => self.batch_size.to_string(),
+            "grad_accum" => self.grad_accum.to_string(),
+            "steps" => self.steps.to_string(),
+            "eval_interval" => self.eval_interval.to_string(),
+            "eval_iters" => self.eval_iters.to_string(),
+            "ckpt_interval" => self.ckpt_interval.to_string(),
+            "log_interval" => self.log_interval.to_string(),
+            "seed" => self.seed.to_string(),
+            "data_seed" => self.data_seed.to_string(),
+            "max_skips" => self.max_skips.to_string(),
+            "sample_prompt" => self.sample_prompt.clone(),
+            "sample_tokens" => self.sample_tokens.to_string(),
+            "threads" => self.threads.to_string(),
+            "verify_data" => self.verify_data.to_string(),
+            "stop_after" => self.stop_after.to_string(),
+            "debug_nan_at" => self
+                .debug_nan_at
+                .iter()
+                .map(u64::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
+            _ => String::new(),
+        }
+    }
+
+    /// Apply a config file's text (`key = value` lines).
+    pub fn apply_file_text(&mut self, text: &str, source: &str) -> Result<(), String> {
+        for (i, raw) in text.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (k, v) = line.split_once('=').ok_or_else(|| {
+                format!("{source}:{}: expected `key = value`, got {line:?}", i + 1)
+            })?;
+            let v = v.trim();
+            let v = if let Some(rest) = v.strip_prefix('"') {
+                rest.split_once('"')
+                    .map(|(s, _)| s)
+                    .ok_or_else(|| format!("{source}:{}: unterminated quote", i + 1))?
+            } else {
+                v.split('#').next().unwrap_or("").trim()
+            };
+            self.set(k, v)
+                .map_err(|e| format!("{source}:{}: {e}", i + 1))?;
+        }
+        Ok(())
+    }
+
+    /// Apply `--key value` flags. Returns an error on unknown keys or missing values.
+    pub fn apply_flags(&mut self, flags: &[String]) -> Result<(), String> {
+        let bool_keys = ["llama", "verify_data", "bias"];
+        let mut i = 0;
+        while i < flags.len() {
+            let f = &flags[i];
+            let Some(body) = f.strip_prefix("--") else {
+                return Err(format!(
+                    "unexpected argument {f:?} (flags look like --key value)"
+                ));
+            };
+            if let Some((k, v)) = body.split_once('=') {
+                self.set(k, v)?;
+                i += 1;
+                continue;
+            }
+            let k = canon(body);
+            if k == "no_bias" {
+                self.bias = Some(false);
+                i += 1;
+                continue;
+            }
+            if k == "config" {
+                i += 2; // handled by the caller
+                continue;
+            }
+            if bool_keys.contains(&k.as_str()) {
+                match flags.get(i + 1).map(String::as_str) {
+                    Some(v) if parse_bool(v).is_ok() => {
+                        self.set(&k, v)?;
+                        i += 2;
+                    }
+                    _ => {
+                        self.set(&k, "true")?;
+                        i += 1;
+                    }
+                }
+                continue;
+            }
+            let v = flags
+                .get(i + 1)
+                .ok_or_else(|| format!("--{body} needs a value"))?;
+            self.set(&k, v)?;
+            i += 2;
+        }
+        Ok(())
+    }
+
+    /// `key=value` lines for the given keys (stable order): checkpoint identity strings.
+    pub fn render(&self, keys: &[&str]) -> String {
+        keys.iter()
+            .map(|k| format!("{k}={}\n", self.get(k)))
+            .collect()
+    }
+
+    /// All keys, as a config file.
+    pub fn render_all(&self) -> String {
+        KEYS.iter()
+            .map(|(k, _, _)| {
+                let v = self.get(k);
+                if v.contains('#') || v.contains(' ') || v.is_empty() {
+                    format!("{k} = \"{v}\"\n")
+                } else {
+                    format!("{k} = {v}\n")
+                }
+            })
+            .collect()
+    }
+
+    /// The architecture switches this config selects.
+    pub fn arch(&self) -> Arch {
+        let mut a = if self.llama { Arch::LLAMA } else { Arch::GPT2 };
+        if let Some(n) = self.norm {
+            a.norm = n;
+        }
+        if let Some(p) = self.pos {
+            a.pos = p;
+        }
+        if let Some(m) = self.mlp {
+            a.mlp = m;
+        }
+        if let Some(b) = self.bias {
+            a.bias = b;
+        }
+        a.n_kv_head =
+            (self.n_kv_head != 0 && self.n_kv_head != self.n_head).then_some(self.n_kv_head);
+        a.mlp_hidden = (self.mlp_hidden != 0).then_some(self.mlp_hidden);
+        a
+    }
+
+    /// The model config for a vocabulary, validated without panicking.
+    pub fn model_config(&self, vocab_size: usize) -> Result<Config, String> {
+        let cfg = Config {
+            vocab_size,
+            ctx_len: self.ctx_len,
+            n_embd: self.n_embd,
+            n_head: self.n_head,
+            n_layer: self.n_layer,
+            arch: self.arch(),
+        };
+        if cfg.n_layer == 0 || cfg.n_embd == 0 || cfg.n_head == 0 || cfg.ctx_len == 0 {
+            return Err("n_layer, n_embd, n_head and ctx_len must all be positive".into());
+        }
+        if vocab_size == 0 {
+            return Err("vocabulary is empty".into());
+        }
+        if !cfg.n_embd.is_multiple_of(cfg.n_head) {
+            return Err(format!(
+                "n_embd {} must be a multiple of n_head {}",
+                cfg.n_embd, cfg.n_head
+            ));
+        }
+        let kv = cfg.kv_heads();
+        if kv == 0 || !cfg.n_head.is_multiple_of(kv) {
+            return Err(format!(
+                "n_head {} must be a multiple of n_kv_head {kv}",
+                cfg.n_head
+            ));
+        }
+        if cfg.arch.pos == Pos::Rope && !cfg.head_dim().is_multiple_of(2) {
+            return Err(format!(
+                "RoPE needs an even head size; n_embd / n_head = {}",
+                cfg.head_dim()
+            ));
+        }
+        Ok(cfg)
+    }
+
+    /// Checks of the training settings (the model is checked by [`TrainConfig::model_config`]).
+    pub fn validate_training(&self) -> Result<(), String> {
+        if self.data.is_empty() {
+            return Err("no dataset: set data = <dir> (built by `ferrite-train tokenize`)".into());
+        }
+        if self.out.is_empty() {
+            return Err("out (run directory) must not be empty".into());
+        }
+        let pos = [
+            ("batch_size", self.batch_size as u64),
+            ("grad_accum", self.grad_accum as u64),
+            ("steps", self.steps),
+            ("eval_interval", self.eval_interval),
+            ("eval_iters", self.eval_iters as u64),
+            ("ckpt_interval", self.ckpt_interval),
+            ("log_interval", self.log_interval),
+        ];
+        for (k, v) in pos {
+            if v == 0 {
+                return Err(format!("{k} must be at least 1"));
+            }
+        }
+        if !(self.lr.is_finite() && self.lr > 0.0) {
+            return Err(format!("lr {} must be a positive number", self.lr));
+        }
+        if !(self.min_lr.is_finite() && self.min_lr >= 0.0 && self.min_lr <= self.lr) {
+            return Err(format!("min_lr {} must be in [0, lr]", self.min_lr));
+        }
+        if !(self.clip.is_finite() && self.clip >= 0.0) {
+            return Err(format!("clip {} must be >= 0", self.clip));
+        }
+        if !(self.weight_decay.is_finite() && self.weight_decay >= 0.0) {
+            return Err(format!("weight_decay {} must be >= 0", self.weight_decay));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_parse() {
+        let mut c = TrainConfig::default();
+        for (k, d, _) in KEYS {
+            c.set(k, d)
+                .unwrap_or_else(|e| panic!("default of {k}: {e}"));
+            assert_eq!(c.get(k), {
+                let mut c2 = c.clone();
+                c2.set(k, &c.get(k)).unwrap();
+                c2.get(k)
+            });
+        }
+        assert_eq!(c.n_layer, 4);
+        assert_eq!(c.sample_prompt, "Once upon a time");
+    }
+
+    #[test]
+    fn file_then_flags() {
+        let mut c = TrainConfig::default();
+        c.apply_file_text(
+            "# comment\nn_layer = 6\nsample_prompt = \"a # b\"\nlr = 3e-4 # peak\nllama = true\n",
+            "test.cfg",
+        )
+        .unwrap();
+        assert_eq!((c.n_layer, c.lr, c.llama), (6, 3e-4, true));
+        assert_eq!(c.sample_prompt, "a # b");
+        let flags: Vec<String> = [
+            "--n-layer",
+            "8",
+            "--no-bias",
+            "--llama",
+            "false",
+            "--lr=1e-3",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        c.apply_flags(&flags).unwrap();
+        assert_eq!(
+            (c.n_layer, c.bias, c.llama, c.lr),
+            (8, Some(false), false, 1e-3)
+        );
+        assert!(c.apply_flags(&["--nope".into(), "1".into()]).is_err());
+        assert!(c.apply_file_text("n_layer 4\n", "x").is_err());
+    }
+
+    #[test]
+    fn render_round_trips() {
+        let mut c = TrainConfig::default();
+        c.apply_flags(&["--llama".into(), "--lr".into(), "0.0003".into()])
+            .unwrap();
+        let mut d = TrainConfig::default();
+        d.apply_file_text(&c.render_all(), "rendered").unwrap();
+        assert_eq!(c, d);
+    }
+
+    #[test]
+    fn bad_model_is_an_error_not_a_panic() {
+        let mut c = TrainConfig {
+            n_embd: 130,
+            ..TrainConfig::default()
+        };
+        assert!(
+            c.model_config(100)
+                .unwrap_err()
+                .contains("multiple of n_head")
+        );
+        c.n_embd = 128;
+        c.n_kv_head = 3;
+        assert!(c.model_config(100).unwrap_err().contains("n_kv_head"));
+        c.n_kv_head = 0;
+        assert!(c.model_config(100).is_ok());
+    }
+}

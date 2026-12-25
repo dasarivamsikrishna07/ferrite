@@ -33,10 +33,11 @@ flowchart LR
 | checkpoints | `ferrite-nn/src/checkpoint.rs` |
 | Hugging Face GPT-2 loading | `ferrite-nn/src/hf.rs` |
 | tokenizer | `ferrite-tok/src/` |
+| token shards, manifest, sampler | `ferrite-data/src/` |
+| training CLI | `ferrite-train/src/` |
 
 ## Growth rules
 - **No empty crates:** a new crate is created only when there is working code for it.
-  - `ferrite-data` and `ferrite-train` come at M4.
   - `ferrite-cuda` comes at M7, and only with code that compiles and is tested on a real GPU.
 - **Separate concerns:** model architecture, training infrastructure, data, hardware backends and inference stay apart.
 - **Each architecture family gets its own module:** Mamba/SSM will not be squeezed into the attention abstractions.

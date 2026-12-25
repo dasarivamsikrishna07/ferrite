@@ -27,7 +27,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Training | non-finite gradient protection | **Verified** (M1) | `ferrite-nn` optim tests |
 | Training | bit-identical checkpoint resume | Verified | `tests/checkpoint.rs` |
 | Training | masked / ignore-index cross-entropy | **Verified** (M1) | 3 goldens, `tests/cross_entropy_masked.rs` |
-| Training | BPE token data pipeline, training CLI, gradient accumulation API | Missing | audit §7, §11 |
+| Training | token shards + manifest (`ferrite-data`), deterministic resumable sampler, `ferrite-train` CLI (train-tokenizer, tokenize, inspect, train, generate), gradient accumulation | **Verified** (M4, 2026-12-25) | `ferrite-data/tests`, `ferrite-train/tests` |
 | Inference | KV cache, temperature, top-k | Verified | `tests/kv_cache.rs` (bit-identical logits) |
 | Inference | top-p, repetition penalty, EOS stop, batching | Missing | audit §8 |
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
@@ -47,7 +47,8 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-24 | M1, committed as `f5f68b3` | same, plus rustdoc `-D warnings` | 104 passed, 1 ignored (GPT-2 weights; passes with `--ignored`) |
 | 2026-12-24 | Kaggle T4 machine, `f5f68b3` | same | 104 passed, 1 ignored |
 | 2026-12-24 | M2, committed as `9c30e47` | same | 138 passed, 1 ignored |
-| 2026-12-25 | M3, committed as `7e59cfd` | same | **160 passed, 1 ignored** |
+| 2026-12-25 | M3, committed as `7e59cfd` | same | 160 passed, 1 ignored |
+| 2026-12-25 | M4 | same | **178 passed, 1 ignored** |
 
 ## Completed tasks
 
@@ -146,6 +147,36 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
   - `Block` holds concrete `Linear`s, so an adapter needs a slot there.
   - `kv_cache.rs` reads layer tensors directly, so it needs adapter support or merged weights.
 - **Not done:** train/eval mode (there is no dropout), and storing freezing state in checkpoints.
+### M4, data pipeline and training CLI (2026-12-25)
+
+- **`ferrite-data`:**
+  - Binary token shards with a 32-byte header (magic `FERRTOK\0`); u16 when the vocabulary is 65,536 or smaller, else u32. Writes are atomic.
+  - `manifest.json` records the shard and source SHA-256 hashes, the tokenizer hash, the dtype, the EOS id and the train/val splits.
+  - A streaming builder: 64 MiB blocks, rayon encoding, and a configurable document separator.
+  - Its SHA-256 is written in pure std, checked against the FIPS vectors and against the published TinyStories hashes.
+  - Validation gives clear errors for a wrong hash, dtype, header or tokenizer, or a truncated shard.
+- **Sampler:** each row's start is a pure function of `(seed, step, row)`. The state is `{seed, step}`. Windows never cross a shard boundary and every start is reachable. Gradient accumulation doesn't change which windows a step uses.
+- **`ferrite-train` CLI:** `train-tokenizer`, `tokenize`, `inspect`, `train` and `generate`; `key = value` config files with flag overrides.
+  - The checkpoint stores a trajectory string. Resuming with different settings fails and lists every differing key.
+  - Writes `log.csv`, an atomic `best.safetensors` and skips non-finite steps.
+- **Evidence:**
+  - A run killed at step 6 and resumed produces checkpoints byte-identical to an uninterrupted run (Llama + GQA, accumulation 3), including across NaN-skipped steps.
+  - Gradient accumulation of 4×3 rows vs one batch of 12: worst gradient difference 5.96e-8 absolute (GPT-2 arch) and 2.98e-8 (Llama arch).
+  - Threads 1, 4 and 12 gave identical checkpoints on one tiny config. This was checked by hand, not in a test.
+- **TinyStories V2 (measured on this laptop):**
+  - BPE-4096 tokenizer trained on the first 200 MB in 2.4 s.
+  - Tokenizing 2,250 MB took 26.6 s (84.5 MB/s), with a 322 MB peak working set.
+  - Train: **552,521,065 tokens** (2,717,495 stories). Val: **5,578,016 tokens** (27,630 stories).
+  - Bytes per token on the valid file: BPE-4096 4.03, BPE-8192 4.16, GPT-2 4.11.
+- **Smoke run:**
+  - Model: Llama-style, 6 layers, width 256, 8/4 heads, ctx 256, **5,364,992 params**; 4,096 tokens per step.
+  - Val loss 8.386 → 3.990 (step 100) → 3.623 (step 200).
+  - **611 tokens/s**, including evaluation (i5-1235U, throttled).
+- **Not done:**
+  - epoch-style sampling without replacement
+  - resuming an interrupted tokenization
+  - recording the thread count in the trajectory
+  - training-step speed work
 ### Kaggle T4 environment check (2026-12-24)
 
 This was a private Kaggle script run (`ferrite-smoke-test`, account `vamsikrishna00007`) with the T4 accelerator, at commit `f5f68b3`. It used only the CPU, because Ferrite has no GPU backend yet. The run's purpose was to record the GPU target for M7.

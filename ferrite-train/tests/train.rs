@@ -1,0 +1,450 @@
+//! Gradient accumulation and the `ferrite-train` CLI end to end on a tiny synthetic corpus:
+//! resume bit-identity, refusing a changed run, non-finite-step skipping, clear errors,
+//! `generate`, `tokenize` and `train-tokenizer`.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use ferrite_core::Tensor;
+use ferrite_nn::{Arch, Config, Gpt};
+use ferrite_train::accumulate;
+
+const EOT: &str = "<|endoftext|>";
+const BIN: &str = env!("CARGO_BIN_EXE_ferrite-train");
+
+fn tmp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("ferrite-train-test-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn run(args: &[&str]) -> Output {
+    Command::new(BIN).args(args).output().unwrap()
+}
+
+fn ok(args: &[&str]) -> String {
+    let o = run(args);
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    assert!(
+        o.status.success(),
+        "ferrite-train {args:?} failed:\n{out}\n{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    out
+}
+
+/// Fails with status 1 and an `error:` line, never a panic. Returns stderr.
+fn fails(args: &[&str]) -> String {
+    let o = run(args);
+    let err = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert_eq!(o.status.code(), Some(1), "ferrite-train {args:?}: {err}");
+    assert!(err.starts_with("error: "), "{err}");
+    assert!(!err.contains("panicked"), "{err}");
+    err
+}
+
+/// A small TinyStories-shaped corpus, a tokenizer trained on it through the CLI, and a dataset.
+fn dataset(dir: &Path) -> PathBuf {
+    let words = [
+        "the", "cat", "sat", "on", "a", "mat", "and", "dog", "ran", "to", "Lily", "Tom", "was",
+        "happy",
+    ];
+    let mut s = 99u64;
+    let mut text = String::new();
+    for i in 0..300 {
+        text.push_str(&format!("Once upon a time {i}"));
+        for _ in 0..(10 + i % 17) {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            text.push(' ');
+            text.push_str(words[(s % words.len() as u64) as usize]);
+        }
+        text.push_str(".\n");
+        text.push_str(EOT);
+        text.push('\n');
+    }
+    let corpus = dir.join("corpus.txt");
+    fs::write(&corpus, &text).unwrap();
+    let tok = dir.join("tok.json");
+    let c = corpus.to_str().unwrap();
+    let out = ok(&[
+        "train-tokenizer",
+        "--input",
+        c,
+        "--vocab-size",
+        "300",
+        "--out",
+        tok.to_str().unwrap(),
+    ]);
+    assert!(out.contains("trained vocab 300"), "{out}");
+    let ds = dir.join("ds");
+    let out = ok(&[
+        "tokenize",
+        "--tokenizer",
+        tok.to_str().unwrap(),
+        "--input",
+        c,
+        "--val-every",
+        "10",
+        "--out",
+        ds.to_str().unwrap(),
+        "--shard-tokens",
+        "3000",
+    ]);
+    assert!(out.contains("val:"), "{out}");
+    // a second build into the same directory needs --force
+    let e = fails(&[
+        "tokenize",
+        "--tokenizer",
+        tok.to_str().unwrap(),
+        "--input",
+        c,
+        "--val-every",
+        "10",
+        "--out",
+        ds.to_str().unwrap(),
+    ]);
+    assert!(e.contains("--force"), "{e}");
+    ds
+}
+
+/// A tiny Llama-style run with gradient accumulation, eval and frequent checkpoints.
+fn train_args<'a>(ds: &'a str, out: &'a str) -> Vec<&'a str> {
+    vec![
+        "train",
+        "--data",
+        ds,
+        "--out",
+        out,
+        "--n-layer",
+        "2",
+        "--n-head",
+        "4",
+        "--n-kv-head",
+        "2",
+        "--n-embd",
+        "32",
+        "--ctx-len",
+        "16",
+        "--llama",
+        "--batch-size",
+        "4",
+        "--grad-accum",
+        "3",
+        "--steps",
+        "12",
+        "--warmup",
+        "3",
+        "--lr",
+        "3e-3",
+        "--eval-interval",
+        "4",
+        "--eval-iters",
+        "2",
+        "--ckpt-interval",
+        "4",
+        "--log-interval",
+        "2",
+        "--sample-tokens",
+        "8",
+        "--threads",
+        "2",
+    ]
+}
+
+/// `step,lr,train_loss,val_loss,grad_norm` of every log row (tokens/s and elapsed are wall-clock).
+fn deterministic_log(dir: &Path) -> Vec<String> {
+    fs::read_to_string(dir.join("log.csv"))
+        .unwrap()
+        .lines()
+        .map(|l| l.split(',').take(5).collect::<Vec<_>>().join(","))
+        .collect()
+}
+
+#[test]
+fn cli_resume_is_bit_identical() {
+    let dir = tmp("resume");
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let full = dir.join("full");
+    let cut = dir.join("cut");
+    let (full_s, cut_s) = (full.to_str().unwrap(), cut.to_str().unwrap());
+
+    ok(&train_args(ds, full_s));
+
+    // killed after step 6 (last checkpoint at step 4, so steps 5-6 are lost and recomputed)
+    let mut a = train_args(ds, cut_s);
+    a.extend(["--stop-after", "6"]);
+    let out = ok(&a);
+    assert!(out.contains("stopping as if killed"), "{out}");
+    let out = ok(&train_args(ds, cut_s));
+    assert!(out.contains("resumed from"), "{out}");
+    assert!(out.contains("at step 4"), "{out}");
+
+    for f in ["ckpt.safetensors", "best.safetensors"] {
+        let (x, y) = (
+            fs::read(full.join(f)).unwrap(),
+            fs::read(cut.join(f)).unwrap(),
+        );
+        assert!(
+            x == y,
+            "{f} differs between the uninterrupted and the resumed run"
+        );
+    }
+    let (lf, lc) = (deterministic_log(&full), deterministic_log(&cut));
+    assert_eq!(lf, lc);
+    assert_eq!(
+        lf.len(),
+        1 + 1 + 6,
+        "header, step 0, then every 2 steps: {lf:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(full.join("samples.txt")).unwrap(),
+        fs::read_to_string(cut.join("samples.txt")).unwrap()
+    );
+    // the loss went down on this easy corpus
+    let val = |l: &str| l.split(',').nth(3).unwrap().parse::<f32>().unwrap();
+    assert!(val(&lf[1]) > val(&lf[7]) + 0.3, "{lf:?}");
+
+    // a third invocation is a no-op
+    let out = ok(&train_args(ds, full_s));
+    assert!(out.contains("already finished"), "{out}");
+
+    // resuming with a different trajectory setting is refused with the difference spelled out
+    let mut a = train_args(ds, cut_s);
+    a.extend(["--steps", "20"]);
+    let e = fails(&a);
+    assert!(
+        e.contains("steps: checkpoint \"steps=12\", now \"steps=20\""),
+        "{e}"
+    );
+
+    // generate from the run (best.safetensors) and from an explicit checkpoint + tokenizer
+    let out = ok(&[
+        "generate",
+        "--run",
+        full_s,
+        "--tokens",
+        "12",
+        "--prompt",
+        "Once upon",
+    ]);
+    assert!(out.starts_with("Once upon"), "{out}");
+    let tok = dir.join("tok.json");
+    let ck = full.join("ckpt.safetensors");
+    let g1 = ok(&[
+        "generate",
+        "--ckpt",
+        ck.to_str().unwrap(),
+        "--tokenizer",
+        tok.to_str().unwrap(),
+        "--seed",
+        "3",
+        "--tokens",
+        "10",
+    ]);
+    let g2 = ok(&[
+        "generate",
+        "--ckpt",
+        ck.to_str().unwrap(),
+        "--seed",
+        "3",
+        "--tokens",
+        "10",
+    ]);
+    assert_eq!(g1, g2, "sampling is deterministic for a seed");
+    // the wrong tokenizer is refused
+    let other = dir.join("other.json");
+    ok(&[
+        "train-tokenizer",
+        "--input",
+        dir.join("corpus.txt").to_str().unwrap(),
+        "--vocab-size",
+        "290",
+        "--out",
+        other.to_str().unwrap(),
+    ]);
+    let e = fails(&[
+        "generate",
+        "--ckpt",
+        ck.to_str().unwrap(),
+        "--tokenizer",
+        other.to_str().unwrap(),
+    ]);
+    assert!(
+        e.contains("not the tokenizer this model was trained with"),
+        "{e}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn non_finite_steps_are_skipped_and_resume_too() {
+    let dir = tmp("nan");
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let full = dir.join("full");
+    let cut = dir.join("cut");
+    let mut a = train_args(ds, full.to_str().unwrap());
+    a.extend(["--debug-nan-at", "3,7"]);
+    let out = ok(&a);
+    assert!(out.contains("step 3: skipped"), "{out}");
+    assert!(
+        out.contains("2 step(s) skipped for non-finite gradients: [3, 7]"),
+        "{out}"
+    );
+    let mut a = train_args(ds, cut.to_str().unwrap());
+    a.extend(["--debug-nan-at", "3,7", "--stop-after", "5"]);
+    ok(&a);
+    let mut a = train_args(ds, cut.to_str().unwrap());
+    a.extend(["--debug-nan-at", "3,7"]);
+    let out = ok(&a);
+    assert!(
+        out.contains("[3, 7]"),
+        "skipped steps survive the resume: {out}"
+    );
+    assert!(
+        fs::read(full.join("ckpt.safetensors")).unwrap()
+            == fs::read(cut.join("ckpt.safetensors")).unwrap()
+    );
+
+    // NaN on every step: abort after max_skips with a clear message, exit status 1
+    let allnan = dir.join("allnan");
+    let mut a = train_args(ds, allnan.to_str().unwrap());
+    a.extend(["--debug-nan-at", "1,2,3,4", "--max-skips", "3"]);
+    let e = fails(&a);
+    assert!(e.contains("aborting: 3 consecutive steps"), "{e}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_errors_are_messages_not_panics() {
+    let dir = tmp("errors");
+    let missing = dir.join("nope");
+    let e = fails(&["train", "--data", missing.to_str().unwrap()]);
+    assert!(e.contains("manifest.json"), "{e}");
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let out = dir.join("o");
+    let o = out.to_str().unwrap();
+    let e = fails(&[
+        "train", "--data", ds, "--out", o, "--n-embd", "30", "--n-head", "4",
+    ]);
+    assert!(e.contains("multiple of n_head"), "{e}");
+    let e = fails(&["train", "--data", ds, "--out", o, "--ctx-len", "100000"]);
+    assert!(e.contains("no shard holds a full window"), "{e}");
+    let e = fails(&["train", "--data", ds, "--bogus", "1"]);
+    assert!(e.contains("unknown config key \"bogus\""), "{e}");
+    let e = fails(&["train", "--data", ds, "--lr", "fast"]);
+    assert!(e.contains("expected a number"), "{e}");
+    let e = fails(&["train", "--data", ds, "--grad-accum", "0"]);
+    assert!(e.contains("grad_accum must be at least 1"), "{e}");
+    let cfg = dir.join("bad.cfg");
+    fs::write(&cfg, "n_layer = 2\nthis is not a setting\n").unwrap();
+    let e = fails(&["train", "--config", cfg.to_str().unwrap()]);
+    assert!(e.contains("bad.cfg:2"), "{e}");
+    let e = fails(&[
+        "generate",
+        "--ckpt",
+        dir.join("none.safetensors").to_str().unwrap(),
+    ]);
+    assert!(e.contains("none.safetensors"), "{e}");
+    let e = fails(&[
+        "tokenize",
+        "--tokenizer",
+        dir.join("tok.json").to_str().unwrap(),
+        "--input",
+        "x.txt",
+        "--out",
+        dir.join("d2").to_str().unwrap(),
+        "--eos",
+        "<|x|>",
+        "--val-every",
+        "2",
+    ]);
+    assert!(e.contains("no special token"), "{e}");
+    let e = fails(&["frobnicate"]);
+    assert!(e.contains("unknown command"), "{e}");
+
+    // a config file works like flags
+    fs::write(&cfg, format!("data = \"{ds}\"\nout = \"{o}\"\nn_layer = 1\nn_embd = 16\nn_head = 2\nctx_len = 8\nsteps = 2\nbatch_size = 2\neval_iters = 1\nsample_tokens = 0\n")).unwrap();
+    let s = ok(&["train", "--config", cfg.to_str().unwrap()]);
+    assert!(s.contains("trained steps 0..2"), "{s}");
+    let run = fs::read_to_string(out.join("run.txt")).unwrap();
+    assert!(run.contains("n_layer = 1"), "{run}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// N micro-batches of b rows, each loss scaled by 1/N, accumulate the same gradient as one batch
+/// of N*b rows, up to float rounding.
+#[test]
+fn gradient_accumulation_matches_one_big_batch() {
+    for arch in [Arch::GPT2, Arch::LLAMA] {
+        let cfg = Config {
+            vocab_size: 37,
+            ctx_len: 8,
+            n_embd: 32,
+            n_head: 4,
+            n_layer: 2,
+            arch,
+        };
+        let (n, b, t) = (4usize, 3usize, 8usize);
+        let mut s = 5u64;
+        let mut rnd = || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            (s % 37) as usize
+        };
+        let rows: Vec<(Vec<usize>, Vec<usize>)> = (0..n)
+            .map(|_| {
+                let x: Vec<usize> = (0..b * t).map(|_| rnd()).collect();
+                let y: Vec<usize> = (0..b * t).map(|_| rnd()).collect();
+                (x, y)
+            })
+            .collect();
+        let grads = |m: &Gpt| -> Vec<Vec<f32>> {
+            m.parameters()
+                .into_iter()
+                .map(|(_, p): (String, Tensor)| {
+                    let g = p.grad().unwrap_or_default();
+                    p.zero_grad();
+                    g
+                })
+                .collect()
+        };
+        let model = Gpt::new(cfg, 11);
+        let acc_loss = accumulate(&model, &rows, b, t);
+        let g_acc = grads(&model);
+        let big = vec![(
+            rows.iter().flat_map(|r| r.0.clone()).collect::<Vec<_>>(),
+            rows.iter().flat_map(|r| r.1.clone()).collect::<Vec<_>>(),
+        )];
+        let big_loss = accumulate(&model, &big, n * b, t);
+        let g_big = grads(&model);
+        let (mut max_abs, mut max_rel, mut norm) = (0f32, 0f32, 0f64);
+        for (a, c) in g_acc.iter().zip(&g_big) {
+            assert_eq!(a.len(), c.len());
+            for (x, y) in a.iter().zip(c) {
+                let d = (x - y).abs();
+                max_abs = max_abs.max(d);
+                max_rel = max_rel.max(d / y.abs().max(1e-3));
+                norm += (*y as f64).powi(2);
+            }
+        }
+        println!(
+            "{arch:?}: loss {acc_loss} vs {big_loss} (diff {:.2e}); grads max |diff| {max_abs:.2e}, max rel {max_rel:.2e}, grad norm {:.3}",
+            (acc_loss - big_loss).abs(),
+            norm.sqrt()
+        );
+        assert!(
+            (acc_loss - big_loss).abs() < 1e-5,
+            "{acc_loss} vs {big_loss}"
+        );
+        assert!(max_abs < 1e-6, "max abs grad diff {max_abs}");
+        assert!(max_rel < 1e-3, "max rel grad diff {max_rel}");
+    }
+}

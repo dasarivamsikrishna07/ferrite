@@ -77,6 +77,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferrite-data"
+version = "0.1.0"
+dependencies = [
+ "ferrite-tok",
+ "rayon",
+ "serde_json",
+]
+
+[[package]]
 name = "ferrite-nn"
 version = "0.1.0"
 dependencies = [
@@ -93,6 +102,17 @@ dependencies = [
  "fancy-regex",
  "rayon",
  "serde_json",
+]
+
+[[package]]
+name = "ferrite-train"
+version = "0.1.0"
+dependencies = [
+ "ferrite-core",
+ "ferrite-data",
+ "ferrite-nn",
+ "ferrite-tok",
+ "rayon",
 ]
 
 [[package]]

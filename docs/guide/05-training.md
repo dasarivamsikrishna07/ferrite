@@ -12,10 +12,11 @@ Actual values used in each run will be logged with the run.
 [`ferrite-nn/src/optim.rs`](../../ferrite-nn/src/optim.rs) and
 [`ferrite-nn/src/checkpoint.rs`](../../ferrite-nn/src/checkpoint.rs), and
 [`ferrite-nn/examples/train_char.rs`](../../ferrite-nn/examples/train_char.rs) is a complete, resumable
-CPU training loop for character-level models. The token-shard data pipeline, a training CLI with a
-config file, gradient accumulation, fp16 and multi-GPU training are planned (roadmap M4, M7, M8).
-
-> [code reference: filled in after implementation — the `ferrite-train` entry point and config file (M4)]
+CPU training loop for character-level models. For token-level training, [`ferrite-data`](../../ferrite-data/src/lib.rs)
+writes token shards with a hashed manifest and provides a deterministic, resumable sampler, and
+[`ferrite-train`](../../ferrite-train/src/main.rs) is the CLI (`train-tokenizer`, `tokenize`, `inspect`, `train`, `generate`)
+with `key = value` config files and gradient accumulation. fp16 and multi-GPU training are planned
+(roadmap M7, M8).
 
 ## 1. The objective: next-token prediction
 

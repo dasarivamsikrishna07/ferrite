@@ -1,0 +1,512 @@
+//! The training loop: gradient accumulation, warmup + cosine LR, clipping, non-finite-step
+//! skipping, fixed-set validation, atomic checkpoints and bit-identical resume.
+//!
+//! # Run directory
+//!
+//! | file               | contents                                                                |
+//! |--------------------|-------------------------------------------------------------------------|
+//! | `ckpt.safetensors` | weights + AdamW moments + step + sampler state + run identity (latest)  |
+//! | `best.safetensors` | weights with the lowest validation loss so far (written atomically)    |
+//! | `log.csv`          | `step,lr,train_loss,val_loss,grad_norm,tokens_per_s,elapsed_s`          |
+//! | `samples.txt`      | a generated sample at every checkpoint                                  |
+//! | `run.txt`          | the resolved config (a valid config file), parameter count, dataset    |
+//!
+//! # Resume
+//!
+//! If `ckpt.safetensors` exists the run continues from it. It must have been written with the
+//! same trajectory settings ([`crate::config::TRAJECTORY_KEYS`]) and the same dataset (manifest
+//! fingerprint); otherwise the command fails with the differing values. Because the sampler is a
+//! pure function of `(data_seed, step, row)` and the checkpoint holds the weights, both AdamW
+//! moments, the Adam step counters, the skipped steps, the best validation loss and the partial
+//! log-window sums, a run killed at any point and resumed produces the same weights and the
+//! same logged losses as one that never stopped (the `resume_is_bit_identical` test compares
+//! the checkpoint files byte for byte). `tokens_per_s` and `elapsed_s` are wall-clock and differ.
+//!
+//! # Gradient accumulation
+//!
+//! Each optimizer step runs `grad_accum` micro-batches of `batch_size` rows; micro-batch `m`
+//! takes sampler rows `m * batch_size ..`, so the step sees the same windows whatever
+//! `grad_accum` is. Each micro-batch loss is scaled by `1 / grad_accum` before `backward`
+//! (gradients accumulate in the leaves), which makes the summed gradient the gradient of the
+//! mean loss over all `batch_size * grad_accum` rows. The logged train loss is the mean of the
+//! micro-batch losses.
+
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use ferrite_core::{Tensor, no_grad};
+use ferrite_data::sampler::splitmix64;
+use ferrite_data::{Dataset, Sampler, SamplerState, Which};
+use ferrite_nn::{AdamW, Gpt, checkpoint, clip_grad_norm, cosine_lr};
+
+use crate::config::{MODEL_KEYS, TRAJECTORY_KEYS, TrainConfig};
+
+/// Metadata keys written into checkpoints and best.safetensors.
+pub mod meta {
+    pub const TRAJECTORY: &str = "ferrite_train.trajectory";
+    pub const MODEL: &str = "ferrite_train.model";
+    pub const VOCAB: &str = "ferrite_train.vocab_size";
+    pub const DATASET: &str = "ferrite_train.dataset";
+    pub const DATA_DIR: &str = "ferrite_train.data_dir";
+    pub const TOKENIZER: &str = "ferrite_train.tokenizer_sha256";
+    pub const SAMPLER: &str = "ferrite_train.sampler";
+    pub const BEST_VAL: &str = "ferrite_train.best_val";
+    pub const SKIPPED: &str = "ferrite_train.skipped_steps";
+    pub const WINDOW: &str = "ferrite_train.log_window";
+    pub const STEP: &str = "ferrite_train.step";
+    pub const VAL_LOSS: &str = "ferrite_train.val_loss";
+}
+
+pub const LOG_HEADER: &str = "step,lr,train_loss,val_loss,grad_norm,tokens_per_s,elapsed_s";
+const VAL_SEED_SALT: u64 = 0xD1B5_4A32_D192_ED03;
+
+/// What a finished (or stopped) run reports.
+#[derive(Clone, Debug)]
+pub struct Summary {
+    pub start_step: u64,
+    pub end_step: u64,
+    pub best_val: f32,
+    pub skipped: Vec<u64>,
+    pub params: usize,
+    /// Training tokens per second over this process's steps, wall-clock, including the time
+    /// spent on evaluation, checkpoints and samples.
+    pub tokens_per_s: f64,
+    /// `true` if `stop_after` ended the run early.
+    pub stopped: bool,
+}
+
+/// One optimizer step's forward/backward over `micro` micro-batches, gradients accumulated in
+/// the parameters (the caller zeroes them). Returns the mean micro-batch loss.
+///
+/// Each loss is scaled by `1 / micro.len()` before backward, so the accumulated gradient is the
+/// gradient of the mean over all rows (micro-batches must have equal row counts).
+pub fn accumulate(model: &Gpt, micro: &[(Vec<usize>, Vec<usize>)], b: usize, t: usize) -> f32 {
+    let n = micro.len();
+    let mut sum = 0.0f32;
+    for (x, y) in micro {
+        let loss = model.loss(x, y, b, t);
+        sum += loss.item();
+        if n == 1 {
+            loss.backward();
+        } else {
+            loss.scale(1.0 / n as f32).backward();
+        }
+    }
+    sum / n as f32
+}
+
+fn err<E: std::fmt::Display>(ctx: &str) -> impl FnOnce(E) -> String + '_ {
+    move |e| format!("{ctx}: {e}")
+}
+
+fn join_u64(v: &[u64]) -> String {
+    v.iter().map(u64::to_string).collect::<Vec<_>>().join(",")
+}
+
+/// Resolve the checkpoint/run file paths.
+pub struct RunFiles {
+    pub dir: PathBuf,
+}
+
+impl RunFiles {
+    pub fn path(&self, name: &str) -> String {
+        self.dir.join(name).to_string_lossy().into_owned()
+    }
+}
+
+/// Train according to `cfg` (resuming from `cfg.out/ckpt.safetensors` if present).
+/// `say` receives console lines.
+pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, String> {
+    cfg.validate_training()?;
+    let ds = Dataset::open(&cfg.data).map_err(|e| e.0)?;
+    if cfg.verify_data {
+        let t = Instant::now();
+        ds.verify().map_err(|e| e.0)?;
+        say(&format!(
+            "dataset verified ({} train + {} val tokens, sha256 of every shard) in {:.1}s",
+            ds.manifest.train.tokens,
+            ds.manifest.val.tokens,
+            t.elapsed().as_secs_f64()
+        ));
+    }
+    let tok = ds.tokenizer().map_err(|e| e.0)?;
+    let vocab = ds.manifest.vocab_size;
+    let mcfg = cfg.model_config(vocab)?;
+    let (b, t, accum) = (cfg.batch_size, cfg.ctx_len, cfg.grad_accum);
+    let window = t + 1;
+    let train_sampler = Sampler::new(
+        &ds.split(Which::Train).shard_tokens(),
+        window,
+        cfg.data_seed,
+    )
+    .map_err(|e| format!("train split: {}", e.0))?;
+    let val_sampler = Sampler::new(
+        &ds.split(Which::Val).shard_tokens(),
+        window,
+        splitmix64(cfg.data_seed ^ VAL_SEED_SALT),
+    )
+    .map_err(|e| format!("validation split: {}", e.0))?;
+
+    let files = RunFiles {
+        dir: PathBuf::from(&cfg.out),
+    };
+    fs::create_dir_all(&files.dir).map_err(err(&cfg.out))?;
+    let ckpt_path = files.path("ckpt.safetensors");
+
+    let model = Gpt::new(mcfg, cfg.seed);
+    let params: Vec<Tensor> = model.parameters().into_iter().map(|(_, p)| p).collect();
+    let mut opt = AdamW::new(&params, cfg.weight_decay);
+
+    let trajectory = cfg.render(TRAJECTORY_KEYS);
+    let model_spec = cfg.render(MODEL_KEYS);
+    let dataset_fp = ds.manifest.fingerprint();
+    let data_dir = fs::canonicalize(&cfg.data)
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| cfg.data.clone());
+    let vocab_s = vocab.to_string();
+
+    // ---- resume ----
+    let mut start = 0u64;
+    let mut best_val = f32::INFINITY;
+    let mut skipped: Vec<u64> = Vec::new();
+    let mut win = (0.0f32, 0u32); // train-loss sum and count since the last log row
+    let mut elapsed_before = 0.0f64;
+    if Path::new(&ckpt_path).exists() {
+        let st =
+            ferrite_core::safetensors::SafeTensors::load(&ckpt_path).map_err(err(&ckpt_path))?;
+        let get = |k: &str| st.metadata.get(k).cloned().unwrap_or_default();
+        let saved = get(meta::TRAJECTORY);
+        if saved != trajectory {
+            let diff: Vec<String> = trajectory
+                .lines()
+                .filter(|l| !saved.lines().any(|s| s == *l))
+                .map(|l| {
+                    let k = l.split('=').next().unwrap_or("");
+                    let old = saved
+                        .lines()
+                        .find(|s| s.split('=').next() == Some(k))
+                        .unwrap_or("(missing)");
+                    format!("  {k}: checkpoint {old:?}, now {l:?}")
+                })
+                .collect();
+            return Err(format!(
+                "{ckpt_path} was written with different training settings, so resuming would not \
+                 continue the same run:\n{}\nUse the original settings, or a new `out` directory.",
+                diff.join("\n")
+            ));
+        }
+        if get(meta::DATASET) != dataset_fp {
+            return Err(format!(
+                "{ckpt_path} was trained on a different dataset (fingerprint {}), this one is {}",
+                get(meta::DATASET),
+                dataset_fp
+            ));
+        }
+        drop(st);
+        let r = checkpoint::load(&ckpt_path, &model, &mut opt).map_err(err(&ckpt_path))?;
+        let m = |k: &str| {
+            r.metadata
+                .iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
+        let sampler = SamplerState::decode(&m(meta::SAMPLER)).map_err(|e| e.0)?;
+        if sampler.seed != cfg.data_seed || sampler.step != r.step {
+            return Err(format!(
+                "{ckpt_path}: sampler state {sampler:?} does not match step {} / data_seed {}",
+                r.step, cfg.data_seed
+            ));
+        }
+        best_val = m(meta::BEST_VAL).parse().unwrap_or(f32::INFINITY);
+        skipped = m(meta::SKIPPED)
+            .split(',')
+            .filter_map(|s| s.parse().ok())
+            .collect();
+        if let Some((s, c)) = m(meta::WINDOW).split_once(':') {
+            win = (
+                f32::from_bits(s.parse().unwrap_or(0)),
+                c.parse().unwrap_or(0),
+            );
+        }
+        start = r.step;
+        say(&format!("resumed from {ckpt_path} at step {start}"));
+    }
+    if start >= cfg.steps {
+        say(&format!(
+            "already finished {} steps; use a new `out` directory to train again",
+            cfg.steps
+        ));
+        return Ok(Summary {
+            start_step: start,
+            end_step: start,
+            best_val,
+            skipped,
+            params: model.num_params(),
+            tokens_per_s: 0.0,
+            stopped: false,
+        });
+    }
+
+    // ---- log files ----
+    let log_path = files.path("log.csv");
+    let samples_path = files.path("samples.txt");
+    if start == 0 {
+        fs::write(&log_path, format!("{LOG_HEADER}\n")).map_err(err(&log_path))?;
+        fs::write(&samples_path, "").map_err(err(&samples_path))?;
+        let run = format!(
+            "# ferrite-train run: the resolved config (a valid config file)\n{}\n# params: {}\n# model: {}\n# dataset: {} ({} train / {} val tokens, vocab {vocab}, fingerprint {dataset_fp})\n# effective batch: {} rows x {t} tokens = {} tokens/step\n",
+            cfg.render_all(),
+            model.num_params(),
+            mcfg.describe(),
+            data_dir,
+            ds.manifest.train.tokens,
+            ds.manifest.val.tokens,
+            b * accum,
+            b * accum * t
+        );
+        fs::write(files.path("run.txt"), run).map_err(err("run.txt"))?;
+    } else {
+        // keep rows up to the checkpoint step; later rows are recomputed
+        let old = fs::read_to_string(&log_path).unwrap_or_else(|_| format!("{LOG_HEADER}\n"));
+        let mut kept = String::new();
+        for (i, l) in old.lines().enumerate() {
+            let step = l.split(',').next().and_then(|s| s.parse::<u64>().ok());
+            if i == 0 || step.is_some_and(|s| s <= start) {
+                kept.push_str(l);
+                kept.push('\n');
+                if let Some(e) = l.split(',').nth(6).and_then(|s| s.parse::<f64>().ok()) {
+                    elapsed_before = e;
+                }
+            }
+        }
+        fs::write(&log_path, kept).map_err(err(&log_path))?;
+        let samples = fs::read_to_string(&samples_path).unwrap_or_default();
+        let cut = samples
+            .match_indices("===== step ")
+            .find(|&(i, _)| {
+                samples[i + 11..]
+                    .split(' ')
+                    .next()
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .is_some_and(|s| s > start)
+            })
+            .map_or(samples.len(), |(i, _)| i);
+        fs::write(&samples_path, &samples[..cut]).map_err(err(&samples_path))?;
+    }
+    let mut log = OpenOptions::new()
+        .append(true)
+        .open(&log_path)
+        .map_err(err(&log_path))?;
+
+    // the fixed validation set: the same windows at every evaluation
+    let val_data = ds.split(Which::Val);
+    let val_set: Vec<(Vec<usize>, Vec<usize>)> = (0..cfg.eval_iters as u64)
+        .map(|i| val_sampler.batch(val_data, i, 0, b))
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.0)?;
+    let eval = || {
+        no_grad(|| {
+            val_set
+                .iter()
+                .map(|(x, y)| model.loss(x, y, b, t).item())
+                .sum::<f32>()
+                / val_set.len() as f32
+        })
+    };
+    let prompt: Vec<usize> = {
+        let mut p: Vec<usize> = tok
+            .encode_ordinary(&cfg.sample_prompt)
+            .into_iter()
+            .map(|i| i as usize)
+            .collect();
+        if p.is_empty() {
+            p.push(ds.manifest.eos_id.unwrap_or(0) as usize);
+        }
+        p
+    };
+    let sample = |n: usize| -> String {
+        let ids = model.generate(&prompt, n, 0.8, 40, 7);
+        let ids: Vec<u32> = ids.iter().map(|&i| i as u32).collect();
+        tok.decode(&ids)
+            .unwrap_or_else(|e| format!("(decode failed: {e})"))
+    };
+
+    say(&format!(
+        "model {:.3}M params ({}), vocab {vocab}; batch {b} x {accum} accum x {t} ctx = {} tokens/step; {} train / {} val tokens; {} threads",
+        model.num_params() as f64 / 1e6,
+        mcfg.describe(),
+        b * accum * t,
+        ds.manifest.train.tokens,
+        ds.manifest.val.tokens,
+        rayon::current_num_threads()
+    ));
+
+    let t0 = Instant::now();
+    let elapsed = |t0: &Instant| elapsed_before + t0.elapsed().as_secs_f64();
+    let mut last_log = (start, Instant::now());
+    let train_data = ds.split(Which::Train);
+    let lr_at = |s: u64| cosine_lr(s, cfg.warmup, cfg.steps, cfg.lr, cfg.min_lr);
+    let save_best = |val: f32, step: u64| -> Result<(), String> {
+        let p = files.path("best.safetensors");
+        model
+            .save(
+                &p,
+                &[
+                    (meta::MODEL, &model_spec),
+                    (meta::VOCAB, &vocab_s),
+                    (meta::DATA_DIR, &data_dir),
+                    (meta::TOKENIZER, &ds.manifest.tokenizer_sha256),
+                    (meta::STEP, &step.to_string()),
+                    (meta::VAL_LOSS, &val.to_string()),
+                ],
+            )
+            .map_err(err(&p))
+    };
+
+    if start == 0 {
+        let v = eval();
+        writeln!(log, "0,{:.4e},,{v:.5},,,{:.1}", lr_at(0), elapsed(&t0))
+            .map_err(err("log.csv"))?;
+        log.flush().map_err(err("log.csv"))?;
+        say(&format!("step     0/{}  val {v:.4}", cfg.steps));
+        if v < best_val {
+            best_val = v;
+            save_best(v, 0)?;
+        }
+    }
+
+    let mut gnorm = f32::NAN;
+    let mut consecutive = 0u64;
+    let mut stopped = false;
+    let mut end = start;
+    for step in start..cfg.steps {
+        let lr = lr_at(step);
+        let micro: Vec<(Vec<usize>, Vec<usize>)> = (0..accum as u64)
+            .map(|m| train_sampler.batch(train_data, step, m * b as u64, b))
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.0)?;
+        let loss = accumulate(&model, &micro, b, t);
+        if cfg.debug_nan_at.contains(&(step + 1))
+            && let Some(mut g) = params[0].grad()
+        {
+            g[0] = f32::NAN;
+            params[0].set_grad(g);
+        }
+        let max_norm = if cfg.clip > 0.0 {
+            cfg.clip
+        } else {
+            f32::INFINITY
+        };
+        match clip_grad_norm(&params, max_norm) {
+            Ok(n) => {
+                gnorm = n;
+                opt.step(&params, lr);
+                consecutive = 0;
+                win = (win.0 + loss, win.1 + 1);
+            }
+            Err(e) => {
+                skipped.push(step + 1);
+                consecutive += 1;
+                say(&format!(
+                    "step {}: skipped, {e} (loss {loss}); {} skipped so far",
+                    step + 1,
+                    skipped.len()
+                ));
+                if cfg.max_skips > 0 && consecutive >= cfg.max_skips {
+                    return Err(format!(
+                        "aborting: {consecutive} consecutive steps had non-finite gradients \
+                         (max_skips {}); skipped steps: {}. The last checkpoint is still the \
+                         last good state.",
+                        cfg.max_skips,
+                        join_u64(&skipped)
+                    ));
+                }
+            }
+        }
+        params.iter().for_each(|p| p.zero_grad());
+
+        let done = step + 1;
+        end = done;
+        let is_eval = done % cfg.eval_interval == 0 || done == cfg.steps;
+        if done % cfg.log_interval == 0 || is_eval {
+            let val = is_eval.then(&eval);
+            let now = Instant::now();
+            let secs = now.duration_since(last_log.1).as_secs_f64();
+            let tok_s = ((done - last_log.0) as usize * b * accum * t) as f64 / secs.max(1e-9);
+            last_log = (done, now);
+            let train_loss = win.0 / win.1 as f32; // NaN if every step since the last row was skipped
+            win = (0.0, 0);
+            let val_s = val.map(|v| format!("{v:.5}")).unwrap_or_default();
+            writeln!(
+                log,
+                "{done},{lr:.4e},{train_loss:.5},{val_s},{gnorm:.4},{tok_s:.1},{:.1}",
+                elapsed(&t0)
+            )
+            .map_err(err("log.csv"))?;
+            log.flush().map_err(err("log.csv"))?;
+            say(&format!(
+                "step {done:>5}/{}  train {train_loss:.4}{}  lr {lr:.2e}  |g| {gnorm:.2}  {tok_s:.0} tok/s",
+                cfg.steps,
+                val.map(|v| format!("  val {v:.4}")).unwrap_or_default()
+            ));
+            if let Some(v) = val
+                && v < best_val
+            {
+                best_val = v;
+                save_best(v, done)?;
+            }
+        }
+        if done % cfg.ckpt_interval == 0 || done == cfg.steps {
+            let extra_vals = [
+                (meta::TRAJECTORY, trajectory.clone()),
+                (meta::MODEL, model_spec.clone()),
+                (meta::VOCAB, vocab_s.clone()),
+                (meta::DATASET, dataset_fp.clone()),
+                (meta::DATA_DIR, data_dir.clone()),
+                (meta::TOKENIZER, ds.manifest.tokenizer_sha256.clone()),
+                (
+                    meta::SAMPLER,
+                    SamplerState {
+                        seed: cfg.data_seed,
+                        step: done,
+                    }
+                    .encode(),
+                ),
+                (meta::BEST_VAL, best_val.to_string()),
+                (meta::SKIPPED, join_u64(&skipped)),
+                (meta::WINDOW, format!("{}:{}", win.0.to_bits(), win.1)),
+            ];
+            let extra: Vec<(&str, &str)> =
+                extra_vals.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            checkpoint::save(&ckpt_path, &model, &opt, done, cfg.data_seed, &extra)
+                .map_err(err(&ckpt_path))?;
+            if cfg.sample_tokens > 0 {
+                let s = sample(cfg.sample_tokens);
+                let mut f = OpenOptions::new()
+                    .append(true)
+                    .open(&samples_path)
+                    .map_err(err(&samples_path))?;
+                writeln!(f, "===== step {done} (best val {best_val:.4}) =====\n{s}\n")
+                    .map_err(err(&samples_path))?;
+            }
+        }
+        if cfg.stop_after > 0 && done == cfg.stop_after && done < cfg.steps {
+            say(&format!("stop_after {done}: stopping as if killed"));
+            stopped = true;
+            break;
+        }
+    }
+    let secs = t0.elapsed().as_secs_f64();
+    Ok(Summary {
+        start_step: start,
+        end_step: end,
+        best_val,
+        skipped,
+        params: model.num_params(),
+        tokens_per_s: ((end - start) as usize * b * accum * t) as f64 / secs.max(1e-9),
+        stopped,
+    })
+}

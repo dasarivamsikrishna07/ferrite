@@ -1,0 +1,21 @@
+[package]
+name = "ferrite-train"
+description = "Train, resume and sample ferrite GPT models on tokenized datasets (CLI + library)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "ferrite-train"
+path = "src/main.rs"
+
+[dependencies]
+ferrite-core = { path = "../ferrite-core" }
+ferrite-nn = { path = "../ferrite-nn" }
+ferrite-tok = { path = "../ferrite-tok" }
+ferrite-data = { path = "../ferrite-data" }
+rayon.workspace = true

@@ -12,7 +12,7 @@ high-school maths can follow it. It goes deep enough to hold up in an interview 
 
 > **Status note.** Ferrite's CPU engine, model, optimiser, checkpoints, KV cache and tokenizer are
 > implemented and verified (see [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md)); the chapters
-> point to the code where it exists. The GPU backend, mixed precision, the data pipeline and Ember's
+> point to the code where it exists. The GPU backend, mixed precision and Ember's
 > training run do not exist yet. Where a chapter describes one of those, it is the plan from the project
 > design ([`DESIGN.md`](../ember/DESIGN.md)) and the compute research
 > ([`compute-research.md`](../ember/compute-research.md)), and a marked placeholder
@@ -128,7 +128,10 @@ ferrite/ (cargo workspace)
 └── reference/   Python + PyTorch scripts that write golden tensors (inputs, outputs, gradients)
                  that the Rust tests must match
 
-planned: ferrite-data, ferrite-train (M4), ferrite-cuda (M7: cudarc, cuBLAS matmuls,
+├── ferrite-data/   token shards, manifest, resumable sampler (M4)
+├── ferrite-train/  training CLI (M4)
+
+planned: ferrite-cuda (M7: cudarc, cuBLAS matmuls,
          NVRTC kernels ported from llm.c)
 ```
 
@@ -157,7 +160,7 @@ The current, dependency-ordered plan is [DEVELOPMENT_ROADMAP.md](../DEVELOPMENT_
 | Engine | tensors, autograd, every op verified against PyTorch and finite differences | done (M1–M2) |
 | Model | GPT-2 and Llama-style variants on a module system, AdamW, checkpoints, KV cache | done (M3) |
 | GPT-2 parity | BPE tokenizer, GPT-2 vocabulary and 124M weight loader | done: logits match Hugging Face to 3.929e-4, 16/16 greedy tokens |
-| Training infrastructure | token shards, resumable sampler, training CLI, gradient accumulation | planned (M4) |
+| Training infrastructure | token shards, resumable sampler, training CLI, gradient accumulation | done (M4) |
 | GPU | CUDA backend, then fp16 mixed precision with loss scaling | planned (M7–M8); one GPU training step must match the CPU step |
 | Ember | 100M-token smoke run → 1B → 2.5B tokens | planned; val loss and HellaSwag to be reported next to GPT-2 124M on the same data |
 
