@@ -12,7 +12,7 @@ if [ -n "$(git status --porcelain)" ]; then
   git add -A ember docs/ember
   git -c user.name=dasarivamsikrishna07 -c user.email=dasarivamsikrishna449@gmail.com commit -q -m "${2:-ember pilot: kaggle scripts}"
 fi
-mkdir -p "$K/src"; rm -f "$K/src/"*.tar.gz "$K/run_train" "$K/run_eval"
+mkdir -p "$K/src" "$K/run_train" "$K/run_eval"; rm -f "$K/src/"*.tar.gz
 git archive --format=tar.gz --prefix=ferrite/ -o "$K/src/ferrite-src.targz" HEAD
 git archive --format=tar.gz --prefix=ferrite/ -o "$K/src/eval-src.targz" ember-eval eval
 { git rev-parse --short HEAD; echo "branch ember-pilot"; echo "eval $(git rev-parse --short ember-eval)"; } > "$K/src/COMMIT.txt"
