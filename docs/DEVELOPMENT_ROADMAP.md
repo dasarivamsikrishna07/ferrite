@@ -26,7 +26,7 @@ matmul, an evaluation harness, FP16 training (M8) (all four done 2026-12-25), a 
 | M7 | CUDA backend: device storage, cuBLAS, FP32 kernels, CPU/GPU parity on a real T4 | **In progress**: step 1 (ferrite-cuda kernels, SGEMM) and step 2 (device tensors in autograd, `b94aade`) and step 3 (GPU optimizer, all ops, `--device cuda` training, `484fa0e`) done. Remaining: GPU generation, second-GPU use | M2 |
 | M8 | FP16 with FP32 master weights, loss scaling; 20–30M SLM on a T4 | Done 2026-12-25: FP16 (2.2x on the 100M preset) and a 30M pipeline pilot on 60M tokens (val 2.41, HumanEval 0%); a data-adequate pilot waits on a larger corpus | M7 |
 | M9 | PEFT: SFT, LoRA, RSLoRA, then QLoRA (after quantization), DoRA | **Part 1 done** (`f7b726a`, 222 tests on Kaggle): LoRA, RSLoRA, SFT, finetune/merge CLI. QLoRA and DoRA later | M3, M4 |
-| M10 | Inference: top-p, repetition penalty, EOS, streaming, batched KV cache; INT8/INT4 | **Part 1 done** (`0860b6b`, 200 tests on Kaggle): sampling, streaming, batched KV cache. INT8/INT4 next | M3 |
+| M10 | Inference: top-p, repetition penalty, EOS, streaming, batched KV cache; INT8/INT4 | **Done** (part 1 `0860b6b`; part 2 `f107bdf`, 280 tests on Kaggle): sampling, streaming, batched KV cache; weight-only INT8/INT4 CPU inference (GPT-2 INT4 ppl +11%, decode 3.3-4.7x faster). GPTQ/AWQ later | M3 |
 | M11 | Research: MoE, Mamba/SSM (separate family), hybrids, with baselines and multi-seed ablations | Planned | M5, M7 |
 | M12 | CLI, serving, conversion, release engineering | Planned | M10 |
 
