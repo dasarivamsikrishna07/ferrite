@@ -176,11 +176,11 @@ impl Hash {
 
     fn floats(&mut self, v: &[f32]) {
         self.word(v.len() as u64);
-        let mut pairs = v.chunks_exact(2);
-        for p in &mut pairs {
-            self.word(u64::from(p[0].to_bits()) | (u64::from(p[1].to_bits()) << 32));
+        let (pairs, rest) = v.as_chunks::<2>();
+        for [a, b] in pairs {
+            self.word(u64::from(a.to_bits()) | (u64::from(b.to_bits()) << 32));
         }
-        for x in pairs.remainder() {
+        for x in rest {
             self.word(u64::from(x.to_bits()));
         }
     }
