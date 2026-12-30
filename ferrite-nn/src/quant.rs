@@ -970,14 +970,14 @@ pub fn config_from_json(text: &str) -> Result<(Config, f32, Option<f32>), String
     if cfg.vocab_size == 0 || cfg.ctx_len == 0 || cfg.n_embd == 0 || cfg.n_layer == 0 {
         return Err("vocab_size, ctx_len, n_embd and n_layer must be positive".into());
     }
-    if cfg.n_head == 0 || cfg.n_embd % cfg.n_head != 0 {
+    if cfg.n_head == 0 || !cfg.n_embd.is_multiple_of(cfg.n_head) {
         return Err(format!(
             "n_embd {} must divide by n_head {}",
             cfg.n_embd, cfg.n_head
         ));
     }
     let kv = cfg.kv_heads();
-    if kv == 0 || cfg.n_head % kv != 0 {
+    if kv == 0 || !cfg.n_head.is_multiple_of(kv) {
         return Err(format!(
             "n_head {} must be a multiple of n_kv_head {kv}",
             cfg.n_head
