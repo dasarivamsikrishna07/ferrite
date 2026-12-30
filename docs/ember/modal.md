@@ -112,6 +112,11 @@ $W modal app list
 $W modal billing report --for today --show-resources
 ```
 
+For multi-hour runs add `--spawn` and use `modal run --detach ...train_run ... --spawn`: the call is
+started with `Function.spawn` and the client returns at once, so a dropped local connection cannot
+cancel it (a `.remote()` call was cancelled by one even with `--detach`; see
+[main-run.md](main-run.md)). The ledger then gets a zero-second row: reconcile with `modal billing report`.
+
 `--hours` is the function timeout (1 min to 24 h). For a long run pick it so `2 x hours x $/h`
 fits the guard, and relaunch with the same `--run-name` to continue past 24 h.
 

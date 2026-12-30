@@ -1,0 +1,194 @@
+# Ember main run: 100M, ctx 1024, 2.5B tokens of starcoderdata Python
+
+Started 2026-12-30. Branch `ember-main`. Config: [`ember/main/ember-100m.conf`](../../ember/main/ember-100m.conf).
+Run name **`ember-100m-main`** (Modal volume `ember-runs`, `/ember-100m-main/`). Ferrite source built
+for every segment so far: `main` at `14dc62f`. Every number below comes from a log in
+`C:\Users\dasari\audit\modal\runs\ember-100m-main\` or `C:\Users\dasari\audit\modal\ledger.csv`.
+
+## Config
+
+| Key | Value | Why |
+|---|---|---|
+| shape | 12 layers, width 768, 12 query / 4 KV heads (GQA), RMSNorm, RoPE, SwiGLU, no bias, tied embeddings, vocab 16,384 | the `bench_train_step --preset 100m` shape; **88,099,584 params** (trainer's count) |
+| `ctx_len` | **1024** | the pilot found 512 too short: HumanEval prompts average 136 tokens, so prompt + 512 new tokens overflowed 512 and `ferrite-gen` re-prefilled every step (pilot.md) |
+| `batch_size × grad_accum × ctx_len` | **4 × 64 × 1024 = 262,144 tokens/step** | see [Micro-batch](#micro-batch-what-fits-at-ctx-1024). 0.26M is the low end of the 0.25–0.5M target; at this model size the smaller batch gives twice the optimizer steps for the same tokens |
+| `steps` | **9,540** → **2,500,853,760 tokens** (0.859 epoch of the 2,910,738,080-token train split) | ~2.5B target, fixed now so the cosine is right for the whole run; no token is seen twice |
+| `lr`, `min_lr`, `warmup` | **6e-4 → 6e-5**, linear warmup 300 steps (78.6M tokens, 3.1%), cosine over all 9,540 | 6e-4 is GPT-3 Small's peak (125M, 0.5M-token batch) and what the 100M smoke run used without trouble; our batch is half that, which argues for no higher. 1e-3 was stable for the 30M pilot, but a bigger model wants a lower LR and a divergence here costs real money, so the conservative end of 6e-4–1e-3 was chosen. min_lr = peak/10 as in the pilot |
+| `weight_decay`, `clip` | 0.1, 1.0 | standard; as in the pilot |
+| `precision` | fp16 GEMMs, f32 master weights/moments, dynamic loss scale 2^16, ×2 after 2,000 clean steps, ÷2 + skip on overflow | M8; defaults, as in the pilot (one overflow in 7,350 steps there) |
+| `eval_interval`, `eval_iters` | 1,000 (config); **100 × 4 × 1024 = 409,600 fixed val tokens** | the val set is drawn once from `(data_seed, eval_iters, batch_size)`, so `eval_iters` must stay 100 for val losses to be comparable across segments. `eval_interval` is not a trajectory key; segment 1 ran with `--eval_interval 190` for a denser health check |
+| `ckpt_interval` | 40 (≈ 9.3 min on an A10G at ~14 s/step) | at most ~10 min lost on preemption; on a T4 (~2× slower) use `--ckpt_interval 20`. Each checkpoint also writes a 64-token CPU sample (prompt `def`) |
+| `log_interval` | 10 | |
+| `seed`, `data_seed` | 1337, 0 | defaults |
+
+### Trajectory keys and devices
+
+`ferrite-train/src/config.rs` `TRAJECTORY_KEYS`: the model shape keys, `lr`, `min_lr`, `warmup`,
+`weight_decay`, `clip`, **`batch_size`, `grad_accum`**, `steps`, `seed`, `data_seed`,
+`debug_nan_at`, plus `precision`, `loss_scale_init`, `loss_scale_growth` for an fp16 run. A
+checkpoint resumes only under identical values, and `ember/modal/app.py` additionally refuses a
+config file that differs from the run's stored `config.conf`. `device`, `eval_interval`,
+`eval_iters`, `ckpt_interval`, `log_interval`, `sample_*` and `stop_after` are **not** trajectory
+keys and may change per segment (`eval_iters` should not, see above).
+
+So micro-batch and accumulation cannot be traded per device (8 × 32 on one GPU and 4 × 64 on
+another would be refused, even though the sampler would feed both the same windows). One
+combination that fits the T4 is used everywhere: **4 × 64**.
+
+### Micro-batch: what fits at ctx 1024
+
+`bench_train_step --preset 100m --ctx 1024 --precision fp16` (10 steps, batch × 1, Modal;
+`bench-t4-ctx1024.log`, `bench-a10g-ctx1024.log`):
+
+| GPU | batch | result | tokens/s | GPU MiB used |
+|---|---|---|---|---|
+| T4 (14,926 MiB usable) | 4 | ok | 9,740 | 14,572 |
+| T4 | 6 | OOM (288 MiB matmul) | | |
+| T4 | 8 | OOM (384 MiB softmax) | | |
+| A10G (22,609 MiB usable) | 4 | ok | 18,905 | 14,704 |
+| A10G | 8 | OOM (384 MiB softmax) | | |
+| A10G | 12 | OOM (576 MiB softmax) | | |
+
+For comparison at ctx 512 the A10G ran batch 16 in 20,295 MiB at 26,278 tokens/s. Attention
+materialises the full `B × heads × T × T` score and probability tensors for every layer, so at
+equal tokens per micro-batch doubling the context doubles that memory: batch 4 is the largest that
+fits **even on the A10G**, and throughput drops from 26.3k to 18.9k tokens/s (−28%). This is
+expected of non-fused attention, not a bug; a fused (flash-style) attention kernel would be the
+fix if the speed matters.
+
+The real trainer was then checked on a Modal T4 with this exact config (run `ember-100m-t4fit`,
+4 steps, eval and checkpoint every 2 steps, `t4fit.log`): no OOM, val 9.8539 at step 0 (identical
+to the A10G run, as the fixed val set should be), checkpoint + CPU sample written, peak host RSS
+3,145 MiB. So Kaggle T4 segments can resume this run.
+
+## Compute this needs (planning, from the measured rates)
+
+At the A10G's measured ~19.0k tokens/s in training, 2.5B tokens is ~36.6 A10G-hours ≈ **$42** at
+the container's $1.148/h — more than one month's $30 Modal Starter credit. At the T4's bench rate
+(9,740 tokens/s; the trainer rate on a T4 is not yet measured without checkpoint overhead) it is
+~71 T4-hours, i.e. ~2.4 weeks of Kaggle's 30 GPU-hours/week. The run is designed to be split across
+both.
+
+## Segment log
+
+Costs are from `modal billing report --for today --resolution h` (`billing-2026-12-30-h.json`),
+summed per app. Wall = container time from the launch logs (approximate where a launch was cut).
+
+| segment | platform | GPU | steps (kept) | tokens (kept) | wall | $ | notes |
+|---|---|---|---|---|---|---|---|
+| 1a | Modal | A10G | 0 → 40 | 10,485,760 | 596 s | 0.1916 | `--stop_after 40`, rate check; build `14dc62f` |
+| 1b | Modal | A10G | 40 → 400 | 94,371,840 | ~5,020 s | 1.6129 | local client lost DNS (`getaddrinfo failed`) at ~step 405; Modal stopped the ephemeral app. Checkpoint 400 intact |
+| 1c | Modal | A10G | 400 → 560 | 41,943,040 | ~2,350 s | 0.7625 | relaunched with `modal run --detach`; the client dropped again and the input was **cancelled** anyway (14:07:22 UTC) at ~step 575. Build `d522b0c` |
+| 1d | Modal | A10G | 560 → 760 | 52,428,800 | ~3,680 s (3 containers) | 1.1933 | `--spawn` (new, see below). **Two real preemptions** (at ~585 and ~625); Modal restarted the function, it resumed from 560 and 600. Build `625619f` |
+| **total seg. 1** | | | **760** | **199,229,440** | | **3.7603** (+ $0.1234 benches, T4 fit test, image builds, fetches = **$3.8837** for this task) | |
+
+Builds: `14dc62f` → `d522b0c` → `625619f` were all `main` at launch time; between them only
+inference/quantization code, config-string quoting and docs changed (`git diff --stat`), no training
+code. The run resumed across them without a trajectory error, and step 570 came out identical
+(train 1.97634, val 1.93819) in the cancelled 1c launch and both 1d resumes. The config-quoting
+change (`ab017e7`) means samples from step 440 on use the prompt `"def "` with its trailing space;
+before that it was trimmed to `def`.
+
+Training-loop time for the 760 kept steps: 10,523 s (`elapsed_s`), i.e. 13.85 s/step including
+evals and checkpoints. About 65 steps were recomputed after the three interruptions (each lost at
+most one 40-step checkpoint interval, ~9 min).
+
+### `--spawn`
+
+`ember/modal/app.py train_run --spawn`, used with `modal run --detach`, starts the function with
+`Function.spawn` and returns at once, so a dropped local connection can no longer cancel it (the
+`.remote()` call did, even with `--detach`). The ledger gets a zero-second `SPAWNED` row and the
+cost has to be reconciled from `modal billing report`; follow the run with `modal app logs <app>`
+or `fetch_run`. The ledger was reconciled on 2026-12-30 15:25 UTC (row `billing-reconcile`, +$1.2498);
+the ledger total is now $4.551, equal to the billing report's $4.5507 for the day.
+
+## Health check (segment 1, steps 0–760)
+
+| step | tokens | lr | train loss | **val loss** | grad norm |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | | | **9.8539** | |
+| 40 | 10.5M | 8.0e-5 | 7.3386 | | 2.07 |
+| 190 | 49.8M | 3.8e-4 | 4.1131 | **4.0029** | 1.50 |
+| 300 | 78.6M | 6.0e-4 (peak) | 2.8983 | | 0.79 |
+| 380 | 99.6M | 6.0e-4 | 2.3770 | **2.2879** | 0.77 |
+| 570 | 149.4M | 5.99e-4 | 1.9763 | **1.9382** | 0.35 |
+| 760 | 199.2M | 5.97e-4 | 1.8446 | **1.8092** | 0.38 |
+
+- **Loss:** no train-loss rise larger than 0.05 between consecutive 10-step rows in all 76 rows;
+  the largest grad norm after warmup was 1.54 (step 310), and 0.30–0.55 from step 450 on. The val
+  loss is below the train loss throughout (one pass over unseen data, no repetition).
+- **fp16:** loss scale **65,536 at every row**, no overflow, **no skipped steps** (no growth either:
+  growth needs 2,000 clean steps).
+- **Throughput (A10G):** non-eval rows median **19,069 tokens/s** (18,046–19,444); rows with an
+  eval 17,881–18,271. That is the bench's 18,905 tokens/s for batch 4 ctx 1024 — gradient
+  accumulation costs nothing measurable. Peak host RSS 3,869–3,875 MiB.
+- **Samples** (64 tokens, T = 0.8, top-k 40, every 40 steps, `samples.txt`): noise at step 40,
+  Python-shaped code with imports by 200–400, and by 720 a function with a `:param:/:return:`
+  docstring and `return list(d)`. The step-760 sample begins with Cyrillic text after `def `: the
+  trailing-space prompt is out of distribution for this tokenizer (spaces attach to the next
+  token), so samples from `def ` are noisier than from `def`.
+- **Versus the pilot at equal tokens:** not a like-for-like comparison. The pilot (30M, ctx 512,
+  8,192-token batch, the-stack-smol) reached val 3.17 at 10.2M tokens and 2.41 at 60M; Ember had
+  val 4.00 at 49.8M tokens. Ember takes 32× fewer optimizer steps per token (262k-token batch) and
+  was still in a 78.6M-token warmup, so it is behind per token early on, and ahead per step (val
+  4.00 at step 190 vs the pilot's 5.00 at step 250). The val sets differ (starcoderdata vs smol),
+  so absolute values are not comparable either.
+
+**Verdict: healthy.** Nothing suggests divergence or fp16 trouble; resume worked through a client
+stop, a cancellation and two real preemptions.
+
+## State on the volume
+
+`ember-runs:/ember-100m-main/`: `ckpt.safetensors` at **step 760** (of 9,540; 199,229,440 of
+2,500,853,760 tokens, 8.0%), `best.safetensors` (val 1.8092, step 760), `log.csv` (rows 0–760),
+`samples.txt`, `run.txt`, `config.conf`, one `train-<utc>.log` per launch. The test run
+`ember-100m-t4fit/` (4 steps) is also on the volume and is not part of the run.
+
+## Remaining compute
+
+8,780 steps / 2,301,624,320 tokens. At the measured 19,069 tokens/s that is ~33.5 A10G-hours
+(~$38 at $1.148/h, more than the remaining Modal credit). Kaggle 2×T4 with the data-parallel
+trainer (`--devices cuda:0,cuda:1`, on `main` since `a5cb82c`; `devices` is not a trajectory key
+and `grad_accum = 64` is a multiple of 2) is the main path: the bench numbers above give 9,740
+tokens/s on one T4 at batch 4 ctx 1024, so at the measured 1.66–1.80× DDP scaling (100M, ctx 512)
+expect roughly 16–17.5k tokens/s — **an estimate, not measured at ctx 1024** — or ~37–40 h,
+about 1.3 weeks of Kaggle's 30 h/week. Use `--ckpt_interval 30` there (~8 min at ~16 s/step).
+
+## Resuming
+
+Modal (from this branch until `--spawn` is on main; run from the worktree root):
+
+```bash
+export MSYS_NO_PATHCONV=1
+W=C:/Users/dasari/audit/modal/withmodal.sh
+$W modal run --detach ember/modal/app.py::train_run --config ember/main/ember-100m.conf \
+    --run-name ember-100m-main --gpu A10G --data ember-starcoder-py-tok16k \
+    --hours 3 --spawn --extra "--stop_after 1520"     # stop_after: absolute step, a multiple of 40
+$W modal app logs <app id printed by modal run>        # follow
+$W modal container list; $W modal app list            # afterwards: nothing running
+$W modal billing report --for today --resolution h --json   # reconcile the SPAWNED row
+```
+
+Kaggle 2×T4: copy the run out of the volume, publish it as a private dataset, resume into
+`/kaggle/working/run`, bring the result back:
+
+```bash
+$W modal volume get ember-runs /ember-100m-main/ckpt.safetensors  C:/Users/dasari/audit/kaggle/ember-100m-main/
+$W modal volume get ember-runs /ember-100m-main/log.csv          C:/Users/dasari/audit/kaggle/ember-100m-main/
+$W modal volume get ember-runs /ember-100m-main/samples.txt      C:/Users/dasari/audit/kaggle/ember-100m-main/
+$W modal volume get ember-runs /ember-100m-main/best.safetensors C:/Users/dasari/audit/kaggle/ember-100m-main/
+$W modal volume get ember-runs /ember-100m-main/run.txt          C:/Users/dasari/audit/kaggle/ember-100m-main/
+# + dataset-metadata.json, then: kaggle datasets create -p C:/Users/dasari/audit/kaggle/ember-100m-main  (private)
+# kernel (T4 x2): build ferrite-train --features cuda from main, then
+#   mkdir -p /kaggle/working/run && cp /kaggle/input/<ckpt dataset>/* /kaggle/working/run/
+#   ferrite-train train --config ember/main/ember-100m.conf \
+#       --data /kaggle/input/ember-starcoder-py-tok16k --out /kaggle/working/run \
+#       --devices cuda:0,cuda:1 --ckpt_interval 30 --stop_after <step that ends within ~11 h>
+# afterwards: kaggle kernels output <kernel> -p <dir>, then put it back on the volume:
+$W modal volume put --force ember-runs <dir>/ckpt.safetensors /ember-100m-main/ckpt.safetensors
+#   (and log.csv, samples.txt, best.safetensors the same way)
+```
+
+ferrite-train checks the trajectory and the dataset fingerprint (the Kaggle dataset holds the same
+`manifest.json` as the volume), so a wrong config or dataset fails loudly instead of training a
+different run. Keep `eval_iters = 100` (it is in the config file) so the val set stays the same.

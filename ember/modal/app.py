@@ -14,7 +14,7 @@ Volumes:
 Entry points (run from this directory or give the path; see docs/ember/modal.md):
 
     modal run ember/modal/app.py::check  --gpu T4
-    modal run ember/modal/app.py::bench  --gpu A10G --cases "30m:16,100m:16"
+    modal run ember/modal/app.py::bench  --gpu A10G --cases "30m:16,100m:16,100m:8:1024"
     modal run ember/modal/app.py::train_run --config ember/pilot/pilot-30m.conf \
         --run-name pilot30m --gpu A10G --data ember-smol-tok16k --hours 1 [--extra "--steps 200"]
     modal run ember/modal/app.py::fetch_run --run-name pilot30m [--best]
@@ -164,14 +164,15 @@ def build_check(full: bool = True) -> str:
 
 @app.function(timeout=1200, **GPU_KW)
 def bench_suite(cases: list[str], precision: str = "fp16", steps: int = 10) -> list[str]:
-    """`bench_train_step` for each "preset:batch" case; returns the BENCH lines."""
+    """`bench_train_step` for each "preset:batch[:ctx]" case; returns the BENCH lines."""
     out: list[str] = []
     log: list[str] = []
     _sh("nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader", log)
     out.append("GPU " + log[1])
     for case in cases:
-        preset, _, batch = case.partition(":")
-        b = f" --batch {batch}" if batch else ""
+        preset, _, rest = case.partition(":")
+        batch, _, ctx = rest.partition(":")
+        b = (f" --batch {batch}" if batch else "") + (f" --ctx {ctx}" if ctx else "")
         _sh(f"set -o pipefail; {BENCH} --preset {preset} --device cuda --precision {precision}"
             f" --steps {steps}{b} 2>&1 | tail -3", log, timeout=600)
         bench = [line for line in log[-2].splitlines() if line.startswith("BENCH")]
@@ -305,19 +306,30 @@ def bench(gpu: str = DEFAULT_GPU, cases: str = "30m:16,100m:8", precision: str =
             tps = float(kv["tokens_per_s"])
             gpu_only = tps / GPU_USD_PER_S[gpu]
             all_in = tps / usd_per_s(gpu)
-            print(f"  -> {kv['preset']} b{kv['batch']}: {tps:,.0f} tok/s, "
+            print(f"  -> {kv['preset']} b{kv['batch']} ctx{kv['ctx']}: {tps:,.0f} tok/s, "
                   f"{gpu_only / 1e6:.1f}M tok/$ (GPU price), {all_in / 1e6:.1f}M tok/$ "
                   f"(GPU+{CPU_CORES:g} cores+{MEM_MIB // 1024} GiB)")
 
 
 @app.local_entrypoint()
 def train_run(config: str, run_name: str, gpu: str = DEFAULT_GPU,
-              data: str = "ember-smol-tok16k", hours: float = 1.0, extra: str = ""):
+              data: str = "ember-smol-tok16k", hours: float = 1.0, extra: str = "",
+              spawn: bool = False):
+    """--spawn (use with `modal run --detach`): start the call and return at once, so a dropped
+    local connection cannot cancel it. The ledger then gets a zero-second row; reconcile the cost
+    with `modal billing report` and follow the run with `modal app logs` / fetch_run."""
     timeout_s = int(hours * 3600)
     if not 60 <= timeout_s <= 24 * 3600:
         sys.exit("--hours must be between 1/60 and 24")
     text = pathlib.Path(config).read_text()
     f = train.with_options(gpu=_gpu(gpu), timeout=timeout_s)
+    if spawn:
+        _guard(gpu, timeout_s * 2)
+        call = f.spawn(text, run_name, data, extra.split())
+        _record("train", gpu, 0, f"SPAWNED call={call.object_id} run={run_name} {extra} "
+                f"timeout={timeout_s}s (cost not measured here: reconcile) commit={SRC_SHA[:7]}")
+        print(f"spawned {call.object_id}; follow with `modal app logs` or fetch_run")
+        return
     r = _timed("train", gpu, timeout_s * 2,  # x2: one retry on preemption/failure
                f"run={run_name} {extra}".strip(),
                lambda: f.remote(text, run_name, data, extra.split()))
