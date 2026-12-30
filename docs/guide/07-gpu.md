@@ -710,12 +710,153 @@ order):
 - Activations are stored in f32, so fp16 buys speed, not memory.
 - Elementwise kernels are unfused and run in f32; they are now most of the step.
 - The attention GEMMs at head dimension 64 barely gain (1.2–2×); fused attention would help more.
-- Kaggle's second T4 is still unused; data parallelism across two T4s is future work (out of
-  scope for M8).
+- Kaggle's second T4 was unused in M8; §7.5 adds data parallelism across both.
 - `finetune` is fp32-only.
 
 Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-m8-cuda` (private), version 4 (GPU) and version
 2 (default-build tests).
+
+### 7.5 Two GPUs: synchronous data parallelism
+
+Kaggle's GPU sessions have two T4s. `train --devices cuda:0,cuda:1` (or `devices = cuda:0,cuda:1`
+in a config file) trains one replica of the model per GPU and sums their gradients before
+clipping and AdamW, so both replicas take the same step:
+
+1. **One thread per GPU.** A `Tensor` is `Rc`-based and the CUDA runtime is per thread, so each
+   replica (its parameters, gradients and AdamW moments) is built and driven by its own thread.
+   The calling thread is rank 0; the others take commands over a channel. One thread for both
+   GPUs would serialise their host-side work (graph building, kernel launches).
+2. **The step's micro-batches are split.** With `grad_accum = 2` on two GPUs, each GPU runs one
+   micro-batch of `batch_size` rows. These are the same rows a one-device run reads, in the same
+   order, and each loss is scaled by the global `1 / (grad_accum · batch · ctx)`. `grad_accum`
+   must be a multiple of the number of devices (otherwise an error explains how to change
+   `batch_size` and `grad_accum` to keep the tokens per step).
+3. **All-reduce** (`ferrite_core::ddp`). Each replica packs its gradients into one flat buffer
+   with one chunk per GPU. Reduce-scatter: GPU `r` copies chunk `r` of the other GPU's buffer and
+   adds it (Ferrite's `add_inplace` kernel, summing in rank order). All-gather: each GPU copies the
+   other's summed chunk. Copies use `cuMemcpyPeerAsync`. It is direct when the two GPUs allow peer
+   access; otherwise the driver stages it through host memory. Barriers order the phases. Both
+   replicas end with bit-identical gradients.
+4. **Everything else is shared state, computed identically.** fp16 loss scaling: the
+   non-finite check runs on the summed gradient, so if one replica overflows, every replica skips
+   the step and halves the scale. Clipping gives the same result on both replicas, and the
+   trainer checks this bitwise every step. Rank 0 does evaluation, samples, `log.csv` and
+   checkpoints. Before every checkpoint, a fingerprint of each replica's weights, moments and step
+   counts must match.
+5. **Checkpoints don't record the device count.** A two-GPU checkpoint resumes on one GPU (or the
+   CPU) and the reverse. `devices` is not a trajectory key.
+
+`finetune` stays single-device and rejects a device list. `--devices cpu,cpu` runs two replicas
+on the CPU (same code paths, no speed-up). The default-build tests use it.
+
+**Peer access on Kaggle.** Not available: `cuDeviceCanAccessPeer` is false in both directions.
+`nvidia-smi topo -m` shows the two T4s connected via `PHB`, through the CPU's PCIe host bridge.
+Every copy between them is therefore staged through host memory by the driver (the `staged`
+transport). The `FERRITE_DDP_P2P=0` runs below took the same path and only show run-to-run
+variation.
+
+**Benchmark** (`bench_train_step --precision fp16 --devices …`, same Kaggle session, median of 20
+steps after 3, random tokens, per-GPU batch 8 × 512). The two-GPU rows give each GPU the work of
+the one-GPU row, so twice the tokens per step. Efficiency = two-GPU tokens/s ÷ (2 × `cuda:0`
+tokens/s). `all-reduce` is rank 0's exchange time per step. `wait` is how long rank 0 waited for
+the other GPU to finish its backward pass.
+
+| Model | Micro-batches per GPU | 1 GPU: step, tokens/s | 2 GPUs: step, tokens/s | Speed-up | Efficiency | All-reduce | Wait | Memory per GPU (1 → 2 GPUs) |
+|---|---|---|---|---|---|---|---|---|
+| ~30M, 31.5M | 1 | 150.7 ms, 27,188 | 171.3 ms, 47,829 | 1.76× | 88% | 18.3 ms | 0.4 ms | 5,614 → 5,808 / 5,800 MiB |
+| ~30M, 31.5M | 2 | 297.8 ms, 27,508 | 320.8 ms, 51,071 | 1.86× | 93% | 15.5 ms | 5.0 ms | 5,768 → 5,954 / 5,840 MiB |
+| ~100M, 88.1M | 1 | 344.7 ms, 11,882 | 391.6 ms, 20,920 | 1.76× | 88% | 42.0 ms | 11.4 ms | 11,936 → 11,382 / 11,384 MiB |
+| ~100M, 88.1M | 2 | 663.2 ms, 12,352 | 768.5 ms, 21,320 | 1.73× | 86% | 42.1 ms | 60.1 ms | 10,936 → 11,446 / 11,446 MiB |
+
+- The all-reduce costs about 15–18 ms for 31.5M gradient values (126 MB) and 42 ms for 88.1M
+  (352 MB). Each GPU receives half the buffer in each phase, so in total it takes in about one
+  buffer's worth of bytes: roughly 8 GB/s through the host. That is derived from these timings,
+  not measured separately.
+- `cuda:1` alone ran 26,943 / 27,145 / 11,991 / 11,878 tokens/s for the same four rows. In the
+  last row it was 4% slower than `cuda:0` (689.7 against 663.2 ms). Every step waits for the slower
+  GPU, which is the 60 ms `wait`.
+- The all-reduce is not overlapped with the backward pass: it starts after both replicas
+  finish. That, plus the wait, is where the 7–14% goes.
+- Memory per GPU grows by the flat gradient buffer and the reduce scratch (about 190 MiB at
+  31.5M). Some of the 100M rows show less memory with two GPUs. The figure is the device's total
+  minus free memory, so it includes the caching allocator's pool, whose size depends on the order
+  of allocations.
+
+**Is it the same training run?** Tests (`ferrite-train/tests/ddp.rs`, tiny model, 12 steps, on
+the T4s and on `cpu,cpu`; numbers below from the T4s) compare `--devices cuda:0,cuda:1` against `--device cuda:0` with the
+same `grad_accum`:
+
+| Check | fp32: log / weights max diff | fp16: log / weights max diff |
+|---|---|---|
+| 2 GPUs × 1 micro-batch vs 1 GPU, `grad_accum 2` | 0 / 1.2e-7 | 1.0e-5 / 4.4e-6 |
+| 2 GPUs × 2 micro-batches vs 1 GPU, `grad_accum 4` | 0 / 1.4e-7 | 0 / 5.0e-6 |
+| resume 2 → 1 GPU vs the uninterrupted two-GPU run | 0 / 7.5e-9 | 0 / 7.5e-9 |
+| resume 1 → 2 GPUs vs the uninterrupted two-GPU run | 0 / 1.2e-7 | 1.0e-5 / 4.4e-6 |
+| poisoned gradient at step 5 (all skip) vs 1 GPU | 2.1e-8 | 3.6e-6 |
+
+A two-GPU run killed mid-way and resumed on two GPUs gives byte-identical checkpoints and logs.
+The two replicas are always bit-identical, as the fingerprint check enforces. A two-GPU step is
+not bit-identical to a one-GPU accumulated step, for two reasons:
+
+- The tied embedding/LM-head weight gets two gradient contributions per micro-batch. One GPU
+  accumulates them as `((h₀ + e₀) + h₁) + e₁`, two GPUs as `(h₀ + e₀) + (h₁ + e₁)`.
+- With more than one micro-batch per GPU, the summation order changes as well.
+
+The differences are f32 rounding, about 1e-7 in fp32. In fp16 they reach 1e-5, where a last-bit
+difference in a GEMM input can change how it rounds to fp16. One GPU on its own is
+deterministic: two identical runs (below) gave identical logs.
+
+On the real model the rounding differences grow, as they do between any two runs that differ in
+the last bit. Measured on Ember data, ~30M shape, batch 8 × 2 accumulation, lr 1e-3 with 30
+warm-up steps, 60 steps logged every step, `cuda:0` vs `cuda:0,cuda:1`:
+
+- **fp32:** the train loss agrees to all 5 printed decimals for 22 steps. The gradient norm first
+  differs at step 14 (2.7624 against 2.7626). Step 25 has a gradient-norm spike, 20.2 on one GPU
+  against 18.4 on two. From then on the
+  runs drift apart but stay close: val loss at step 60 is 6.5494 against 6.5514.
+- **fp16:** gradient norms differ by 1e-4 from step 3. The loss spike lands one step apart: step 27
+  on one GPU (|g| 79.9) against step 28 on two (|g| 32.2). Val loss at step 60 is 6.5607 against
+  6.5138.
+
+**The CLI on the Ember data, 1 vs 2 GPUs** (`ember-smol-tokens`, ~30M shape, fp16, batch 8 ×
+`grad_accum 2` = 8,192 tokens per step on both, lr 1e-3, 30 warm-up steps, 300 steps,
+validation every 25 steps on 20 fixed batches, same seed and data order):
+
+| Step | 0 | 25 | 50 | 100 | 150 | 200 | 250 | 300 |
+|---|---|---|---|---|---|---|---|---|
+| val loss, 1 GPU | 9.8111 | 7.1184 | 6.5981 | 5.8486 | 5.4479 | 5.2319 | 5.0839 | 5.0073 |
+| val loss, 2 GPUs | 9.8111 | 7.0970 | 6.5535 | 5.8707 | 5.4858 | 5.2592 | 5.1122 | 5.0399 |
+
+- The curves differ by at most 0.045, at step 50. The two-GPU run is lower up to step 50 and
+  higher from step 75 on, ending 0.033 higher. That spread is about the same as between the fp32
+  and fp16 runs in §7.4 (0.053). With one run of each, it says nothing about either setup
+  training better.
+- Throughput between log rows, including the evaluation every 25 steps: 21,383 against 32,188
+  tokens/s at step 300 (1.51×). Over the whole run, wall clock including evaluation and samples:
+  21,025 against 31,526 (1.50×).
+- The matching benchmark rows (1 GPU × 2 micro-batches against 2 GPUs × 1) give 1.74×. The CLI
+  gets less because evaluation runs on rank 0 alone, while the other
+  GPU idles. The `nvidia-smi` samples during the two-GPU run show GPU 1 at 0% in some intervals
+  while GPU 0 is busy. Per step, both runs spend about 84 ms more than the benchmark step does (the
+  ~84 ms is derived from the throughput numbers above). That time is not split across the GPUs.
+- The first-step message reported 31,498,752 gradient values all-reduced (staged) in 15.6 ms. The
+  log line showed 15.0–15.4 ms per step for the whole run, and the scale stayed at 65,536.
+
+**Limits and future work.**
+
+- No peer access on Kaggle's T4s, so the all-reduce goes through host memory. A
+  pinned-host-buffer path would cross the same PCIe links. Overlapping the all-reduce with the
+  backward pass (bucketed per layer) is the remaining lever, worth up to the 15–42 ms per step
+  measured above.
+- Evaluation and sampling run on rank 0 only.
+- Gradient values are exchanged in f32. Exchanging fp16 would halve the bytes, but the sums would
+  no longer equal the one-device run's.
+- `finetune` is single-device.
+- Only one machine; there is no multi-node transport.
+
+Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-ddp` (private): version 4 (tests,
+benchmarks, CLI), version 5 (per-step trajectories) and the final version (CI checks and all test
+suites on the merged commit).
 
 ### Other practical details
 
