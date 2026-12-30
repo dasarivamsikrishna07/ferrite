@@ -208,6 +208,12 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
 - **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
 
+### Modal GPU runner (2026-12-30, `d134a1e`)
+- **What:** `ember/modal/app.py` (Modal app `ember-ferrite`): CUDA 13.0.2 image built from a `git archive` of a pinned commit, volumes `ember-data` and `ember-runs`, functions `build_check`, `bench_suite`, resumable `train` (continues from `<run>/ckpt.safetensors`), `fetch_run`; every launch has a timeout and is refused if its worst case would exceed `MODAL_BUDGET_USD`. `ember/modal/pull_kaggle.py` (Kaggle dataset to volume) is written but not yet run.
+- **Measured** (fp16): CUDA suites on a Modal T4 289 passed, 0 failed. 100M batch 8: T4 12,478 tokens/s, A10G 24,269 (batch 16: 26,278, 82.4M tokens per dollar); 30M batch 16: A10G 55,932. Resume after a stop at step 100 verified. L4 containers never started in two attempts.
+- **Cost:** $0.1171 of free credit for all testing (Modal billing report). About 1.75-1.9B tokens of 100M training fit in the remaining $23 on an A10G.
+- **Details:** [ember/modal.md](ember/modal.md); ledger `C:\Users\dasari\audit\modal\ledger.csv`.
+
 ### Ember 30M pilot (2026-12-25, `830cf3d`..`3e021bf`)
 - **Run:** 31.5M params (8 layers, 512 wide, 8q/4kv heads, ctx 512, vocab 16,384), fp16 on one Kaggle T4, batch 16 x 512, 7,350 steps = 60.2M tokens (3.71 epochs of `ember-smol-tokens`), lr 1e-3 cosine to 1e-4. Median 26,288 tokens/s (24,264 including evals), 2,486 s of training, about 0.8 T4 session-hours in total.
 - **Loss:** val 9.809 (step 0), 2.856 (1 epoch), 2.547 (2), 2.427 (3), best **2.4055** at step 7,000; the train/val gap grew to 0.57. One fp16 overflow step was skipped (scale 524,288 to 262,144).
