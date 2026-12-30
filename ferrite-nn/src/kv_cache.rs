@@ -28,6 +28,7 @@ use crate::layers::{FeedForward, NormLayer};
 
 mod batch;
 pub use batch::BatchKvCache;
+pub(crate) use batch::run_batch;
 
 /// Work (multiply-adds) below which a decode-step loop runs on the calling thread. A decode step makes
 /// ~5 parallel calls per layer, and each hand-off to the thread pool costs microseconds when the CPU
