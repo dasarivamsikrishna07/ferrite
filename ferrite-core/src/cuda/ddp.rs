@@ -33,9 +33,13 @@ pub(crate) struct CudaState {
     incoming: Option<CudaBuf>,
     /// Per rank: its device's primary context (retained by this thread) and its chunks; `None`
     /// for this rank.
-    peers: Vec<Option<(Rc<Context>, Vec<PeerView<f32>>)>>,
+    peers: Vec<Option<Peer>>,
     transport: Transport,
 }
+
+/// Another replica, seen from this one: its device's primary context (retained by this thread)
+/// and its chunks.
+type Peer = (Rc<Context>, Vec<PeerView<f32>>);
 
 /// `total` split into `n` chunks whose sizes differ by at most one.
 fn chunk_bounds(total: usize, n: usize) -> Vec<usize> {

@@ -441,7 +441,8 @@ impl Replica {
                 word: layout.hash,
                 mask,
                 host: Some(Arc::new(flat)),
-                ..Post::default()
+                #[cfg(feature = "cuda")]
+                chunks: Vec::new(),
             },
         )?;
         let t1 = Instant::now();
