@@ -108,52 +108,22 @@ impl KvCache {
     }
 }
 
-/// Rows up to which [`linear`] streams the weights once through a column-split loop instead of
-/// calling the GEMM: a speculative-decoding verification pass has `k + 1` (typically 2 to 9).
+/// Input rows the f32 output head processes together, block by block over the vocabulary (see
+/// [`lm_head_f32`]); larger inputs go in groups of this many.
 const SMALL_ROWS: usize = 16;
 
 /// out = x @ w (+ b) for x [m, k], w [k, n], b [n] or empty (no bias).
 ///
 /// Same arithmetic as `Tensor::matmul` followed by `.add(b)`: each output starts at 0 and adds
-/// x[i, kk] · w[kk, j] for kk = 0, 1, … in order. With more than [`SMALL_ROWS`] rows this is the
-/// shared kernel. A decode step has one row and a verification pass a few, which that kernel would
-/// run with few tasks after re-packing the whole weight matrix, so for few rows the output columns
-/// are split across threads instead, each column block reading its weights once for all rows.
+/// x[i, kk] · w[kk, j] for kk = 0, 1, … in order. With 4 or more rows this is the shared kernel. A
+/// decode step has one row, which that kernel would run on a single thread (it parallelises over
+/// rows), so for few rows the output columns are split across threads instead.
 fn linear(x: &[f32], m: usize, w: &[f32], b: &[f32], k: usize, n: usize) -> Vec<f32> {
     debug_assert_eq!(x.len(), m * k);
     debug_assert_eq!(w.len(), k * n);
     const COLS: usize = 64;
-    let mut out = if m > SMALL_ROWS {
+    let mut out = if m >= 4 {
         kernels::matmul(x, w, 1, m, k, n, false)
-    } else if m > 1 {
-        // a few rows (a speculative verification pass, a short prompt): split the columns
-        // across threads and run every row through each column block while its weights are in
-        // cache, so the weights are read from memory once, not once per row (the GEMM would
-        // also re-pack them on every call). Same per-element arithmetic as the one-row path.
-        let mut blocks = vec![0.0f32; m * n]; // block b (columns j0 ..) holds its m rows
-        let block = |(blk, ob): (usize, &mut [f32])| {
-            let j0 = blk * COLS;
-            let width = ob.len() / m;
-            for kk in 0..k {
-                let w_row = &w[kk * n + j0..kk * n + j0 + width];
-                for (i, o) in ob.chunks_mut(width).enumerate() {
-                    kernels::axpy(o, x[i * k + kk], w_row);
-                }
-            }
-        };
-        if k * n >= PAR_MACS {
-            blocks.par_chunks_mut(m * COLS).enumerate().for_each(block);
-        } else {
-            blocks.chunks_mut(m * COLS).enumerate().for_each(block);
-        }
-        let mut out = vec![0.0f32; m * n];
-        for (blk, ob) in blocks.chunks(m * COLS).enumerate() {
-            let (j0, width) = (blk * COLS, ob.len() / m);
-            for (i, src) in ob.chunks(width).enumerate() {
-                out[i * n + j0..i * n + j0 + width].copy_from_slice(src);
-            }
-        }
-        out
     } else {
         let mut out = vec![0.0f32; m * n];
         for (xr, out_row) in x.chunks(k).zip(out.chunks_mut(n)) {
