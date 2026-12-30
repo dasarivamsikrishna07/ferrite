@@ -1,0 +1,20 @@
+{
+  "id": "vamsikrishna00007/ember-pilot-eval",
+  "title": "ember-pilot-eval",
+  "code_file": "run_pilot_eval.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "vamsikrishna00007/ember-pilot-src",
+    "vamsikrishna00007/ember-smol-tokens"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [
+    "vamsikrishna00007/ember-pilot"
+  ],
+  "model_sources": []
+}

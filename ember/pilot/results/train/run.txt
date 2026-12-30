@@ -1,0 +1,53 @@
+# ferrite-train run: the resolved config (a valid config file)
+data = /kaggle/input/datasets/vamsikrishna00007/ember-smol-tokens
+out = /kaggle/working/run
+n_layer = 8
+n_head = 8
+n_kv_head = 4
+n_embd = 512
+ctx_len = 512
+llama = true
+norm = ""
+pos = ""
+mlp = ""
+bias = ""
+mlp_hidden = 0
+lr = 0.001
+min_lr = 0.0001
+warmup = 200
+weight_decay = 0.1
+clip = 1.0
+batch_size = 16
+grad_accum = 1
+steps = 7350
+eval_interval = 250
+eval_iters = 40
+ckpt_interval = 500
+log_interval = 50
+seed = 1337
+data_seed = 0
+max_skips = 10
+sample_prompt = def
+sample_tokens = 64
+threads = 0
+device = cuda:0
+precision = fp16
+loss_scale_init = 65536.0
+loss_scale_growth = 2000
+verify_data = true
+stop_after = 0
+debug_nan_at = ""
+base = ""
+sft_data = ""
+sft_val = ""
+tokenizer = ""
+lora_rank = 8
+lora_alpha = 16.0
+lora_dropout = 0.0
+lora_rslora = false
+lora_targets = q,v
+
+# params: 31498752
+# model: Config { vocab_size: 16384, ctx_len: 512, n_embd: 512, n_head: 8, n_layer: 8, arch: Arch { norm: RmsNorm, pos: Rope, mlp: SwiGlu, n_kv_head: Some(4), mlp_hidden: None, bias: false } }
+# dataset: /kaggle/input/datasets/vamsikrishna00007/ember-smol-tokens (16246565 train / 317652 val tokens, vocab 16384, fingerprint 8e652cf758c67e587d4f12a5dad867eaec5f75143b90f0e84dd1e78aff965904)
+# effective batch: 16 rows x 512 tokens = 8192 tokens/step

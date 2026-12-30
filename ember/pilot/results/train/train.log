@@ -1,0 +1,157 @@
+$ set -o pipefail; /tmp/ferrite/target/release/ferrite-train train --config /tmp/ferrite/ember/pilot/pilot-30m.conf --data /kaggle/input/datasets/vamsikrishna00007/ember-smol-tokens --out /kaggle/working/run 2>&1
+dataset verified (16246565 train + 317652 val tokens, sha256 of every shard) in 0.2s
+model 31.499M params (Config { vocab_size: 16384, ctx_len: 512, n_embd: 512, n_head: 8, n_layer: 8, arch: Arch { norm: RmsNorm, pos: Rope, mlp: SwiGlu, n_kv_head: Some(4), mlp_hidden: None, bias: false } }), vocab 16384; batch 16 x 1 accum x 512 ctx = 8192 tokens/step; 16246565 train / 317652 val tokens; on cuda:0, 4 threads; precision fp16 (fp16 GEMM operands, f32 accumulation), loss scale 65536 growing every 2000 steps
+step     0/7350  val 9.8092
+step    50/7350  train 8.1502  lr 2.50e-4  |g| 1.63  20951 tok/s  scale 65536
+step   100/7350  train 6.1990  lr 5.00e-4  |g| 1.45  27471 tok/s  scale 65536
+step   150/7350  train 5.4750  lr 7.50e-4  |g| 1.13  26902 tok/s  scale 65536
+step   200/7350  train 5.1865  lr 1.00e-3  |g| 1.05  26297 tok/s  scale 65536
+step   250/7350  train 4.9662  val 4.9969  lr 1.00e-3  |g| 1.14  19701 tok/s  scale 65536
+step   300/7350  train 4.7639  lr 1.00e-3  |g| 1.06  25910 tok/s  scale 65536
+step   350/7350  train 4.6592  lr 9.99e-4  |g| 1.00  26740 tok/s  scale 65536
+step   400/7350  train 4.5447  lr 9.98e-4  |g| 0.79  26406 tok/s  scale 65536
+step   450/7350  train 4.3927  lr 9.97e-4  |g| 0.71  26148 tok/s  scale 65536
+step   500/7350  train 4.3041  val 4.3341  lr 9.96e-4  |g| 0.84  20074 tok/s  scale 65536
+step   550/7350  train 4.1495  lr 9.95e-4  |g| 0.86  22475 tok/s  scale 65536
+step   600/7350  train 3.9992  lr 9.93e-4  |g| 0.82  26222 tok/s  scale 65536
+step   650/7350  train 3.8715  lr 9.91e-4  |g| 1.01  26211 tok/s  scale 65536
+step   700/7350  train 3.7454  lr 9.89e-4  |g| 0.75  26432 tok/s  scale 65536
+step   750/7350  train 3.6636  val 3.7144  lr 9.87e-4  |g| 0.79  20188 tok/s  scale 65536
+step   800/7350  train 3.4973  lr 9.85e-4  |g| 0.85  25680 tok/s  scale 65536
+step   850/7350  train 3.4668  lr 9.82e-4  |g| 0.74  26314 tok/s  scale 65536
+step   900/7350  train 3.4458  lr 9.79e-4  |g| 0.77  26373 tok/s  scale 65536
+step   950/7350  train 3.3795  lr 9.76e-4  |g| 0.77  26370 tok/s  scale 65536
+step  1000/7350  train 3.3020  val 3.3893  lr 9.73e-4  |g| 0.77  20150 tok/s  scale 65536
+step  1050/7350  train 3.2627  lr 9.69e-4  |g| 0.83  22249 tok/s  scale 65536
+step  1100/7350  train 3.1996  lr 9.65e-4  |g| 0.79  26190 tok/s  scale 65536
+step  1150/7350  train 3.1466  lr 9.61e-4  |g| 0.73  26301 tok/s  scale 65536
+step  1200/7350  train 3.1420  lr 9.57e-4  |g| 0.69  26498 tok/s  scale 65536
+step  1250/7350  train 3.0787  val 3.1733  lr 9.53e-4  |g| 0.70  20212 tok/s  scale 65536
+step  1300/7350  train 2.9834  lr 9.49e-4  |g| 0.68  25670 tok/s  scale 65536
+step  1350/7350  train 3.0245  lr 9.44e-4  |g| 0.72  26320 tok/s  scale 65536
+step  1400/7350  train 2.9474  lr 9.39e-4  |g| 0.74  26415 tok/s  scale 65536
+step  1450/7350  train 2.9467  lr 9.34e-4  |g| 0.77  26396 tok/s  scale 65536
+step  1500/7350  train 2.8610  val 3.0360  lr 9.29e-4  |g| 0.74  20147 tok/s  scale 65536
+step  1550/7350  train 2.8575  lr 9.23e-4  |g| 0.74  22262 tok/s  scale 65536
+step  1600/7350  train 2.8818  lr 9.18e-4  |g| 0.70  26261 tok/s  scale 65536
+step  1650/7350  train 2.7829  lr 9.12e-4  |g| 0.70  26273 tok/s  scale 65536
+step  1700/7350  train 2.7900  lr 9.06e-4  |g| 0.68  26393 tok/s  scale 65536
+step  1750/7350  train 2.7310  val 2.9367  lr 9.00e-4  |g| 0.75  20223 tok/s  scale 65536
+step  1800/7350  train 2.7627  lr 8.93e-4  |g| 0.74  25867 tok/s  scale 65536
+step  1850/7350  train 2.6923  lr 8.87e-4  |g| 0.66  26419 tok/s  scale 65536
+step  1900/7350  train 2.7169  lr 8.80e-4  |g| 0.68  26316 tok/s  scale 65536
+step  1950/7350  train 2.6651  lr 8.74e-4  |g| 0.75  26351 tok/s  scale 65536
+step  2000/7350  train 2.7109  val 2.8556  lr 8.67e-4  |g| 0.72  20123 tok/s  scale 131072
+step  2050/7350  train 2.6316  lr 8.59e-4  |g| 0.73  22245 tok/s  scale 131072
+step  2100/7350  train 2.6176  lr 8.52e-4  |g| 0.76  26300 tok/s  scale 131072
+step  2150/7350  train 2.5829  lr 8.45e-4  |g| 0.75  26299 tok/s  scale 131072
+step  2200/7350  train 2.6550  lr 8.37e-4  |g| 0.74  26325 tok/s  scale 131072
+step  2250/7350  train 2.5801  val 2.7962  lr 8.30e-4  |g| 0.73  20158 tok/s  scale 131072
+step  2300/7350  train 2.5708  lr 8.22e-4  |g| 0.72  25799 tok/s  scale 131072
+step  2350/7350  train 2.5658  lr 8.14e-4  |g| 0.78  26403 tok/s  scale 131072
+step  2400/7350  train 2.5266  lr 8.06e-4  |g| 0.68  26425 tok/s  scale 131072
+step  2450/7350  train 2.5261  lr 7.98e-4  |g| 0.66  26418 tok/s  scale 131072
+step  2500/7350  train 2.5219  val 2.7396  lr 7.89e-4  |g| 0.81  20099 tok/s  scale 131072
+step  2550/7350  train 2.4963  lr 7.81e-4  |g| 0.79  22142 tok/s  scale 131072
+step  2600/7350  train 2.4926  lr 7.72e-4  |g| 0.67  26213 tok/s  scale 131072
+step  2650/7350  train 2.4620  lr 7.64e-4  |g| 0.69  26300 tok/s  scale 131072
+step  2700/7350  train 2.4565  lr 7.55e-4  |g| 0.72  26399 tok/s  scale 131072
+step  2750/7350  train 2.4739  val 2.7022  lr 7.46e-4  |g| 0.76  20196 tok/s  scale 131072
+step  2800/7350  train 2.4242  lr 7.37e-4  |g| 0.77  25769 tok/s  scale 131072
+step  2850/7350  train 2.4601  lr 7.28e-4  |g| 0.72  26237 tok/s  scale 131072
+step  2900/7350  train 2.3929  lr 7.19e-4  |g| 0.71  26235 tok/s  scale 131072
+step  2950/7350  train 2.4266  lr 7.10e-4  |g| 0.69  26354 tok/s  scale 131072
+step  3000/7350  train 2.3780  val 2.6612  lr 7.00e-4  |g| 0.73  20184 tok/s  scale 131072
+step  3050/7350  train 2.3962  lr 6.91e-4  |g| 0.70  22176 tok/s  scale 131072
+step  3100/7350  train 2.4025  lr 6.82e-4  |g| 0.73  26194 tok/s  scale 131072
+step  3150/7350  train 2.3475  lr 6.72e-4  |g| 1.03  26229 tok/s  scale 131072
+step  3200/7350  train 2.4060  lr 6.63e-4  |g| 0.74  26402 tok/s  scale 131072
+step  3250/7350  train 2.3464  val 2.6238  lr 6.53e-4  |g| 0.72  20230 tok/s  scale 131072
+step  3300/7350  train 2.3530  lr 6.43e-4  |g| 0.72  25802 tok/s  scale 131072
+step  3350/7350  train 2.3232  lr 6.34e-4  |g| 0.70  26339 tok/s  scale 131072
+step  3400/7350  train 2.3507  lr 6.24e-4  |g| 0.72  26258 tok/s  scale 131072
+step  3450/7350  train 2.2873  lr 6.14e-4  |g| 0.71  26288 tok/s  scale 131072
+step  3500/7350  train 2.3014  val 2.5987  lr 6.04e-4  |g| 0.77  20110 tok/s  scale 131072
+step  3550/7350  train 2.2550  lr 5.95e-4  |g| 0.69  22192 tok/s  scale 131072
+step  3600/7350  train 2.3082  lr 5.85e-4  |g| 0.78  26249 tok/s  scale 131072
+step  3650/7350  train 2.2816  lr 5.75e-4  |g| 0.70  26303 tok/s  scale 131072
+step  3700/7350  train 2.1849  lr 5.65e-4  |g| 0.72  26376 tok/s  scale 131072
+step  3750/7350  train 2.2110  val 2.5775  lr 5.55e-4  |g| 0.77  20188 tok/s  scale 131072
+step  3800/7350  train 2.2129  lr 5.45e-4  |g| 0.74  25821 tok/s  scale 131072
+step  3850/7350  train 2.2078  lr 5.35e-4  |g| 0.72  26339 tok/s  scale 131072
+step  3900/7350  train 2.1585  lr 5.25e-4  |g| 0.76  26298 tok/s  scale 131072
+step  3950/7350  train 2.2146  lr 5.16e-4  |g| 0.77  26343 tok/s  scale 131072
+step  4000/7350  train 2.2031  val 2.5470  lr 5.06e-4  |g| 0.72  20142 tok/s  scale 262144
+step  4050/7350  train 2.1913  lr 4.96e-4  |g| 0.74  22216 tok/s  scale 262144
+step  4100/7350  train 2.1692  lr 4.86e-4  |g| 0.74  26294 tok/s  scale 262144
+step  4150/7350  train 2.1851  lr 4.76e-4  |g| 0.79  26278 tok/s  scale 262144
+step  4200/7350  train 2.1880  lr 4.67e-4  |g| 0.89  26360 tok/s  scale 262144
+step  4250/7350  train 2.1254  val 2.5216  lr 4.57e-4  |g| 0.75  20149 tok/s  scale 262144
+step  4300/7350  train 2.1448  lr 4.47e-4  |g| 0.74  25737 tok/s  scale 262144
+step  4350/7350  train 2.1497  lr 4.38e-4  |g| 0.84  26387 tok/s  scale 262144
+step  4400/7350  train 2.1000  lr 4.28e-4  |g| 0.74  26310 tok/s  scale 262144
+step  4450/7350  train 2.1396  lr 4.19e-4  |g| 0.73  26286 tok/s  scale 262144
+step  4500/7350  train 2.1125  val 2.5030  lr 4.09e-4  |g| 0.84  20069 tok/s  scale 262144
+step  4550/7350  train 2.1264  lr 4.00e-4  |g| 0.76  22190 tok/s  scale 262144
+step  4600/7350  train 2.0488  lr 3.91e-4  |g| 0.72  26253 tok/s  scale 262144
+step  4650/7350  train 2.0713  lr 3.81e-4  |g| 0.75  26289 tok/s  scale 262144
+step  4700/7350  train 2.1120  lr 3.72e-4  |g| 0.79  26368 tok/s  scale 262144
+step  4750/7350  train 2.0483  val 2.4900  lr 3.63e-4  |g| 0.80  20161 tok/s  scale 262144
+step  4800/7350  train 2.0640  lr 3.54e-4  |g| 0.74  25768 tok/s  scale 262144
+step  4850/7350  train 2.0871  lr 3.45e-4  |g| 0.79  26259 tok/s  scale 262144
+step  4900/7350  train 2.0821  lr 3.37e-4  |g| 0.76  26270 tok/s  scale 262144
+step  4950/7350  train 1.9977  lr 3.28e-4  |g| 0.70  26296 tok/s  scale 262144
+step  5000/7350  train 2.0162  val 2.4773  lr 3.19e-4  |g| 0.77  20148 tok/s  scale 262144
+step  5050/7350  train 2.0018  lr 3.11e-4  |g| 0.79  22253 tok/s  scale 262144
+step  5100/7350  train 2.0247  lr 3.03e-4  |g| 0.77  26228 tok/s  scale 262144
+step  5150/7350  train 2.0136  lr 2.95e-4  |g| 0.81  26247 tok/s  scale 262144
+step  5200/7350  train 2.0161  lr 2.86e-4  |g| 0.81  26384 tok/s  scale 262144
+step  5250/7350  train 1.9940  val 2.4618  lr 2.79e-4  |g| 0.80  20160 tok/s  scale 262144
+step  5300/7350  train 1.9947  lr 2.71e-4  |g| 0.78  25751 tok/s  scale 262144
+step  5350/7350  train 1.9986  lr 2.63e-4  |g| 0.75  26338 tok/s  scale 262144
+step  5400/7350  train 1.9295  lr 2.55e-4  |g| 0.82  26322 tok/s  scale 262144
+step  5450/7350  train 1.9735  lr 2.48e-4  |g| 0.75  26287 tok/s  scale 262144
+step  5500/7350  train 1.9495  val 2.4454  lr 2.41e-4  |g| 0.78  20082 tok/s  scale 262144
+step  5550/7350  train 1.9476  lr 2.34e-4  |g| 0.76  22216 tok/s  scale 262144
+step  5600/7350  train 1.9467  lr 2.27e-4  |g| 0.78  26318 tok/s  scale 262144
+step  5650/7350  train 1.9841  lr 2.20e-4  |g| 0.82  26248 tok/s  scale 262144
+step  5700/7350  train 1.9442  lr 2.13e-4  |g| 0.85  26303 tok/s  scale 262144
+step  5750/7350  train 1.9802  val 2.4376  lr 2.07e-4  |g| 0.78  20103 tok/s  scale 262144
+step  5800/7350  train 1.9183  lr 2.01e-4  |g| 0.82  25778 tok/s  scale 262144
+step  5850/7350  train 1.9404  lr 1.94e-4  |g| 0.79  26388 tok/s  scale 262144
+step  5900/7350  train 1.9151  lr 1.88e-4  |g| 0.84  26407 tok/s  scale 262144
+step  5950/7350  train 1.9261  lr 1.83e-4  |g| 0.77  26391 tok/s  scale 262144
+step  6000/7350  train 1.9296  val 2.4269  lr 1.77e-4  |g| 0.88  20152 tok/s  scale 524288
+step  6050/7350  train 1.9487  lr 1.72e-4  |g| 0.85  22241 tok/s  scale 524288
+step  6100/7350  train 1.9135  lr 1.66e-4  |g| 0.79  26183 tok/s  scale 524288
+step  6150/7350  train 1.8900  lr 1.61e-4  |g| 0.75  26237 tok/s  scale 524288
+step  6200/7350  train 1.8751  lr 1.56e-4  |g| 0.83  26376 tok/s  scale 524288
+step  6250/7350  train 1.8711  val 2.4205  lr 1.52e-4  |g| 0.87  20153 tok/s  scale 524288
+step  6300/7350  train 1.8974  lr 1.47e-4  |g| 0.85  25741 tok/s  scale 524288
+step  6350/7350  train 1.8881  lr 1.43e-4  |g| 0.83  26357 tok/s  scale 524288
+step  6400/7350  train 1.8354  lr 1.39e-4  |g| 0.79  26374 tok/s  scale 524288
+step  6450/7350  train 1.9084  lr 1.35e-4  |g| 0.76  26307 tok/s  scale 524288
+step  6500/7350  train 1.8581  val 2.4142  lr 1.31e-4  |g| 0.85  20026 tok/s  scale 524288
+step  6550/7350  train 1.8988  lr 1.28e-4  |g| 0.83  22174 tok/s  scale 524288
+step 6598: skipped, fp16 overflow at loss scale 524288 (non-finite gradient (global norm NaN) in parameter(s) [0, 1, 2, 3]); loss scale now 262144; 1 skipped so far
+step  6600/7350  train 1.8706  lr 1.24e-4  |g| 0.76  26269 tok/s  scale 262144
+step  6650/7350  train 1.8487  lr 1.21e-4  |g| 0.81  26312 tok/s  scale 262144
+step  6700/7350  train 1.8312  lr 1.18e-4  |g| 0.79  26317 tok/s  scale 262144
+step  6750/7350  train 1.8802  val 2.4107  lr 1.16e-4  |g| 0.83  20152 tok/s  scale 262144
+step  6800/7350  train 1.8473  lr 1.13e-4  |g| 0.83  25766 tok/s  scale 262144
+step  6850/7350  train 1.8753  lr 1.11e-4  |g| 0.86  26353 tok/s  scale 262144
+step  6900/7350  train 1.8290  lr 1.09e-4  |g| 0.78  26276 tok/s  scale 262144
+step  6950/7350  train 1.8394  lr 1.07e-4  |g| 0.80  26263 tok/s  scale 262144
+step  7000/7350  train 1.8593  val 2.4055  lr 1.05e-4  |g| 0.82  20034 tok/s  scale 262144
+step  7050/7350  train 1.8550  lr 1.04e-4  |g| 0.83  22213 tok/s  scale 262144
+step  7100/7350  train 1.8627  lr 1.03e-4  |g| 0.78  26230 tok/s  scale 262144
+step  7150/7350  train 1.8029  lr 1.02e-4  |g| 0.87  26254 tok/s  scale 262144
+step  7200/7350  train 1.8467  lr 1.01e-4  |g| 0.80  26345 tok/s  scale 262144
+step  7250/7350  train 1.8367  val 2.4086  lr 1.00e-4  |g| 0.79  20173 tok/s  scale 262144
+step  7300/7350  train 1.8466  lr 1.00e-4  |g| 0.81  26401 tok/s  scale 262144
+step  7350/7350  train 1.8325  val 2.4061  lr 1.00e-4  |g| 0.83  20130 tok/s  scale 262144
+trained steps 0..7350 at 24264 tokens/s (wall-clock incl. eval); best val loss 2.4055; 31498752 params; run files in /kaggle/working/run
+1 step(s) skipped for non-finite gradients: [6598]
+fp16: final loss scale 262144
+
+[exit 0, 2486s]
