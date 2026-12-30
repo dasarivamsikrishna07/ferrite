@@ -1,0 +1,2721 @@
+{
+ "schema": "ember-eval/1",
+ "run_id": "pilot-30m-greedy-humaneval",
+ "date": "2026-12-25T18:22:05+00:00",
+ "benchmark": "humaneval",
+ "code": {
+  "git_commit": "9eac1ce+c24f88f",
+  "harness": "ferrite eval/ember_eval"
+ },
+ "dataset": {
+  "repo": "openai/openai_humaneval",
+  "revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+  "split": "test",
+  "config": "openai_humaneval",
+  "files": {
+   "openai_humaneval/test-00000-of-00001.parquet": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6"
+  },
+  "prompt_style": "verbatim (Codex paper)",
+  "problems_file": "humaneval.jsonl",
+  "problems_sha256": "fc9c3c76a434411a4c87abab9814c78b320479d4c22b92a648033f4cc5ccf5d5",
+  "n_problems": 164
+ },
+ "model": {
+  "config": "Config { vocab_size: 16384, ctx_len: 512, n_embd: 512, n_head: 8, n_layer: 8, arch: Arch { norm: RmsNorm, pos: Rope, mlp: SwiGlu, n_kv_head: Some(4), mlp_hidden: None, bias: false } }",
+  "kind": "ferrite-train-checkpoint",
+  "params": 31498752,
+  "path": "/kaggle/input/notebooks/vamsikrishna00007/ember-pilot/run/best.safetensors",
+  "tokenizer_path": "/kaggle/input/datasets/vamsikrishna00007/ember-smol-tokens/tokenizer.json",
+  "tokenizer_sha256": "0eee844512c5ca6b96f1dcb6785b727c781c827eac4f0c55f0191b0d005bcdd4",
+  "sha256": "85d08e964e746a8b836c079c6b0c39b569e0f480d08dc272880340b98b8426cd"
+ },
+ "generation": {
+  "batch": 8,
+  "decoding": "greedy",
+  "eos_token_id": 16380,
+  "generator": "eval/ferrite-gen",
+  "limit": null,
+  "max_new_tokens": 512,
+  "n": 1,
+  "prompt": "problem prompt verbatim (encode_ordinary), no added BOS",
+  "repetition_penalty": 1.0,
+  "seed": 0,
+  "seed_rule": "item i = (problem, sample) in order samples with seed + i",
+  "stop_sequences": "per problem (problems file) + <|endoftext|> token; truncated post hoc",
+  "temperature": 0.0,
+  "top_k": null,
+  "top_p": null
+ },
+ "generation_timing": {
+  "load_seconds": 1.568054829,
+  "new_tokens": 32269,
+  "new_tokens_per_s": 5.440150540601409,
+  "problems": 164,
+  "prompt_tokens": 22269,
+  "seconds": 5931.637324954
+ },
+ "execution": {
+  "timeout_s": 20.0,
+  "memory_limit_mb": 4096,
+  "cpu_limit_s": 21,
+  "rlimits": true,
+  "network_isolation": "none",
+  "workers": 4,
+  "python": "3.13.18",
+  "python_executable": "/usr/bin/python3",
+  "seconds": 9.3
+ },
+ "machine": {
+  "execution": {
+   "cpu": "Intel(R) Xeon(R) CPU @ 2.20GHz",
+   "threads": 4,
+   "gpu": null,
+   "os": "Linux-6.18.67+-x86_64-with-glibc2.39"
+  },
+  "generation": {
+   "device": "cpu",
+   "os": "linux",
+   "threads": 4
+  }
+ },
+ "scores": {
+  "pass@1": 0.0,
+  "n_problems_scored": 164,
+  "n_problems_in_dataset": 164,
+  "n_problems_missing": 0,
+  "samples_per_problem": [
+   1
+  ],
+  "status_counts": {
+   "failed": 146,
+   "error": 18
+  }
+ },
+ "missing_task_ids": [],
+ "problems": [
+  {
+   "task_id": "HumanEval/0",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/1",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unmatched ')'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ")\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/2",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/3",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/4",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: unsupported operand type(s) for -: 'NoneType' and 'float'",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/5",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/6",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/7",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 4,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/8",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/9",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/10",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/11",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/12",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/13",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/14",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def all_prefixes(string: str) -> List[str]:\n    \"\"\" Return list of allprefixes from shortest to longest of the input string\n    >>> all_prefixes('abc')\n    ['a', 'ab', 'abc']\n    \"\"\"\n    return all_prefixes(list(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x: x.to_dict() if x.to_dict() else x.to_dict(),\n                             dict(map(lambda x"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/15",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/16",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/17",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/18",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/19",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/20",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/21",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/22",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/23",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/24",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/25",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/26",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/27",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/28",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/29",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '[' was never closed",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": "def filter_by_prefix(string: str, prefix: str) -> List[str]:\n    \"\"\" Filter a list of strings only for strings that start with a given prefix.\n    >>> filter_by_prefix(['abc', 'bcd', 'cde', 'array'], 'a')\n    ['abc', 'array']\n    \"\"\"\n    if prefix:\n        return [prefix.replace('a', 'a') for prefix in string.split(' ')[1:]\n    return filter_by_prefix(string.split(' ')[1])\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/30",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/31",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 116,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/32",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: must be real number, not NoneType",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/33",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'NoneType' object is not iterable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/34",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/35",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/36",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/37",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "TypeError: 'NoneType' object is not iterable",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/38",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": "def decode_cyclic(s: str):\n    \"\"\"\n    returns a single-cyclic function.\n    \"\"\"\n    # split string to groups. Each of length 4 is the length of the\n    # length of the input.\n    groups = [s[(3 * i + 3) % 3] for i in range(len(s))]\n    return ''.join(groups)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/39",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 80,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/40",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/41",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/42",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/43",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/44",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/45",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/46",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/47",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/48",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/49",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/50",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/51",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/52",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/53",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/54",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/55",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/56",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/57",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/58",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/59",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/60",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/61",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/62",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/63",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/64",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/65",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/66",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/67",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/68",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/69",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/70",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/71",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/72",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": "def to_fly(q, w):\n    '''\n    Read a function that returns True if the object q will be fly, and False otherwise.\n    The object q will be fly, and False otherwise.\n    The object q will be fly, and False otherwise.\n    '''\n    if q.size == 1:\n        return True\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/73",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/74",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def read_file(file_name):\n    '''\n    Read a file to a file.\n\n    Parameters\n    ----------\n    file_name : str\n        The name of the file to read\n    file_name : str\n        The name of the file to read\n    '''\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')[-1]\n    file_name = file_name.split('/')"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/75",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/76",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/77",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/78",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/79",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/80",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: a",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/81",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/82",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/83",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/84",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/85",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/86",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": "def anti_shuffle(s):\n    \"\"\"\n    Write a function that takes a string and returns a list of strings\n    of words (separated by space)\n    and returns a list of strings.\n    \"\"\"\n    if not isinstance(s, str):\n        s = s.strip()\n    return s\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/87",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 65)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def get_row(lst, x):\n    \"\"\"\n    You are given a 2D array, which is similar to matrix,\n    which is similar to matrix, which is similar to matrix, which is similar to matrix\n    and the matrix.\n\n    Parameters:\n      lst: A list of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of tuples of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each element of each"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/88",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/89",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/90",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/91",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/92",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/93",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/94",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 114)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def mul(lst):\n    \"\"\"You must be given a list of strings.\n    You need to find the largest prime value and return the sum of its digits.\n\n    Examples:\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul(lst)\n    >>> mul("
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/95",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: False",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": "def check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return False if all keys are strings in upper\n    case or all keys are strings in upper case, else return False.\n    \"\"\"\n    if dict is None:\n        return False\n    return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/96",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "RecursionError: maximum recursion depth exceeded",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": "def count_up_to(n):\n    \"\"\"Implement a function that takes an integer and returns a list of the first n\n    integers that are prime numbers and less than n.\n    for example:\n        count_up_to(5) => [2,3,5,7,11,13,17,19]\n    count_up_to(1) => [2,3,5,7,11,13,17,19]\n    \"\"\"\n    return count_up_to(count_up_to(1), n)\n\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/97",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: First test error: None",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/98",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "RecursionError: maximum recursion depth exceeded",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": "\n    \n    return count_upper('aBCdEf')\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/99",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/100",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 3",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/101",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/102",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/103",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 120,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/104",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/105",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": "def by_length(arr):\n    \"\"\"\n    Given an array of integers, sort the integer, sort the integer\n    of integer values, sort the integer.\n    \"\"\"\n    return [1, -1, 1, 4, 5, 8, 2, 3]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/106",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/107",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/108",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/109",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/110",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/111",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 57,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/112",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: '(' was never closed",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def _remove_all_chars(s,c):\n    \"\"\"\n    We are given a list of strings s and c, if it is not a character in c\n    then it is a list of strings.\n    \"\"\"\n    if not s:\n        return list(map(lambda x: x.strip().split(' ')[0].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split(' ')[1].strip().split"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/113",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/114",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/115",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/116",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/117",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 53)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def select_words(s, n):\n    \"\"\"Given a string s and a n-th character, this is a list of all words.\n    If the string s is empty then the string s is the list of all words,\n    the string s is the list of all words.\n    If the string s is empty then the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words, the string s is the list of all words, the string s is the list of all words,\n    the string s is the list of all words, the string s is the list of all words, the string s is the list of all words, the string s is the list of all words, the string s is the list of all words, the string s is the list of all words, the string s is the list of all words, the string s is the list of all words"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/118",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/119",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/120",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/121",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/122",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/123",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/124",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 61)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def valid_date(date):\n    \"\"\"You have to read a date string and returns True if the date is valid, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number of days is not less than 1, or the number"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/125",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/126",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 43)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def is_sorted(lst):\n    '''\n    Given a list of numbers, return a list of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of lists of"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/127",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/128",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/129",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/130",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/131",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/132",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/133",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/134",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "NameError: name 'is_last_char_is_a_letter' is not defined. Did you mean: 'check_if_last_char_is_a_letter'?",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": "def check_if_last_char_is_a_letter(txt):\n    '''\n    Return True if the last character is a single character and is not a\n    a string.\n    Note: \"word\" is a list of characters separated by space.\n\n    Examples:\n    check_if_last_char_is_a_letter(\"apple pi e\")lector\n    '''\n    if not is_last_char_is_a_letter(\"apple pi e\"):\n        return False\n    else:\n        return False\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/135",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 112,
+     "completion": "def get_element_index(element_index):\n    \"\"\"Get the element index of an element in the element in the element.\n\n    Returns:\n        The index of an element in the element in the element.\n    \"\"\"\n    element_index = element_index.index\n    return element_index.index.get_element_index(element_index)\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/136",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/137",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/138",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/139",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 4",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/140",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/141",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/142",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/143",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/144",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: test1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/145",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/146",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": "def convert_to_int(val):\n    \"\"\" Convert a list of numbers to a list of numbers.\n    \"\"\"\n    return [val]\n"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/147",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/148",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 40)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def test_cran_cran(planet1,planet2):\n    '''\n    This test is a cranscript that takes twoplanet1 andplanet2,\n    and then Clech, and Clech, and Clech, and Clech,\n    Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech, Clech"
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/149",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "error",
+     "detail": "SyntaxError: unterminated triple-quoted string literal (detected at line 60)",
+     "finish_reason": "length",
+     "new_tokens": 512,
+     "completion": "def list_list_sum(lst):\n    \"\"\"Lists a list of strings as a parameter, and returns the list of strings as a\n    dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary.\n    The list is always a list of strings, and returns the list of strings as a dictionary."
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/150",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 512,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/151",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 77,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/152",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/153",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/154",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: test #0",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/155",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/156",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/157",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: This prints if this assert fails 1 (good for debugging!)",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/158",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: t1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/159",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Error",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/160",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/161",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/162",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  },
+  {
+   "task_id": "HumanEval/163",
+   "n": 1,
+   "c": 0,
+   "pass@1": 0.0,
+   "samples": [
+    {
+     "sample": 0,
+     "status": "failed",
+     "detail": "AssertionError: Test 1",
+     "finish_reason": "stop_sequence",
+     "new_tokens": 2,
+     "completion": ""
+    }
+   ]
+  }
+ ]
+}

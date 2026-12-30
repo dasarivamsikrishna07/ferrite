@@ -1,0 +1,10 @@
+env.log                  exit    0       1s
+commit.log               exit    0       0s
+toolchain.log            exit    0       0s
+build_train.log          exit    0      37s
+inspect.log              exit    0       7s
+train.log                exit    0    2486s
+run_files.log            exit    0       0s
+samples.log              exit    0       0s
+GPU attached: True
+TOTAL 2544s

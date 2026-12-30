@@ -1,0 +1,27 @@
+env.log: exit 0 (0s)
+inputs.log: exit 0 (0s)
+commit.log: exit 0 (0s)
+checkpoint.log: exit 0 (1s)
+unittest.log: exit 0 (0s)
+fetch.log: exit 0 (6s)
+eval-sanity-canonical-humaneval.log: exit 0 (11s)
+eval-sanity-empty-humaneval.log: exit 0 (10s)
+eval-sanity-canonical-mbpp.log: exit 0 (18s)
+eval-sanity-empty-mbpp.log: exit 0 (16s)
+toolchain.log: exit 0 (0s)
+gen_build.log: exit 0 (41s)
+gen-pilot-humaneval.log: exit 0 (5933s)
+eval-pilot-30m-greedy-humaneval.log: exit 0 (10s)
+gen-pilot-humaneval-stripped.log: exit 0 (13829s)
+eval-pilot-30m-greedy-humaneval-stripped.log: exit 0 (11s)
+gen-pilot-mbpp.log: exit 0 (9713s)
+eval-pilot-30m-greedy-mbpp.log: exit 0 (15s)
+samples.log: exit 0 (0s)
+pilot-30m-greedy-humaneval-stripped: {'pass@1': 0.0} problems 164 status {'failed': 63, 'error': 101} gen_timing {'load_seconds': 1.427895375, 'new_tokens': 77943, 'new_tokens_per_s': 5.636741022770937, 'problems': 164, 'prompt_tokens': 21918, 'seconds': 13827.670933458}
+pilot-30m-greedy-humaneval: {'pass@1': 0.0} problems 164 status {'failed': 146, 'error': 18} gen_timing {'load_seconds': 1.568054829, 'new_tokens': 32269, 'new_tokens_per_s': 5.440150540601409, 'problems': 164, 'prompt_tokens': 22269, 'seconds': 5931.637324954}
+pilot-30m-greedy-mbpp: {'pass@1': 0.0} problems 257 status {'error': 257} gen_timing {'load_seconds': 1.434509393, 'new_tokens': 130365, 'new_tokens_per_s': 13.424418520159973, 'problems': 257, 'prompt_tokens': 13236, 'seconds': 9711.035141241}
+sanity-canonical-humaneval: {'pass@1': 1.0} problems 164 status {'passed': 164} gen_timing {}
+sanity-canonical-mbpp: {'pass@1': 1.0} problems 257 status {'passed': 257} gen_timing {}
+sanity-empty-humaneval: {'pass@1': 0.0} problems 164 status {'failed': 159, 'error': 5} gen_timing {}
+sanity-empty-mbpp: {'pass@1': 0.0} problems 257 status {'error': 257} gen_timing {}
+TOTAL 29633s
