@@ -208,6 +208,13 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
 - **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
 
+### Ember corpus, starcoderdata Python (2026-12-30, `b003c3e`)
+- **Source:** `bigcode/starcoderdata` `python/` @ `9fc30b57`, files `train-00000`..`train-00010-of-00059` (11 files, 4.32 GB parquet, sha256 recorded and checked against the Hub). Built on Modal CPU (the Kaggle secret is not passed to API-pushed kernels).
+- **Filtering:** 2,398,869 files read; quality filters (size, line length, alphanumeric and non-ASCII fractions, auto-generated) keep 2,297,819; decontamination against HumanEval and MBPP removes 345 files (49 of 421 problems matched, 13-gram rule with a threshold); exact dedupe 389 and MinHash near-dedupe 1,028 more. 2,296,057 files, 10.1 GB kept.
+- **Tokens:** **2,910,738,080 train** and 14,579,194 val (repository-disjoint, 0.5%), same `ember-code-16k` tokenizer (0.288 tokens/byte), 30 u16 shards; verified with `ferrite-train inspect`. Private Kaggle dataset `ember-starcoder-py-tok16k` and Modal volume `ember-data`.
+- **Cost:** $0.55 of Modal free credit (including a failed run and 5.9 GB egress to Kaggle).
+- **Details:** [ember/data-starcoder.md](ember/data-starcoder.md); logs `C:\Users\dasari\audit\kaggle\databig\final\`.
+
 ### Modal GPU runner (2026-12-30, `d134a1e`)
 - **What:** `ember/modal/app.py` (Modal app `ember-ferrite`): CUDA 13.0.2 image built from a `git archive` of a pinned commit, volumes `ember-data` and `ember-runs`, functions `build_check`, `bench_suite`, resumable `train` (continues from `<run>/ckpt.safetensors`), `fetch_run`; every launch has a timeout and is refused if its worst case would exceed `MODAL_BUDGET_USD`. `ember/modal/pull_kaggle.py` (Kaggle dataset to volume) is written but not yet run.
 - **Measured** (fp16): CUDA suites on a Modal T4 289 passed, 0 failed. 100M batch 8: T4 12,478 tokens/s, A10G 24,269 (batch 16: 26,278, 82.4M tokens per dollar); 30M batch 16: A10G 55,932. Resume after a stop at step 100 verified. L4 containers never started in two attempts.
@@ -267,7 +274,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Filtering** (Kaggle CPU): 10,000 files / 80.9 MB to 9,336 files / 59.8 MB (auto-generated files are the largest drop, 364; MinHash near-dedupe removed 53). Validation split by repository (no repo in both splits): 187 files, 1.10 MB.
 - **Tokenizer:** byte-level BPE, 16,384 tokens (`ember-code-16k.json`, sha256 `0eee8445...dcd4`): `<|endoftext|>` plus three reserved FIM tokens. Validation tokens per byte: GPT-2 0.4572, 8k 0.3047, **16k 0.2885**, 32k 0.2789. A newline plus up to 32 spaces is one token; whitespace is 8.9% of tokens (GPT-2: 39.5%).
 - **Shards:** 16,246,565 train and 317,652 validation tokens (u16), verified with `inspect`; byte-identical across two runs. Private Kaggle dataset `ember-smol-tokens`.
-- **Assessment:** 16M tokens is enough to shake out GPU training and evaluation, not for a meaningful pilot (a 20-30M model wants 400-600M tokens). The full run needs about 2-3B tokens (7-10 GB of filtered Python); access to `BEE-spoke-data/smollm-corpus-python` is still awaiting the authors' review, fallback `bigcode/starcoderdata`.
+- **Assessment:** 16M tokens is enough to shake out GPU training and evaluation, not for a meaningful pilot (a 20-30M model wants 400-600M tokens). The full run needs about 2-3B tokens (7-10 GB of filtered Python); the 2.9B-token starcoderdata corpus below (2026-12-30) supersedes it for the main run.
 - Tests: 228 passed on Kaggle (CI steps mirrored).
 
 ### M7 step 2, device tensors in autograd (2026-12-25, `846325a`..`b94aade`)
