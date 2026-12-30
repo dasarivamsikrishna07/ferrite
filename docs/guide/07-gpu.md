@@ -749,38 +749,62 @@ clipping and AdamW, so both replicas take the same step:
 `finetune` stays single-device and rejects a device list. `--devices cpu,cpu` runs two replicas
 on the CPU (same code paths, no speed-up). The default-build tests use it.
 
-**Peer access on Kaggle.** Not available: `cuDeviceCanAccessPeer` is false in both directions.
-`nvidia-smi topo -m` shows the two T4s connected via `PHB`, through the CPU's PCIe host bridge.
-Every copy between them is therefore staged through host memory by the driver (the `staged`
-transport). The `FERRITE_DDP_P2P=0` runs below took the same path and only show run-to-run
-variation.
+**Peer access on Kaggle varies by session.** Every session had two T4s, and `nvidia-smi topo -m`
+always showed them connected through `PHB`, the CPU's PCIe host bridge. But peer access was
+available in some sessions and not in others. `cuDeviceCanAccessPeer` was false both ways in
+session A (`nvidia-smi topo -p2p r`: `NS`), and true both ways in sessions B and C (`OK`). Without
+peer access, every copy between the GPUs is staged through host memory by the driver (the
+`staged` transport). With it, the copies go directly (`p2p`), unless `FERRITE_DDP_P2P=0` is set.
+The trainer prints which transport it used at the first step.
 
-**Benchmark** (`bench_train_step --precision fp16 --devices …`, same Kaggle session, median of 20
-steps after 3, random tokens, per-GPU batch 8 × 512). The two-GPU rows give each GPU the work of
-the one-GPU row, so twice the tokens per step. Efficiency = two-GPU tokens/s ÷ (2 × `cuda:0`
-tokens/s). `all-reduce` is rank 0's exchange time per step. `wait` is how long rank 0 waited for
-the other GPU to finish its backward pass.
+**Benchmark** (`bench_train_step --precision fp16 --devices …`, median of 20 steps after 3, random
+tokens, per-GPU batch 8 × 512). Each GPU in a two-GPU row does the work of a one-GPU row, so a
+two-GPU step processes twice the tokens.
 
-| Model | Micro-batches per GPU | 1 GPU: step, tokens/s | 2 GPUs: step, tokens/s | Speed-up | Efficiency | All-reduce | Wait | Memory per GPU (1 → 2 GPUs) |
+- **Speed-up** = two-GPU tokens/s ÷ `cuda:0` alone.
+- **Efficiency** = two-GPU tokens/s ÷ (`cuda:0` alone + `cuda:1` alone), in the same session.
+  The two GPUs of a session differed by up to 11% on their own.
+- **All-reduce** is rank 0's exchange time per step.
+- **Wait** is how long rank 0 waited for the other GPU to finish its backward pass.
+
+Session A (no peer access, so `staged`):
+
+| Model | Micro-batches per GPU | `cuda:0`: step, tokens/s | `cuda:1`: tokens/s | 2 GPUs: step, tokens/s | Speed-up | Efficiency | All-reduce | Wait |
 |---|---|---|---|---|---|---|---|---|
-| ~30M, 31.5M | 1 | 150.7 ms, 27,188 | 171.3 ms, 47,829 | 1.76× | 88% | 18.3 ms | 0.4 ms | 5,614 → 5,808 / 5,800 MiB |
-| ~30M, 31.5M | 2 | 297.8 ms, 27,508 | 320.8 ms, 51,071 | 1.86× | 93% | 15.5 ms | 5.0 ms | 5,768 → 5,954 / 5,840 MiB |
-| ~100M, 88.1M | 1 | 344.7 ms, 11,882 | 391.6 ms, 20,920 | 1.76× | 88% | 42.0 ms | 11.4 ms | 11,936 → 11,382 / 11,384 MiB |
-| ~100M, 88.1M | 2 | 663.2 ms, 12,352 | 768.5 ms, 21,320 | 1.73× | 86% | 42.1 ms | 60.1 ms | 10,936 → 11,446 / 11,446 MiB |
+| ~30M, 31.5M | 1 | 150.7 ms, 27,188 | 26,943 | 171.3 ms, 47,829 | 1.76× | 88% | 18.3 ms | 0.4 ms |
+| ~30M, 31.5M | 2 | 297.8 ms, 27,508 | 27,145 | 320.8 ms, 51,071 | 1.86× | 93% | 15.5 ms | 5.0 ms |
+| ~100M, 88.1M | 1 | 344.7 ms, 11,882 | 11,991 | 391.6 ms, 20,920 | 1.76× | 88% | 42.0 ms | 11.4 ms |
+| ~100M, 88.1M | 2 | 663.2 ms, 12,352 | 11,878 | 768.5 ms, 21,320 | 1.73× | 88% | 42.1 ms | 60.1 ms |
 
-- The all-reduce costs about 15–18 ms for 31.5M gradient values (126 MB) and 42 ms for 88.1M
-  (352 MB). Each GPU receives half the buffer in each phase, so in total it takes in about one
-  buffer's worth of bytes: roughly 8 GB/s through the host. That is derived from these timings,
-  not measured separately.
-- `cuda:1` alone ran 26,943 / 27,145 / 11,991 / 11,878 tokens/s for the same four rows. In the
-  last row it was 4% slower than `cuda:0` (689.7 against 663.2 ms). Every step waits for the slower
-  GPU, which is the 60 ms `wait`.
-- The all-reduce is not overlapped with the backward pass: it starts after both replicas
-  finish. That, plus the wait, is where the 7–14% goes.
-- Memory per GPU grows by the flat gradient buffer and the reduce scratch (about 190 MiB at
-  31.5M). Some of the 100M rows show less memory with two GPUs. The figure is the device's total
-  minus free memory, so it includes the caching allocator's pool, whose size depends on the order
-  of allocations.
+Session C (peer access available; each two-GPU row run with `p2p`, then again with
+`FERRITE_DDP_P2P=0`, so `staged`):
+
+| Model | Micro-batches per GPU | `cuda:0`: step, tokens/s | `cuda:1`: tokens/s | 2 GPUs `p2p`: step, tokens/s, all-reduce | Efficiency | 2 GPUs `staged`: step, tokens/s, all-reduce | Efficiency |
+|---|---|---|---|---|---|---|---|
+| ~30M, 31.5M | 1 | 161.3 ms, 25,386 | 26,692 | 189.1 ms, 43,327, 26.8 ms | 83% | 208.1 ms, 39,375, 25.4 ms | 76% |
+| ~30M, 31.5M | 2 | 325.4 ms, 25,172 | 26,887 | 353.3 ms, 46,371, 26.8 ms | 89% | 382.9 ms, 42,792, 25.3 ms | 82% |
+| ~100M, 88.1M | 1 | 373.9 ms, 10,956 | 11,897 | 449.5 ms, 18,226, 74.8 ms | 80% | 459.4 ms, 17,831, 70.2 ms | 78% |
+| ~100M, 88.1M | 2 | 772.5 ms, 10,605 | 11,915 | 858.1 ms, 19,094, 74.9 ms | 85% | 868.5 ms, 18,865, 70.1 ms | 84% |
+
+Memory per GPU (session C, same in both transports): ~30M 5,614 → 5,800 MiB and ~100M 10,874 →
+11,382 MiB with one micro-batch per GPU. The extra memory is the flat gradient buffer plus the
+reduce scratch, 1.5 × 4 bytes per parameter: 180 MiB and 504 MiB.
+
+- **Two GPUs gave 1.7–1.9× the tokens/s of one GPU in session A, and 1.6–1.8× in session C.** The
+  efficiency is 80–93% (76–84% with `staged` in session C).
+- **The all-reduce is the main cost.** It moves 31.5M gradient values (126 MB) or 88.1M values
+  (352 MB). Each GPU receives half the buffer in each phase, so one buffer's worth of bytes in
+  total. Derived from the timings, not measured separately: about 8 GB/s in session A and
+  4.7–5 GB/s in session C. Session C was slower on every measure, including the one-GPU steps.
+- **Peer access did not make the copies faster.** In session C the `p2p` all-reduce took 5–7%
+  longer than `staged` (74.8 against 70.2 ms at 100M). Yet the `p2p` steps were faster (449.5
+  against 459.4 ms; 189.1 against 208.1 ms at 30M). The timings don't show why. One guess is that
+  the driver's staging uses host CPU time the replica threads need.
+- **Every step waits for the slower GPU.** In session A, `cuda:1` was 4% slower at ~100M with two
+  micro-batches; that is the 60 ms of wait. In session C, rank 0 (`cuda:0`) was the slower GPU,
+  so it never waited.
+- **The all-reduce is not overlapped with the backward pass.** It starts after both replicas
+  finish. That, plus the wait, is where the lost 7–24% goes.
 
 **Is it the same training run?** Tests (`ferrite-train/tests/ddp.rs`, tiny model, 12 steps, on
 the T4s and on `cpu,cpu`; numbers below from the T4s) compare `--devices cuda:0,cuda:1` against `--device cuda:0` with the
@@ -834,7 +858,8 @@ validation every 25 steps on 20 fixed batches, same seed and data order):
 - Throughput between log rows, including the evaluation every 25 steps: 21,383 against 32,188
   tokens/s at step 300 (1.51×). Over the whole run, wall clock including evaluation and samples:
   21,025 against 31,526 (1.50×).
-- The matching benchmark rows (1 GPU × 2 micro-batches against 2 GPUs × 1) give 1.74×. The CLI
+- The run was in session A. The matching benchmark rows there (1 GPU × 2 micro-batches against
+  2 GPUs × 1) give 1.74×. The CLI
   gets less because evaluation runs on rank 0 alone, while the other
   GPU idles. The `nvidia-smi` samples during the two-GPU run show GPU 1 at 0% in some intervals
   while GPU 0 is busy. Per step, both runs spend about 84 ms more than the benchmark step does (the
@@ -844,19 +869,20 @@ validation every 25 steps on 20 fixed batches, same seed and data order):
 
 **Limits and future work.**
 
-- No peer access on Kaggle's T4s, so the all-reduce goes through host memory. A
-  pinned-host-buffer path would cross the same PCIe links. Overlapping the all-reduce with the
-  backward pass (bucketed per layer) is the remaining lever, worth up to the 15–42 ms per step
-  measured above.
+- The two T4s share PCIe through the host bridge, and direct peer copies were no faster than
+  the driver's staging. A pinned-host-buffer path would cross the same links. Overlapping the
+  all-reduce with the backward pass (bucketed per layer) is the remaining lever, worth up to the
+  15–75 ms per step measured above.
 - Evaluation and sampling run on rank 0 only.
 - Gradient values are exchanged in f32. Exchanging fp16 would halve the bytes, but the sums would
   no longer equal the one-device run's.
 - `finetune` is single-device.
 - Only one machine; there is no multi-node transport.
 
-Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-ddp` (private): version 4 (tests,
-benchmarks, CLI), version 5 (per-step trajectories) and the final version (CI checks and all test
-suites on the merged commit).
+Raw logs: Kaggle notebook `vamsikrishna00007/ferrite-ddp` (private): version 4 (session A: tests,
+benchmarks, CLI), version 5 (per-step trajectories), version 7 (session B: CI checks, all test
+suites, `p2p` transport), version 8 (session C: benchmarks with and without peer access) and the
+final version (everything again on the merged commit).
 
 ### Other practical details
 
