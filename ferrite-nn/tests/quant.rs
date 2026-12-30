@@ -10,6 +10,9 @@ use ferrite_nn::{
     Arch, BatchKvCache, Config, Decoder, Gpt, KvCache, LoraConfig, Module, SamplingConfig, eval,
 };
 
+/// Edits the tensors and metadata of a file before it is written back.
+type FileEdit = dyn Fn(&mut BTreeMap<String, RawTensor>, &mut BTreeMap<String, String>);
+
 fn model_with(arch: Arch, seed: u64) -> Gpt {
     let cfg = Config {
         vocab_size: 300, // not a multiple of 16: a partial last panel in the head
@@ -263,17 +266,15 @@ fn files_round_trip_and_bad_files_are_refused() {
     // reserved metadata keys
     assert!(q.save(&tmp("x.safetensors"), &[("bits", "8")]).is_err());
     let raw = safetensors::load_raw(&path).unwrap();
-    let rewrite =
-        |name: &str,
-         f: &dyn Fn(&mut BTreeMap<String, RawTensor>, &mut BTreeMap<String, String>)| {
-            let (mut t, mut m) = (raw.tensors.clone(), raw.metadata.clone());
-            f(&mut t, &mut m);
-            let p = tmp(name);
-            let tr: Vec<(&str, &RawTensor)> = t.iter().map(|(k, v)| (k.as_str(), v)).collect();
-            let mr: Vec<(&str, &str)> = m.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-            safetensors::save_raw(&p, &tr, &mr).unwrap();
-            QuantGpt::load(&p).map(|_| ()).unwrap_err().to_string()
-        };
+    let rewrite = |name: &str, f: &FileEdit| {
+        let (mut t, mut m) = (raw.tensors.clone(), raw.metadata.clone());
+        f(&mut t, &mut m);
+        let p = tmp(name);
+        let tr: Vec<(&str, &RawTensor)> = t.iter().map(|(k, v)| (k.as_str(), v)).collect();
+        let mr: Vec<(&str, &str)> = m.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        safetensors::save_raw(&p, &tr, &mr).unwrap();
+        QuantGpt::load(&p).map(|_| ()).unwrap_err().to_string()
+    };
     let e = rewrite("v2.safetensors", &|_, m| {
         m.insert("format_version".into(), "2".into());
     });

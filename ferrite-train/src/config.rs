@@ -989,9 +989,11 @@ mod tests {
             "line one\nline two\r\n\tindented",
             "plain",
         ] {
-            let mut c = TrainConfig::default();
-            c.sample_prompt = prompt.to_string();
-            c.data = "C:\\data dir\\tiny".to_string();
+            let c = TrainConfig {
+                sample_prompt: prompt.to_string(),
+                data: "C:\\data dir\\tiny".to_string(),
+                ..TrainConfig::default()
+            };
             let text = c.render_all();
             let mut d = TrainConfig::default();
             d.apply_file_text(&text, "run.txt")
