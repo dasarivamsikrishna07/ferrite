@@ -108,20 +108,54 @@ impl KvCache {
     }
 }
 
+/// Rows up to which [`linear`] streams the weights once through a column-split loop instead of
+/// calling the GEMM: a speculative-decoding verification pass has `k + 1` (typically 2 to 9).
+const SMALL_ROWS: usize = 16;
+
 /// out = x @ w (+ b) for x [m, k], w [k, n], b [n] or empty (no bias).
 ///
 /// Same arithmetic as `Tensor::matmul` followed by `.add(b)`: each output starts at 0 and adds
-/// x[i, kk] · w[kk, j] for kk = 0, 1, … in order. With 4 or more rows this is the shared kernel. A
-/// decode step has one row, which that kernel would run on a single thread (it parallelises over
-/// rows), so for few rows the output columns are split across threads instead.
+/// x[i, kk] · w[kk, j] for kk = 0, 1, … in order. With more than [`SMALL_ROWS`] rows this is the
+/// shared kernel. A decode step has one row and a verification pass a few, which that kernel would
+/// run with few tasks after re-packing the whole weight matrix, so for few rows the output columns
+/// are split across threads instead, each column block reading its weights once for all rows.
 fn linear(x: &[f32], m: usize, w: &[f32], b: &[f32], k: usize, n: usize) -> Vec<f32> {
     debug_assert_eq!(x.len(), m * k);
     debug_assert_eq!(w.len(), k * n);
-    let mut out = if m >= 4 {
+    const COLS: usize = 64;
+    let mut out = if m > SMALL_ROWS {
         kernels::matmul(x, w, 1, m, k, n, false)
+    } else if m > 1 {
+        // a few rows (a speculative verification pass, a short prompt): split the columns
+        // across threads and run every row through each column block while its weights are in
+        // cache, so the weights are read from memory once, not once per row (the GEMM would
+        // also re-pack them on every call). Same per-element arithmetic as the one-row path.
+        let mut blocks = vec![0.0f32; m * n]; // block b (columns j0 ..) holds its m rows
+        let block = |(blk, ob): (usize, &mut [f32])| {
+            let j0 = blk * COLS;
+            let width = ob.len() / m;
+            for kk in 0..k {
+                let w_row = &w[kk * n + j0..kk * n + j0 + width];
+                for (i, o) in ob.chunks_mut(width).enumerate() {
+                    kernels::axpy(o, x[i * k + kk], w_row);
+                }
+            }
+        };
+        if k * n >= PAR_MACS {
+            blocks.par_chunks_mut(m * COLS).enumerate().for_each(block);
+        } else {
+            blocks.chunks_mut(m * COLS).enumerate().for_each(block);
+        }
+        let mut out = vec![0.0f32; m * n];
+        for (blk, ob) in blocks.chunks(m * COLS).enumerate() {
+            let (j0, width) = (blk * COLS, ob.len() / m);
+            for (i, src) in ob.chunks(width).enumerate() {
+                out[i * n + j0..i * n + j0 + width].copy_from_slice(src);
+            }
+        }
+        out
     } else {
         let mut out = vec![0.0f32; m * n];
-        const COLS: usize = 64;
         for (xr, out_row) in x.chunks(k).zip(out.chunks_mut(n)) {
             let cols = |(blk, o): (usize, &mut [f32])| {
                 let j0 = blk * COLS;
@@ -371,15 +405,57 @@ impl CachedWeights for Gpt {
 }
 
 /// The f32 tied output head (see [`CachedWeights::lm_head`] for [`Gpt`]): `wte` is `[V, C]`.
+///
+/// One row (a decode step) splits the vocabulary across threads. Several rows (a speculative
+/// verification pass, a prefill's full logits) go block by block over the vocabulary, every row
+/// through a block while its `wte` rows are in cache, so the table is read from memory once
+/// rather than once per row. Each logit is the same `dot_rows` either way.
 pub(crate) fn lm_head_f32(wte: &[f32], c: usize, vocab: usize, x: &[f32]) -> Vec<f32> {
-    const PER_TASK: usize = 1024; // vocab rows per parallel task
+    const PER_TASK: usize = 1024; // vocab rows per parallel task (one input row)
+    const PER_BLOCK: usize = 256; // vocab rows per block (several input rows)
     let rows = x.len() / c;
     let mut out = vec![0.0f32; rows * vocab];
+    let par = vocab * c >= PAR_MACS;
+    if rows > 1 {
+        // groups of up to SMALL_ROWS input rows (bounding the scratch buffer); in a group,
+        // block b (vocab rows v0 ..) holds its logits for every row of the group, row-major
+        let mut blocks = vec![0.0f32; rows.min(SMALL_ROWS) * vocab];
+        for (xg, og) in x
+            .chunks(SMALL_ROWS * c)
+            .zip(out.chunks_mut(SMALL_ROWS * vocab))
+        {
+            let g = xg.len() / c;
+            let blocks = &mut blocks[..g * vocab];
+            let block = |(b, ob): (usize, &mut [f32])| {
+                let v0 = b * PER_BLOCK;
+                let width = ob.len() / g;
+                let table = &wte[v0 * c..(v0 + width) * c];
+                for (xr, o) in xg.chunks(c).zip(ob.chunks_mut(width)) {
+                    kernels::dot_rows(xr, table, o);
+                }
+            };
+            if par {
+                blocks
+                    .par_chunks_mut(g * PER_BLOCK)
+                    .enumerate()
+                    .for_each(block);
+            } else {
+                blocks.chunks_mut(g * PER_BLOCK).enumerate().for_each(block);
+            }
+            for (b, ob) in blocks.chunks(g * PER_BLOCK).enumerate() {
+                let (v0, width) = (b * PER_BLOCK, ob.len() / g);
+                for (r, src) in ob.chunks(width).enumerate() {
+                    og[r * vocab + v0..r * vocab + v0 + width].copy_from_slice(src);
+                }
+            }
+        }
+        return out;
+    }
     let task = |xr: &[f32], v0: usize, o: &mut [f32]| {
         kernels::dot_rows(xr, &wte[v0 * c..(v0 + o.len()) * c], o);
     };
     for (xr, orow) in x.chunks(c).zip(out.chunks_mut(vocab)) {
-        if vocab * c >= PAR_MACS {
+        if par {
             orow.par_chunks_mut(PER_TASK)
                 .enumerate()
                 .for_each(|(i, o)| task(xr, i * PER_TASK, o));
