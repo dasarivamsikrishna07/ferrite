@@ -209,6 +209,14 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
 - **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
 
+### M5, first small language model on TinyStories (2026-12-25 to 30)
+- **Model:** Llama-style (RMSNorm, RoPE, SwiGLU, GQA 8/4 heads), 6 layers, width 256, ctx 256, BPE-4096, **5,364,992 params**. AdamW, lr 1e-3 cosine to 1e-4, warmup 200, weight decay 0.1, clip 1.0, seed 1337.
+- **Run:** 6,000 steps x 8,192 tokens (batch 8 x 4 accumulation x 256) = **49.2M tokens**, about 0.09 of one pass over the 552.5M-token train split. CPU only (i5-1235U, 12 threads), ~470-720 tokens/s while training. Binary built from the main working tree on top of `e3df2fe`. Stopped at step 1500 and resumed from `ckpt.safetensors` (a detached runner); the laptop also slept from 2026-12-25 23:12 to 2026-12-30 11:04 and the process carried on after waking.
+- **Validation loss** (20 eval batches every 250 steps): 8.383 (step 0), 2.284 (1000), 2.027 (2000), 1.902 (3000), 1.808 (4000), **1.7102 at step 6000** (best, still falling), so **perplexity 5.53** per BPE-4096 token. Final train loss 1.636. Single seed.
+- **Samples:** grammatical, on-topic children's stories with named characters and dialogue, plus some lapses in logic (e.g. "Mia and Mrs. Fox" after naming the toy "Mr. Fox"). See [experiments/02-tinystories-m5/samples.txt](experiments/02-tinystories-m5/samples.txt).
+- **Files:** raw `log.csv`, `run.txt` and `samples.txt` in [experiments/02-tinystories-m5/](experiments/02-tinystories-m5/); checkpoint `best.safetensors` (21.5 MB, sha256 `eb28604b698edb9e...`) kept off-repo in `C:\Users\dasari\audit\data\tinystories\runs\m5-5m\`.
+- **Limits:** one seed, no comparison with the published TinyStories models (different tokenizer, so losses are not comparable), under 0.1 epoch.
+
 ### M10 part 2, weight-only INT8 / INT4 (2026-12-30, `ab017e7`..`632b411`)
 - **Format:** symmetric per-group, s = amax/qmax, round to nearest; INT4 packed two per byte; f32 scales; group 32 (default) or 64. Block linears and the tied embedding/LM head are quantized (head INT8 by default, `--head-bits 8|4|32`); biases, norms, wpe and the KV cache stay f32. Ordinary safetensors file with `format=ferrite-quant` metadata; no silent fallback.
 - **Kernel:** `ferrite-core/src/kernels/qgemm.rs`, 16-row panels, AVX2/FMA tile picked at run time, plus FMA-scalar and portable paths. Same multiply-add order as the GEMM, so quantized logits are bit-identical to the dequantized f32 model (tested exactly).

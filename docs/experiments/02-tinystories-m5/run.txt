@@ -1,0 +1,40 @@
+# ferrite-train run: the resolved config (a valid config file)
+data = C:\Users\dasari\audit\data\tinystories\shards
+out = C:\Users\dasari\audit\data\tinystories\runs\m5-5m
+n_layer = 6
+n_head = 8
+n_kv_head = 4
+n_embd = 256
+ctx_len = 256
+llama = true
+norm = ""
+pos = ""
+mlp = ""
+bias = ""
+mlp_hidden = 0
+lr = 0.001
+min_lr = 0.0001
+warmup = 200
+weight_decay = 0.1
+clip = 1.0
+batch_size = 8
+grad_accum = 4
+steps = 6000
+eval_interval = 250
+eval_iters = 20
+ckpt_interval = 250
+log_interval = 25
+seed = 1337
+data_seed = 0
+max_skips = 10
+sample_prompt = "Once upon a time"
+sample_tokens = 64
+threads = 0
+verify_data = true
+stop_after = 0
+debug_nan_at = ""
+
+# params: 5364992
+# model: Config { vocab_size: 4096, ctx_len: 256, n_embd: 256, n_head: 8, n_layer: 6, arch: Arch { norm: RmsNorm, pos: Rope, mlp: SwiGlu, n_kv_head: Some(4), mlp_hidden: None, bias: false } }
+# dataset: \\?\C:\Users\dasari\audit\data\tinystories\shards (552521065 train / 5578016 val tokens, vocab 4096, fingerprint 9842c1fe38b89ec11daee6c12872de2ad237c5b96e8941bdcbc19237f6b5a1e5)
+# effective batch: 32 rows x 256 tokens = 8192 tokens/step

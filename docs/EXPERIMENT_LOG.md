@@ -28,3 +28,11 @@ seeds; single-seed results are labelled as such.
 - **Provenance gap:** `data/django_docs.txt` is git-ignored. Its SHA-256 is recorded in the write-up, but its origin isn't.
 - **Verified 2026-12-24:** the lead independently recomputed the baseline mean (1.26433), sd (0.00944) and every delta from the raw `log.csv` files; all match.
 - **Next:** repeat with ≥3 seeds per variant and a larger validation set on the M4 data pipeline.
+
+## E02: M5, 5.36M-parameter Llama-style model on TinyStories V2 (2026-12-25 to 30)
+
+- **Raw logs:** [experiments/02-tinystories-m5/](experiments/02-tinystories-m5/) (`log.csv`, `run.txt`, `samples.txt`).
+- **Setup:** 6 layers, width 256, GQA 8/4, RoPE, SwiGLU, RMSNorm, ctx 256, BPE-4096; 6,000 steps of 8,192 tokens (49.2M tokens, ~0.09 epoch); lr 1e-3 cosine to 1e-4; laptop CPU.
+- **Result (single seed):** val loss 8.383 -> 2.284 (step 1000) -> 1.808 (4000) -> **1.7102** (6000), perplexity 5.53; still improving at the end.
+- **Reading:** the training stack (M4 data pipeline, resume, accumulation) runs a multi-day job end to end, including a stop-and-resume at step 1500 and a 4.5-day laptop sleep. The model writes fluent simple stories.
+- **Limitations:** one seed; under one epoch; loss is per BPE-4096 token, so it can't be compared directly with published TinyStories numbers.
