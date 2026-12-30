@@ -850,3 +850,181 @@ fn cli_gpu_fp16_training_resumes_bit_identically_and_tracks_fp32() {
     assert!(v16.last().unwrap() < &(v16[0] - 0.3), "{v16:?}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// The value after `"key": ` in a `RESULT {json}` line.
+fn result_field(out: &str, key: &str) -> f64 {
+    let line = out
+        .lines()
+        .find_map(|l| l.strip_prefix("RESULT "))
+        .unwrap_or_else(|| panic!("no RESULT line in {out}"));
+    let v: serde_json::Value = serde_json::from_str(line).unwrap();
+    v[key].as_f64().unwrap_or_else(|| panic!("{key} in {line}"))
+}
+
+#[test]
+fn cli_quantize_then_generate_perplexity_and_bench() {
+    let dir = tmp("quant");
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let run_dir = dir.join("run");
+    let run_s = run_dir.to_str().unwrap();
+    // a prompt with a trailing space survives run.txt (the config quoting fix)
+    let mut a = train_args(ds, run_s);
+    a.extend(["--sample-prompt", "Once "]);
+    ok(&a);
+    let run_txt = fs::read_to_string(run_dir.join("run.txt")).unwrap();
+    assert!(run_txt.contains("sample_prompt = \"Once \"\n"), "{run_txt}");
+    let mut back = ferrite_train::TrainConfig::default();
+    back.apply_file_text(&run_txt, "run.txt").unwrap();
+    assert_eq!(back.sample_prompt, "Once ");
+
+    let best = run_dir.join("best.safetensors");
+    let best_s = best.to_str().unwrap();
+    let q8 = dir.join("q8.safetensors");
+    let q4 = dir.join("q4.safetensors");
+    let (q8_s, q4_s) = (q8.to_str().unwrap(), q4.to_str().unwrap());
+    let out = ok(&["quantize", "--ckpt", best_s, "--bits", "8", "--out", q8_s]);
+    assert!(out.contains("INT8 g32, head INT8"), "{out}");
+    let out = ok(&[
+        "quantize",
+        "--ckpt",
+        best_s,
+        "--bits",
+        "4",
+        "--group-size",
+        "64",
+        "--head-bits",
+        "32",
+        "--out",
+        q4_s,
+    ]);
+    assert!(out.contains("INT4 g64, head f32"), "{out}");
+    let (f32_len, q8_len) = (
+        fs::metadata(&best).unwrap().len(),
+        fs::metadata(&q8).unwrap().len(),
+    );
+    assert!(q8_len < f32_len, "{q8_len} vs {f32_len}");
+
+    // generate reads the quantized file and says so; greedy is deterministic
+    let g = |ckpt: &str| {
+        let o = run(&[
+            "generate",
+            "--ckpt",
+            ckpt,
+            "--tokens",
+            "10",
+            "--temperature",
+            "0",
+            "--prompt",
+            "Once upon",
+        ]);
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        (
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    let (text8, err8) = g(q8_s);
+    assert!(text8.starts_with("Once upon"), "{text8}");
+    assert!(
+        err8.contains("weights INT8 g32, head INT8 (kernel "),
+        "{err8}"
+    );
+    assert_eq!(g(q8_s).0, text8);
+    let (_, err4) = g(q4_s);
+    assert!(err4.contains("INT4 g64, head f32"), "{err4}");
+    let (_, errf) = g(best_s);
+    assert!(errf.contains("weights f32"), "{errf}");
+    // batched prompts from a file
+    let prompts = dir.join("prompts.txt");
+    fs::write(&prompts, "Once upon\nthe cat\n").unwrap();
+    let out = ok(&[
+        "generate",
+        "--ckpt",
+        q4_s,
+        "--prompt-file",
+        prompts.to_str().unwrap(),
+        "--tokens",
+        "6",
+    ]);
+    assert!(out.contains("=== 1 ==="), "{out}");
+
+    // perplexity on the validation split: INT8 tracks f32 closely
+    let ppl = |ckpt: &str| {
+        result_field(
+            &ok(&[
+                "perplexity",
+                "--ckpt",
+                ckpt,
+                "--data",
+                ds,
+                "--max-tokens",
+                "400",
+            ]),
+            "ppl",
+        )
+    };
+    let (pf, p8, p4) = (ppl(best_s), ppl(q8_s), ppl(q4_s));
+    assert!(pf.is_finite() && p4.is_finite());
+    assert!((p8 - pf).abs() / pf < 0.02, "f32 {pf}, INT8 {p8}");
+    // the text form tokenizes with the checkpoint's tokenizer
+    let text = dir.join("text.txt");
+    fs::write(
+        &text,
+        "Once upon a time the cat sat on a mat and the dog ran.",
+    )
+    .unwrap();
+    let out = ok(&[
+        "perplexity",
+        "--ckpt",
+        q8_s,
+        "--text",
+        text.to_str().unwrap(),
+    ]);
+    assert!(result_field(&out, "scored_tokens") > 0.0, "{out}");
+
+    let out = ok(&[
+        "bench-decode",
+        "--ckpt",
+        q4_s,
+        "--prompt-tokens",
+        "4",
+        "--tokens",
+        "8",
+        "--batch",
+        "2",
+        "--repeats",
+        "1",
+    ]);
+    assert!(result_field(&out, "decode_tokens_per_s") > 0.0, "{out}");
+
+    // clear errors, never panics
+    let e = fails(&["quantize", "--ckpt", q8_s, "--bits", "4", "--out", q4_s]);
+    assert!(e.contains("is a quantized model"), "{e}");
+    let e = fails(&["quantize", "--ckpt", best_s, "--bits", "3", "--out", q4_s]);
+    assert!(e.contains("--bits 3"), "{e}");
+    let e = fails(&["quantize", "--ckpt", best_s, "--out", q4_s]);
+    assert!(e.contains("--bits"), "{e}");
+    let e = fails(&[
+        "quantize",
+        "--ckpt",
+        best_s,
+        "--bits",
+        "8",
+        "--group-size",
+        "48",
+        "--out",
+        q4_s,
+    ]);
+    assert!(e.contains("group size 48"), "{e}");
+    let e = fails(&[
+        "bench-decode",
+        "--ckpt",
+        q8_s,
+        "--prompt-tokens",
+        "10",
+        "--tokens",
+        "10",
+    ]);
+    assert!(e.contains("exceeds the context"), "{e}");
+}

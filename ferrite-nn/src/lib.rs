@@ -10,6 +10,10 @@
 //! [`BatchKvCache`]) take a [`SamplingConfig`] (temperature, top-k, top-p, repetition penalty,
 //! stop tokens, seed); see [`generation`] and [`sampling`].
 //!
+//! Quantized CPU inference: [`QuantGpt`] ([`quant`]) holds weight-only INT8 / INT4 matrices, runs
+//! the same KV-cache generation API (both implement [`Decoder`]) and saves to its own safetensors
+//! format; [`eval::perplexity`] scores any [`Decoder`] on a token sequence.
+//!
 //! Parameter-efficient fine-tuning: [`lora`] attaches LoRA / RSLoRA adapters to chosen layers of a
 //! [`Gpt`] ([`Gpt::add_lora`]), merges them back and saves adapter-only files; [`sft`] builds
 //! loss-masked prompt/response examples for supervised fine-tuning ([`Gpt::loss_masked`]).
@@ -19,6 +23,7 @@
 
 pub mod amp;
 pub mod checkpoint;
+pub mod eval;
 pub mod generation;
 pub mod gpt;
 pub mod hf;
@@ -27,13 +32,14 @@ pub mod layers;
 pub mod lora;
 pub mod module;
 pub mod optim;
+pub mod quant;
 pub mod sampling;
 pub mod sft;
 
 pub use amp::{LossScaler, ScaleChange};
 pub use generation::{BatchStream, FinishReason, GenerateError, Generation, TokenStream};
 pub use gpt::{Arch, Block, Config, Gpt, Mlp, Norm, Pos, ROPE_BASE};
-pub use kv_cache::{BatchKvCache, KvCache};
+pub use kv_cache::{BatchKvCache, Decoder, KvCache};
 pub use layers::{
     CausalSelfAttention, Embedding, FeedForward, GeluMlp, LayerNorm, Linear, NormLayer, RmsNorm,
     SwiGluMlp,
@@ -41,5 +47,6 @@ pub use layers::{
 pub use lora::{LoraAdapter, LoraConfig, LoraTarget};
 pub use module::Module;
 pub use optim::{AdamW, NonFiniteGrad, clip_grad_norm, clip_grad_norm_scaled, cosine_lr};
+pub use quant::{QuantGpt, QuantSpec};
 pub use sampling::{SampleRng, SamplingConfig};
 pub use sft::IGNORE_INDEX;

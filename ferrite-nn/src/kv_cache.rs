@@ -23,7 +23,7 @@ use ferrite_core::{Tensor, kernels};
 use crate::layers::Linear;
 use rayon::prelude::*;
 
-use crate::gpt::{Block, Config, Gpt};
+use crate::gpt::{Config, Gpt, Mlp};
 use crate::layers::{FeedForward, NormLayer};
 
 mod batch;
@@ -174,25 +174,110 @@ fn rope_rows(buf: &mut [f32], width: usize, d: usize, cos: &[f32], sin: &[f32]) 
     }
 }
 
-impl Gpt {
-    /// Run `ids` (the next positions of one sequence) through the model, reading and extending
-    /// `cache`. Returns logits `[ids.len(), V]` for the new positions only.
-    ///
-    /// The first call with a whole prompt is the *prefill*; later calls with one token each are
-    /// *decode* steps. Panics if the sequence would exceed the context length: GPT-2 has no
-    /// position embedding past `ctx_len - 1` (and RoPE models are trained only up to it).
-    pub fn forward_cached(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32> {
-        self.run_cached(ids, cache, false)
+/// Which normalisation of the model.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum NormAt {
+    /// Block l's pre-attention norm.
+    Ln1(usize),
+    /// Block l's pre-MLP norm.
+    Ln2(usize),
+    /// The final norm before the output head.
+    Final,
+}
+
+/// Which linear layer of a block.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Proj {
+    /// The fused q|k|v projection.
+    Qkv,
+    /// The attention output projection.
+    AttnOut,
+    /// GELU MLP: the first matrix.
+    Fc,
+    /// SwiGLU: the gate matrix.
+    Gate,
+    /// SwiGLU: the up matrix.
+    Up,
+    /// The MLP's output projection (both MLP kinds).
+    Down,
+}
+
+/// The weights the cached forward reads, position-wise: the f32 [`Gpt`] or a quantized model
+/// ([`crate::quant::QuantGpt`]). Everything else (attention over the cache, RoPE, residuals,
+/// activations) is shared code, so two implementations whose weight products give the same bits
+/// give the same logits.
+pub(crate) trait CachedWeights {
+    fn config(&self) -> &Config;
+    /// Token embedding (+ learned position embedding) of `ids` at positions `pos0 ..`, into `out`
+    /// `[ids.len(), C]`. Panics on an id outside the vocabulary.
+    fn embed_rows(&self, ids: &[usize], pos0: usize, out: &mut [f32]);
+    /// The norm `at` applied to every C-long row of `x`, into `out`.
+    fn norm_rows(&self, at: NormAt, x: &[f32], out: &mut [f32]);
+    /// Block `layer`'s linear layer `proj` on `m` rows `x`, bias included.
+    fn linear(&self, layer: usize, proj: Proj, x: &[f32], m: usize) -> Vec<f32>;
+    /// Block `layer`'s MLP kind.
+    fn mlp_kind(&self, layer: usize) -> Mlp;
+    /// Block `layer`'s RoPE base (`None`: no RoPE).
+    fn rope_base(&self, layer: usize) -> Option<f32>;
+    /// The tied output head on normalised rows `x` `[r, C]`: logits `[r, V]`.
+    fn lm_head(&self, x: &[f32]) -> Vec<f32>;
+}
+
+/// A model the KV-cache generation path ([`crate::generation`]) can run: the f32 [`Gpt`] or a
+/// weight-quantized [`QuantGpt`](crate::quant::QuantGpt). The methods are those of [`Gpt`] with
+/// the same names; see [`Gpt::forward_cached`] and [`Gpt::batch_forward_cached`] for the panics.
+pub trait Decoder {
+    /// The model's shape.
+    fn config(&self) -> &Config;
+    /// Logits `[ids.len(), V]` for the next positions of one sequence, extending `cache`.
+    fn forward_cached(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32>;
+    /// The last position's logits `[V]` only.
+    fn next_logits(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32>;
+    /// Several rows of a batched cache in one pass; per input, logits `[ids.len(), V]`.
+    fn batch_forward_cached(
+        &self,
+        inputs: &[(usize, &[usize])],
+        cache: &mut BatchKvCache,
+    ) -> Vec<Vec<f32>>;
+    /// Per input, the last position's logits `[V]`.
+    fn batch_next_logits(
+        &self,
+        inputs: &[(usize, &[usize])],
+        cache: &mut BatchKvCache,
+    ) -> Vec<Vec<f32>>;
+}
+
+impl Decoder for Gpt {
+    fn config(&self) -> &Config {
+        &self.cfg
+    }
+    fn forward_cached(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32> {
+        Gpt::forward_cached(self, ids, cache)
+    }
+    fn next_logits(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32> {
+        Gpt::next_logits(self, ids, cache)
+    }
+    fn batch_forward_cached(
+        &self,
+        inputs: &[(usize, &[usize])],
+        cache: &mut BatchKvCache,
+    ) -> Vec<Vec<f32>> {
+        Gpt::batch_forward_cached(self, inputs, cache)
+    }
+    fn batch_next_logits(
+        &self,
+        inputs: &[(usize, &[usize])],
+        cache: &mut BatchKvCache,
+    ) -> Vec<Vec<f32>> {
+        Gpt::batch_next_logits(self, inputs, cache)
+    }
+}
+
+impl CachedWeights for Gpt {
+    fn config(&self) -> &Config {
+        &self.cfg
     }
 
-    /// Like [`Gpt::forward_cached`] but only the last position's logits `[V]`: skips the output
-    /// head for the other positions (the head is the single largest matmul in GPT-2).
-    pub fn next_logits(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32> {
-        self.run_cached(ids, cache, true)
-    }
-
-    /// Token embedding (+ learned position embedding) of `ids` at positions `pos0 ..`, into
-    /// `out` [ids.len(), C].
     fn embed_rows(&self, ids: &[usize], pos0: usize, out: &mut [f32]) {
         let c = self.cfg.n_embd;
         let wte = self.wte.weight.data();
@@ -212,8 +297,12 @@ impl Gpt {
         }
     }
 
-    /// `norm` applied to every C-long row of `x`, into `out`.
-    fn norm_rows(norm: &NormLayer, x: &[f32], out: &mut [f32]) {
+    fn norm_rows(&self, at: NormAt, x: &[f32], out: &mut [f32]) {
+        let norm = match at {
+            NormAt::Ln1(l) => &self.blocks[l].ln1,
+            NormAt::Ln2(l) => &self.blocks[l].ln2,
+            NormAt::Final => &self.lnf,
+        };
         match norm {
             NormLayer::LayerNorm(n) => {
                 kernels::layernorm_rows(x, &n.w.data(), &n.b.data(), n.eps, out);
@@ -224,60 +313,30 @@ impl Gpt {
         }
     }
 
-    fn run_cached(&self, ids: &[usize], cache: &mut KvCache, last_only: bool) -> Vec<f32> {
-        let cfg = self.cfg;
-        let (c, m, pos0) = (cfg.n_embd, ids.len(), cache.len);
-        assert!(m > 0, "forward_cached needs at least one token");
-        assert!(
-            cache.width == cfg.kv_heads() * cfg.head_dim() && cache.k.len() == cfg.n_layer,
-            "cache was made for a different model"
-        );
-        assert!(
-            pos0 + m <= cfg.ctx_len,
-            "sequence length {} exceeds context {}",
-            pos0 + m,
-            cfg.ctx_len
-        );
-
-        // token embedding (+ position embedding)
-        let mut x = vec![0.0f32; m * c];
-        self.embed_rows(ids, pos0, &mut x);
-
-        let mut h = vec![0.0f32; m * c];
-        for (l, blk) in self.blocks.iter().enumerate() {
-            Self::norm_rows(&blk.ln1, &x, &mut h);
-            let a = self.attention_cached(blk, &h, m, &mut cache.k[l], &mut cache.v[l]);
-            x.iter_mut().zip(&a).for_each(|(xi, ai)| *xi += ai);
-
-            Self::norm_rows(&blk.ln2, &x, &mut h);
-            let f = Self::mlp_cached(blk, &h, m);
-            x.iter_mut().zip(&f).for_each(|(xi, fi)| *xi += fi);
-        }
-        cache.len += m;
-
-        let rows = if last_only { &x[(m - 1) * c..] } else { &x[..] };
-        let mut hf = vec![0.0f32; rows.len()];
-        Self::norm_rows(&self.lnf, rows, &mut hf);
-        self.lm_head(&hf)
+    fn linear(&self, layer: usize, proj: Proj, x: &[f32], m: usize) -> Vec<f32> {
+        let blk = &self.blocks[layer];
+        let lin = match (proj, &blk.mlp) {
+            (Proj::Qkv, _) => &blk.attn.qkv,
+            (Proj::AttnOut, _) => &blk.attn.proj,
+            (Proj::Fc, FeedForward::Gelu(mlp)) => &mlp.fc,
+            (Proj::Down, FeedForward::Gelu(mlp)) => &mlp.proj,
+            (Proj::Gate, FeedForward::SwiGlu(mlp)) => &mlp.gate,
+            (Proj::Up, FeedForward::SwiGlu(mlp)) => &mlp.up,
+            (Proj::Down, FeedForward::SwiGlu(mlp)) => &mlp.proj,
+            (p, _) => unreachable!("{p:?} is not a layer of this block's MLP"),
+        };
+        linear_layer(lin, x, m)
     }
 
-    /// The MLP on `m` normalised rows `h` [m, C].
-    fn mlp_cached(blk: &Block, h: &[f32], m: usize) -> Vec<f32> {
-        match &blk.mlp {
-            FeedForward::Gelu(mlp) => {
-                let mut f = linear_layer(&mlp.fc, h, m);
-                f.iter_mut().for_each(|v| *v = kernels::gelu(*v));
-                linear_layer(&mlp.proj, &f, m)
-            }
-            FeedForward::SwiGlu(mlp) => {
-                let mut f = linear_layer(&mlp.gate, h, m);
-                let u = linear_layer(&mlp.up, h, m);
-                f.iter_mut()
-                    .zip(&u)
-                    .for_each(|(g, &uv)| *g = kernels::silu(*g) * uv);
-                linear_layer(&mlp.proj, &f, m)
-            }
+    fn mlp_kind(&self, layer: usize) -> Mlp {
+        match self.blocks[layer].mlp {
+            FeedForward::Gelu(_) => Mlp::Gelu,
+            FeedForward::SwiGlu(_) => Mlp::SwiGlu,
         }
+    }
+
+    fn rope_base(&self, layer: usize) -> Option<f32> {
+        self.blocks[layer].attn.rope_base
     }
 
     /// Tied output head: logits[r, v] = Σ_c x[r, c] · wte[v, c], summed over c in order, which is
@@ -288,96 +347,177 @@ impl Gpt {
     /// GPT-2's largest matmul, 50257 × 768); each output still sums over c in order with the
     /// matmul kernels' multiply-add.
     fn lm_head(&self, x: &[f32]) -> Vec<f32> {
-        const PER_TASK: usize = 1024; // vocab rows per parallel task
-        let (c, vocab) = (self.cfg.n_embd, self.cfg.vocab_size);
         let wte = self.wte.weight.data();
-        let wte: &[f32] = &wte;
-        let rows = x.len() / c;
-        let mut out = vec![0.0f32; rows * vocab];
-        let task = |xr: &[f32], v0: usize, o: &mut [f32]| {
-            kernels::dot_rows(xr, &wte[v0 * c..(v0 + o.len()) * c], o);
-        };
-        for (xr, orow) in x.chunks(c).zip(out.chunks_mut(vocab)) {
-            if vocab * c >= PAR_MACS {
-                orow.par_chunks_mut(PER_TASK)
-                    .enumerate()
-                    .for_each(|(i, o)| task(xr, i * PER_TASK, o));
-            } else {
-                task(xr, 0, orow);
-            }
-        }
-        out
+        lm_head_f32(&wte, self.cfg.n_embd, self.cfg.vocab_size, x)
     }
+}
 
-    /// Causal self-attention for `m` new positions on normalised input `h` [m, C]: appends their
-    /// keys and values to the layer's cache (rotated, under RoPE), attends each new query to every
-    /// cached position up to and including its own, and applies the output projection.
-    fn attention_cached(
-        &self,
-        blk: &Block,
-        h: &[f32],
-        m: usize,
-        k_cache: &mut Vec<f32>,
-        v_cache: &mut Vec<f32>,
-    ) -> Vec<f32> {
-        let qkv = linear_layer(&blk.attn.qkv, h, m);
-        let y = self.attend(blk, &qkv, m, k_cache, v_cache);
-        linear_layer(&blk.attn.proj, &y, m)
-    }
-
-    /// The middle of [`Gpt::attention_cached`]: from the qkv projection [m, qkv_width] of `m` new
-    /// positions of one sequence to the attention output y [m, C] before the output projection,
-    /// appending the new keys and values to that sequence's layer cache.
-    fn attend(
-        &self,
-        blk: &Block,
-        qkv: &[f32],
-        m: usize,
-        k_cache: &mut Vec<f32>,
-        v_cache: &mut Vec<f32>,
-    ) -> Vec<f32> {
-        let cfg = self.cfg;
-        let (c, nh, kvh, d) = (cfg.n_embd, cfg.n_head, cfg.kv_heads(), cfg.head_dim());
-        let (kw, qkv_w) = (kvh * d, cfg.qkv_width());
-        let group = nh / kvh; // query heads per kv head
-        let pos0 = k_cache.len() / kw;
-        // columns 0:C are q, then kv·D of k, then kv·D of v (see reference/GOLDEN_FORMAT.md)
-        let mut q = Vec::with_capacity(m * c);
-        let mut k_new = Vec::with_capacity(m * kw);
-        for row in qkv.chunks(qkv_w) {
-            q.extend_from_slice(&row[..c]);
-            k_new.extend_from_slice(&row[c..c + kw]);
-            v_cache.extend_from_slice(&row[c + kw..]);
-        }
-        if let Some(base) = blk.attn.rope_base {
-            let (cos, sin) = kernels::rope_tables(pos0, m, d, base);
-            rope_rows(&mut q, c, d, &cos, &sin);
-            rope_rows(&mut k_new, kw, d, &cos, &sin);
-        }
-        k_cache.extend_from_slice(&k_new);
-        let (kc, vc): (&[f32], &[f32]) = (k_cache, v_cache);
-        let scale = 1.0 / (d as f32).sqrt();
-
-        // y [m, H, D] = [m, C]; one (position, head) pair per D-long chunk
-        let mut y = vec![0.0f32; m * c];
-        let head = |(idx, yo): (usize, &mut [f32])| {
-            let (i, hh) = (idx / nh, idx % nh);
-            let g = hh / group; // the kv head this query head reads
-            let q = &q[i * c + hh * d..i * c + (hh + 1) * d];
-            let n_keys = pos0 + i + 1; // causal: keys 0..=own position
-            let mut p: Vec<f32> = (0..n_keys)
-                .map(|j| kernels::dot(q, &kc[j * kw + g * d..j * kw + (g + 1) * d]))
-                .collect();
-            kernels::softmax_scaled(&mut p, scale);
-            for (j, &pj) in p.iter().enumerate() {
-                kernels::axpy(yo, pj, &vc[j * kw + g * d..j * kw + (g + 1) * d]);
-            }
-        };
-        if m * (pos0 + m) * c >= PAR_MACS {
-            y.par_chunks_mut(d).enumerate().for_each(head);
+/// The f32 tied output head (see [`CachedWeights::lm_head`] for [`Gpt`]): `wte` is `[V, C]`.
+pub(crate) fn lm_head_f32(wte: &[f32], c: usize, vocab: usize, x: &[f32]) -> Vec<f32> {
+    const PER_TASK: usize = 1024; // vocab rows per parallel task
+    let rows = x.len() / c;
+    let mut out = vec![0.0f32; rows * vocab];
+    let task = |xr: &[f32], v0: usize, o: &mut [f32]| {
+        kernels::dot_rows(xr, &wte[v0 * c..(v0 + o.len()) * c], o);
+    };
+    for (xr, orow) in x.chunks(c).zip(out.chunks_mut(vocab)) {
+        if vocab * c >= PAR_MACS {
+            orow.par_chunks_mut(PER_TASK)
+                .enumerate()
+                .for_each(|(i, o)| task(xr, i * PER_TASK, o));
         } else {
-            y.chunks_mut(d).enumerate().for_each(head);
+            task(xr, 0, orow);
         }
-        y
     }
+    out
+}
+
+impl Gpt {
+    /// Run `ids` (the next positions of one sequence) through the model, reading and extending
+    /// `cache`. Returns logits `[ids.len(), V]` for the new positions only.
+    ///
+    /// The first call with a whole prompt is the *prefill*; later calls with one token each are
+    /// *decode* steps. Panics if the sequence would exceed the context length: GPT-2 has no
+    /// position embedding past `ctx_len - 1` (and RoPE models are trained only up to it).
+    pub fn forward_cached(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32> {
+        run_cached(self, ids, cache, false)
+    }
+
+    /// Like [`Gpt::forward_cached`] but only the last position's logits `[V]`: skips the output
+    /// head for the other positions (the head is the single largest matmul in GPT-2).
+    pub fn next_logits(&self, ids: &[usize], cache: &mut KvCache) -> Vec<f32> {
+        run_cached(self, ids, cache, true)
+    }
+}
+
+/// The cached forward of one sequence on any [`CachedWeights`].
+pub(crate) fn run_cached<W: CachedWeights + ?Sized>(
+    w: &W,
+    ids: &[usize],
+    cache: &mut KvCache,
+    last_only: bool,
+) -> Vec<f32> {
+    let cfg = *w.config();
+    let (c, m, pos0) = (cfg.n_embd, ids.len(), cache.len);
+    assert!(m > 0, "forward_cached needs at least one token");
+    assert!(
+        cache.width == cfg.kv_heads() * cfg.head_dim() && cache.k.len() == cfg.n_layer,
+        "cache was made for a different model"
+    );
+    assert!(
+        pos0 + m <= cfg.ctx_len,
+        "sequence length {} exceeds context {}",
+        pos0 + m,
+        cfg.ctx_len
+    );
+
+    // token embedding (+ position embedding)
+    let mut x = vec![0.0f32; m * c];
+    w.embed_rows(ids, pos0, &mut x);
+
+    let mut h = vec![0.0f32; m * c];
+    for l in 0..cfg.n_layer {
+        w.norm_rows(NormAt::Ln1(l), &x, &mut h);
+        let qkv = w.linear(l, Proj::Qkv, &h, m);
+        let y = attend(
+            &cfg,
+            w.rope_base(l),
+            &qkv,
+            m,
+            &mut cache.k[l],
+            &mut cache.v[l],
+        );
+        let a = w.linear(l, Proj::AttnOut, &y, m);
+        x.iter_mut().zip(&a).for_each(|(xi, ai)| *xi += ai);
+
+        w.norm_rows(NormAt::Ln2(l), &x, &mut h);
+        let f = mlp_cached(w, l, &h, m);
+        x.iter_mut().zip(&f).for_each(|(xi, fi)| *xi += fi);
+    }
+    cache.len += m;
+
+    let rows = if last_only { &x[(m - 1) * c..] } else { &x[..] };
+    let mut hf = vec![0.0f32; rows.len()];
+    w.norm_rows(NormAt::Final, rows, &mut hf);
+    w.lm_head(&hf)
+}
+
+/// Block `l`'s MLP on `m` normalised rows `h` [m, C].
+pub(crate) fn mlp_cached<W: CachedWeights + ?Sized>(
+    w: &W,
+    l: usize,
+    h: &[f32],
+    m: usize,
+) -> Vec<f32> {
+    match w.mlp_kind(l) {
+        Mlp::Gelu => {
+            let mut f = w.linear(l, Proj::Fc, h, m);
+            f.iter_mut().for_each(|v| *v = kernels::gelu(*v));
+            w.linear(l, Proj::Down, &f, m)
+        }
+        Mlp::SwiGlu => {
+            let mut f = w.linear(l, Proj::Gate, h, m);
+            let u = w.linear(l, Proj::Up, h, m);
+            f.iter_mut()
+                .zip(&u)
+                .for_each(|(g, &uv)| *g = kernels::silu(*g) * uv);
+            w.linear(l, Proj::Down, &f, m)
+        }
+    }
+}
+
+/// Causal self-attention for `m` new positions of one sequence, between the qkv projection and
+/// the output projection: from qkv [m, qkv_width] to the attention output y [m, C], appending the
+/// new keys and values (rotated, under RoPE) to that sequence's layer cache and attending each new
+/// query to every cached position up to and including its own.
+pub(crate) fn attend(
+    cfg: &Config,
+    rope_base: Option<f32>,
+    qkv: &[f32],
+    m: usize,
+    k_cache: &mut Vec<f32>,
+    v_cache: &mut Vec<f32>,
+) -> Vec<f32> {
+    let (c, nh, kvh, d) = (cfg.n_embd, cfg.n_head, cfg.kv_heads(), cfg.head_dim());
+    let (kw, qkv_w) = (kvh * d, cfg.qkv_width());
+    let group = nh / kvh; // query heads per kv head
+    let pos0 = k_cache.len() / kw;
+    // columns 0:C are q, then kv·D of k, then kv·D of v (see reference/GOLDEN_FORMAT.md)
+    let mut q = Vec::with_capacity(m * c);
+    let mut k_new = Vec::with_capacity(m * kw);
+    for row in qkv.chunks(qkv_w) {
+        q.extend_from_slice(&row[..c]);
+        k_new.extend_from_slice(&row[c..c + kw]);
+        v_cache.extend_from_slice(&row[c + kw..]);
+    }
+    if let Some(base) = rope_base {
+        let (cos, sin) = kernels::rope_tables(pos0, m, d, base);
+        rope_rows(&mut q, c, d, &cos, &sin);
+        rope_rows(&mut k_new, kw, d, &cos, &sin);
+    }
+    k_cache.extend_from_slice(&k_new);
+    let (kc, vc): (&[f32], &[f32]) = (k_cache, v_cache);
+    let scale = 1.0 / (d as f32).sqrt();
+
+    // y [m, H, D] = [m, C]; one (position, head) pair per D-long chunk
+    let mut y = vec![0.0f32; m * c];
+    let head = |(idx, yo): (usize, &mut [f32])| {
+        let (i, hh) = (idx / nh, idx % nh);
+        let g = hh / group; // the kv head this query head reads
+        let q = &q[i * c + hh * d..i * c + (hh + 1) * d];
+        let n_keys = pos0 + i + 1; // causal: keys 0..=own position
+        let mut p: Vec<f32> = (0..n_keys)
+            .map(|j| kernels::dot(q, &kc[j * kw + g * d..j * kw + (g + 1) * d]))
+            .collect();
+        kernels::softmax_scaled(&mut p, scale);
+        for (j, &pj) in p.iter().enumerate() {
+            kernels::axpy(yo, pj, &vc[j * kw + g * d..j * kw + (g + 1) * d]);
+        }
+    };
+    if m * (pos0 + m) * c >= PAR_MACS {
+        y.par_chunks_mut(d).enumerate().for_each(head);
+    } else {
+        y.chunks_mut(d).enumerate().for_each(head);
+    }
+    y
 }
