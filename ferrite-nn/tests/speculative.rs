@@ -7,8 +7,8 @@
 use ferrite_nn::quant::{Bits, QuantGpt, QuantSpec};
 use ferrite_nn::sampling::{apply_repetition_penalty, filtered_distribution};
 use ferrite_nn::{
-    Arch, BatchKvCache, Config, Decoder, FinishReason, GenerateError, Gpt, KvCache, SamplingConfig,
-    generation, speculative,
+    Arch, BatchKvCache, Config, Decoder, FinishReason, GenerateError, Gpt, KvCache, Module,
+    SamplingConfig, generation, speculative,
 };
 
 fn cfg(vocab: usize, ctx: usize, embd: usize, layers: usize, arch: Arch) -> Config {
@@ -72,11 +72,30 @@ fn assert_greedy_equal(
 
 const KS: &[usize] = &[1, 2, 3, 5, 8];
 
+/// A random model that disagrees with [`target`]. (Two random-init models with tied embeddings
+/// tend to agree: each mostly predicts its input token again, the output head being the
+/// embedding table. Flipping the signs of half the final norm's gains breaks that.)
+fn contrary_draft(ctx: usize) -> Gpt {
+    let d = Gpt::new(cfg(300, ctx, 32, 1, Arch::LLAMA), 3);
+    for (name, p) in d.named_parameters() {
+        if name.starts_with("lnf") {
+            p.update_data(|w| {
+                for (j, x) in w.iter_mut().enumerate() {
+                    if j % 2 == 1 {
+                        *x = -*x;
+                    }
+                }
+            });
+        }
+    }
+    d
+}
+
 #[test]
 fn greedy_equals_target_greedy_with_a_random_draft() {
     let t = target();
     // different weights, depth and width: proposals are mostly rejected
-    let d = Gpt::new(cfg(300, 48, 32, 1, Arch::LLAMA), 3);
+    let d = contrary_draft(48);
     let st = assert_greedy_equal(&t, &d, &greedy(20), KS);
     assert!(st.drafted > 0 && st.accepted < st.drafted, "{st:?}");
 }
@@ -96,7 +115,7 @@ fn greedy_equals_target_greedy_for_quantized_models_in_every_combination() {
     let t = target();
     let q8 = QuantGpt::quantize(&t, QuantSpec::new(Bits::Int8)).unwrap();
     let q4 = QuantGpt::quantize(&t, QuantSpec::new(Bits::Int4)).unwrap();
-    let other = Gpt::new(cfg(300, 48, 32, 1, Arch::LLAMA), 5);
+    let other = contrary_draft(48);
     let other4 = QuantGpt::quantize(&other, QuantSpec::new(Bits::Int4)).unwrap();
     let models: [(&str, &dyn Decoder); 5] = [
         ("f32", &t),
@@ -147,7 +166,7 @@ fn greedy_equal_with_penalty_stop_tokens_and_gpt2_arch() {
 fn greedy_equal_past_the_context_and_with_a_shorter_draft_context() {
     let t = target(); // ctx 48
     // a draft with a 20-token context: once its window is full the target decodes alone
-    let d = Gpt::new(cfg(300, 20, 32, 1, Arch::LLAMA), 3);
+    let d = contrary_draft(20);
     for (plen, n) in [(10, 60), (45, 10), (60, 5)] {
         let prompt = ids(plen, 4);
         let want = generation::generate_with(&t, &prompt, &greedy(n)).unwrap();
@@ -464,7 +483,7 @@ fn sampled_self_draft_accepts_everything() {
         max_new_tokens: 25,
         ..SamplingConfig::default()
     };
-    let d = Gpt::new(cfg(300, 48, 32, 1, Arch::LLAMA), 3);
+    let d = contrary_draft(48);
     let (g, st) = speculative::generate(&t, &d, &ids(5, 0), &sc, 4).unwrap();
     assert_eq!(st.accepted + st.rounds + st.plain_steps, g.tokens.len());
     assert!(st.acceptance_rate() < 1.0, "{st:?}");

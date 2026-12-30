@@ -544,6 +544,9 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
             );
         }
         let k: usize = f.num("draft-k", 4)?;
+        if k == 0 {
+            return Err("--draft-k must be at least 1".into());
+        }
         let draft =
             ferrite_train::load_draft(ModelSource::File(dpath), &tok, model.config().vocab_size)?;
         eprintln!(
