@@ -89,6 +89,23 @@ impl KvCache {
         self.v.iter_mut().for_each(Vec::clear);
         self.len = 0;
     }
+
+    /// Roll back to the first `len` positions: forget every later key and value (keeps the
+    /// allocation). A `len` at or past [`KvCache::len`] changes nothing.
+    ///
+    /// Cached entries depend only on the tokens at and before their own position (causal
+    /// attention; RoPE keys are rotated to their absolute position), so the kept prefix is
+    /// exactly what a cache that had only ever seen those tokens would hold. Speculative decoding
+    /// ([`crate::speculative`]) uses this to drop rejected draft tokens.
+    pub fn truncate(&mut self, len: usize) {
+        if len >= self.len {
+            return;
+        }
+        let keep = len * self.width;
+        self.k.iter_mut().for_each(|k| k.truncate(keep));
+        self.v.iter_mut().for_each(|v| v.truncate(keep));
+        self.len = len;
+    }
 }
 
 /// out = x @ w (+ b) for x [m, k], w [k, n], b [n] or empty (no bias).

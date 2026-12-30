@@ -8,7 +8,9 @@
 //! Inference: [`Gpt::generate_with`] / [`Gpt::stream`] (one sequence, streaming) and
 //! [`Gpt::generate_batch`] / [`Gpt::stream_batch`] (many sequences of different lengths on a
 //! [`BatchKvCache`]) take a [`SamplingConfig`] (temperature, top-k, top-p, repetition penalty,
-//! stop tokens, seed); see [`generation`] and [`sampling`].
+//! stop tokens, seed); see [`generation`] and [`sampling`]. [`speculative`] decodes one sequence
+//! with a small draft model proposing tokens that the target verifies in one pass, with exactly
+//! the target's output distribution (token-for-token identical output when greedy).
 //!
 //! Quantized CPU inference: [`QuantGpt`] ([`quant`]) holds weight-only INT8 / INT4 matrices, runs
 //! the same KV-cache generation API (both implement [`Decoder`]) and saves to its own safetensors
@@ -35,6 +37,7 @@ pub mod optim;
 pub mod quant;
 pub mod sampling;
 pub mod sft;
+pub mod speculative;
 
 pub use amp::{LossScaler, ScaleChange};
 pub use generation::{BatchStream, FinishReason, GenerateError, Generation, TokenStream};
@@ -50,3 +53,4 @@ pub use optim::{AdamW, NonFiniteGrad, clip_grad_norm, clip_grad_norm_scaled, cos
 pub use quant::{QuantGpt, QuantSpec};
 pub use sampling::{SampleRng, SamplingConfig};
 pub use sft::IGNORE_INDEX;
+pub use speculative::{SpecStats, SpecStream};

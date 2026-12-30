@@ -12,6 +12,7 @@
 //!                        [--tokenizer PATH] [--prompt TEXT | --prompt-file FILE] [--tokens 200]
 //!                        [--temperature 0.8] [--top-k 40] [--top-p 1.0]
 //!                        [--repetition-penalty 1.0] [--stop-ids ID,ID,...] [--seed 0] [--stream]
+//!                        [--draft FILE [--draft-k 4]]
 //! ferrite-train finetune [--config FILE] --base FILE --sft-data FILE.jsonl [--key value ...]
 //! ferrite-train merge --adapter FILE --out FILE [--base FILE] [--tokenizer PATH]
 //! ferrite-train quantize (--ckpt FILE | --hf-gpt2 FILE) --bits 8|4 --out FILE
@@ -20,6 +21,9 @@
 //!                          (--text FILE | --data DIR) [--window N] [--max-tokens N]
 //! ferrite-train bench-decode (--ckpt FILE | --hf-gpt2 FILE) [--prompt-tokens 32] [--tokens 128]
 //!                            [--batch 1] [--repeats 3]
+//! ferrite-train bench-decode --ckpt FILE --draft FILE [--draft-k 4] --prompt-file FILE
+//!                            [--tokenizer PATH] [--tokens 128] [--max-prompts N] [--repeats 1]
+//!                            [--temperature 0] [--top-k 0] [--seed 0]
 //! ferrite-train inspect DIR          (print a dataset manifest summary and verify the shards)
 //! ```
 //!
@@ -53,11 +57,14 @@ const USAGE: &str = "usage:
                          [--tokenizer PATH] [--prompt TEXT | --prompt-file FILE] [--tokens 200]
                          [--temperature 0.8] [--top-k 40] [--top-p 1.0]
                          [--repetition-penalty 1.0] [--stop-ids ID,ID,...] [--seed 0] [--stream]
+                         [--draft FILE [--draft-k 4]]
       generation stops at <|endoftext|> (if the tokenizer has it) or a --stop-ids token;
       --prompt-file generates one sample per non-empty line as one batch (line i: seed + i);
       --stream prints tokens as they are sampled; --adapter applies a LoRA adapter (a finetune
       run directory's best adapter is used automatically) to the --ckpt / --run model, or to the
-      base recorded in the adapter file
+      base recorded in the adapter file; --draft decodes speculatively (one prompt): the draft
+      (f32 or quantized, same tokenizer) proposes --draft-k tokens, the model verifies them in one
+      pass; same output distribution (greedy: the same text), counters printed to stderr
   ferrite-train finetune [--config FILE] --base FILE --sft-data FILE.jsonl [--key value ...]
                          (LoRA SFT; keys as for train plus sft_* / lora_*)
   ferrite-train merge --adapter FILE --out FILE [--base FILE] [--tokenizer PATH]
@@ -74,6 +81,13 @@ const USAGE: &str = "usage:
                              [--batch 1] [--repeats 3]
       greedy decoding speed on a fixed synthetic prompt: prefill time and decode tokens/s
       (median of --repeats after one warm-up)
+  ferrite-train bench-decode --ckpt FILE --draft FILE [--draft-k 4] --prompt-file FILE
+                             [--tokenizer PATH] [--tokens 128] [--max-prompts N] [--repeats 1]
+                             [--temperature 0] [--top-k 0] [--seed 0]
+      speculative vs target-only decoding on real prompts (--prompt-file: a .jsonl file of
+      {\"prompt\": ...} objects such as HumanEval, or one prompt per line): end-to-end tokens/s
+      (prefill included, --tokens new tokens per prompt, no stop token), acceptance rate; greedy
+      output is checked to be identical; --draft-k takes a comma-separated list
       generate, perplexity and bench-decode take an f32 checkpoint or a quantized file (--ckpt)
   ferrite-train inspect DATASET_DIR
   ferrite-train help                 (lists every training key with its default)";
@@ -428,6 +442,8 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
         "stop-ids",
         "seed",
         "stream",
+        "draft",
+        "draft-k",
     ])?;
     // a finetune run directory holds adapters, not a full model
     let run_adapter = f.get("run").and_then(|run| {
@@ -519,6 +535,62 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
         );
     };
     let dec = model.decoder();
+    if let Some(dpath) = f.get("draft") {
+        if prompts.is_some() {
+            return Err(
+                "--draft decodes one sequence (speculative decoding is batch size 1); give --prompt, \
+                 not --prompt-file"
+                    .into(),
+            );
+        }
+        let k: usize = f.num("draft-k", 4)?;
+        let draft =
+            ferrite_train::load_draft(ModelSource::File(dpath), &tok, model.config().vocab_size)?;
+        eprintln!(
+            "[target {ckpt}: {} params, weights {}; draft {dpath}: {} params, weights {}; k {k}]",
+            model.num_params(),
+            model.describe_weights(),
+            draft.num_params(),
+            draft.describe_weights()
+        );
+        let prompt = f.get("prompt").unwrap_or("Once upon a time");
+        use std::io::Write;
+        let mut out = std::io::stdout();
+        let (text, st) = ferrite_train::generate_text_speculative_streaming(
+            dec,
+            draft.decoder(),
+            k,
+            &tok,
+            prompt,
+            &o,
+            |piece| {
+                if stream {
+                    // a closed pipe only loses output; the generation itself still finishes
+                    let _ = out.write_all(piece.as_bytes());
+                    let _ = out.flush();
+                }
+            },
+        )?;
+        if stream {
+            println!();
+        } else {
+            println!("{text}");
+        }
+        eprintln!(
+            "[speculative: {} rounds, {} drafted, {} accepted (acceptance {:.3}), {:.2} tokens/round, \
+             {} target passes, {} draft passes, {} target-only steps, {:.1}s]",
+            st.rounds,
+            st.drafted,
+            st.accepted,
+            st.acceptance_rate(),
+            st.tokens_per_round(),
+            st.target_calls,
+            st.draft_calls,
+            st.plain_steps,
+            t0.elapsed().as_secs_f64()
+        );
+        return Ok(());
+    }
     match prompts {
         Some(prompts) => {
             let texts = generate_texts(dec, &tok, &prompts, &o)?;
@@ -703,6 +775,9 @@ fn fnv1a64(ids: &[usize]) -> String {
 
 fn cmd_bench_decode(args: &[String]) -> Result<(), String> {
     let f = Flags::parse(args, &[])?;
+    if f.has("draft") {
+        return cmd_bench_spec(&f);
+    }
     f.check_known(&[
         "ckpt",
         "hf-gpt2",
@@ -792,6 +867,264 @@ fn cmd_bench_decode(args: &[String]) -> Result<(), String> {
             "threads": rayon::current_num_threads(),
         })
     );
+    Ok(())
+}
+
+/// Prompts from a file: a `.jsonl` file of objects with a `"prompt"` string (HumanEval's
+/// format), otherwise one prompt per non-empty line.
+fn read_prompts(path: &str) -> Result<Vec<String>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let lines = text.lines().filter(|l| !l.trim().is_empty());
+    if !path.ends_with(".jsonl") {
+        return Ok(lines.map(str::to_string).collect());
+    }
+    lines
+        .enumerate()
+        .map(|(i, l)| {
+            let v: serde_json::Value =
+                serde_json::from_str(l).map_err(|e| format!("{path} record {}: {e}", i + 1))?;
+            v.get("prompt")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| format!("{path} record {}: no \"prompt\" string", i + 1))
+        })
+        .collect()
+}
+
+/// The median of `v` (non-empty).
+fn median(v: &mut [f64]) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v[v.len() / 2]
+}
+
+/// `bench-decode --draft`: speculative vs target-only (and draft-only) decoding on real prompts.
+fn cmd_bench_spec(f: &Flags) -> Result<(), String> {
+    use ferrite_nn::{SamplingConfig, SpecStats, generation, speculative};
+    f.check_known(&[
+        "ckpt",
+        "hf-gpt2",
+        "tokenizer",
+        "draft",
+        "draft-k",
+        "prompt-file",
+        "tokens",
+        "max-prompts",
+        "repeats",
+        "temperature",
+        "top-k",
+        "seed",
+    ])?;
+    let src = model_source(f)?;
+    let (model, tok) = load_inference_model(src, f.get("tokenizer"))?;
+    let cfg = *model.config();
+    let dpath = f.need("draft")?;
+    let draft = ferrite_train::load_draft(ModelSource::File(dpath), &tok, cfg.vocab_size)?;
+    let ks = f
+        .get("draft-k")
+        .unwrap_or("4")
+        .split(',')
+        .map(|x| match x.trim().parse::<usize>() {
+            Ok(k) if k >= 1 => Ok(k),
+            _ => Err(format!(
+                "--draft-k {x:?}: expected draft lengths >= 1, comma-separated"
+            )),
+        })
+        .collect::<Result<Vec<usize>, String>>()?;
+    let n: usize = f.num("tokens", 128)?;
+    let repeats: usize = f.num("repeats", 1)?;
+    let max_prompts: usize = f.num("max-prompts", 0)?;
+    let pf = f.need("prompt-file")?;
+    let mut texts = read_prompts(pf)?;
+    if max_prompts > 0 {
+        texts.truncate(max_prompts);
+    }
+    if texts.is_empty() {
+        return Err(format!("{pf} holds no prompts"));
+    }
+    if n == 0 || repeats == 0 || n >= cfg.ctx_len {
+        return Err(format!(
+            "--tokens must be in 1..{} (the context) and --repeats >= 1",
+            cfg.ctx_len
+        ));
+    }
+    // keep each prompt's last ctx - n tokens, so the target's window never slides
+    let keep = cfg.ctx_len - n;
+    let mut truncated = 0;
+    let mut prompts = Vec::with_capacity(texts.len());
+    for t in &texts {
+        let mut ids: Vec<usize> = tok
+            .encode_ordinary(t)
+            .into_iter()
+            .map(|i| i as usize)
+            .collect();
+        if ids.is_empty() {
+            return Err(format!("{pf}: a prompt encodes to no tokens"));
+        }
+        if ids.len() > keep {
+            truncated += 1;
+            ids.drain(..ids.len() - keep);
+        }
+        prompts.push(ids);
+    }
+    let sc = SamplingConfig {
+        temperature: f.num("temperature", 0.0)?,
+        top_k: f.num("top-k", 0)?,
+        max_new_tokens: n,
+        seed: f.num("seed", 0)?,
+        ..SamplingConfig::default()
+    };
+    sc.validate()
+        .map_err(|e| format!("invalid sampling settings: {e}"))?;
+    let greedy = sc.is_greedy();
+    let mean_plen = prompts.iter().map(Vec::len).sum::<usize>() as f64 / prompts.len() as f64;
+    let (td, dd) = (model.decoder(), draft.decoder());
+    println!(
+        "bench-spec: target weights {} ({} params, {}), draft {dpath} weights {} ({} params, {}); \
+         {} prompts from {pf} (mean {mean_plen:.1} tokens, {truncated} cut to their last {keep}), \
+         {n} new tokens each, {}, {} threads",
+        model.describe_weights(),
+        model.num_params(),
+        cfg.describe(),
+        draft.describe_weights(),
+        draft.num_params(),
+        draft.config().describe(),
+        prompts.len(),
+        if greedy {
+            "greedy".to_string()
+        } else {
+            format!(
+                "temperature {} top-k {} seed {}",
+                sc.temperature, sc.top_k, sc.seed
+            )
+        },
+        rayon::current_num_threads()
+    );
+    let err = |e: ferrite_nn::GenerateError| e.to_string();
+    // one warm-up of every mode on the first prompt
+    generation::generate_with(td, &prompts[0], &sc).map_err(err)?;
+    generation::generate_with(dd, &prompts[0], &sc).map_err(err)?;
+    for &k in &ks {
+        speculative::generate(td, dd, &prompts[0], &sc, k).map_err(err)?;
+    }
+
+    let plain = |m: &dyn ferrite_nn::Decoder| -> Result<(f64, Vec<Vec<usize>>), String> {
+        let mut secs = Vec::with_capacity(repeats);
+        let mut outs = Vec::new();
+        for _ in 0..repeats {
+            outs.clear();
+            let t0 = Instant::now();
+            for p in &prompts {
+                outs.push(generation::generate_with(m, p, &sc).map_err(err)?.tokens);
+            }
+            secs.push(t0.elapsed().as_secs_f64());
+        }
+        Ok((median(&mut secs), outs))
+    };
+    let report = |mode: &str, secs: f64, tokens: usize, extra: serde_json::Value| {
+        let mut j = serde_json::json!({
+            "mode": mode,
+            "target_weights": model.describe_weights(),
+            "draft_weights": draft.describe_weights(),
+            "prompts": prompts.len(),
+            "new_tokens": tokens,
+            "seconds": secs,
+            "tokens_per_s": tokens as f64 / secs.max(1e-9),
+            "greedy": greedy,
+            "temperature": sc.temperature,
+            "top_k": sc.top_k,
+            "repeats": repeats,
+            "threads": rayon::current_num_threads(),
+        });
+        if let (Some(o), Some(e)) = (j.as_object_mut(), extra.as_object()) {
+            o.extend(e.clone());
+        }
+        println!("RESULT {j}");
+    };
+    let count = |outs: &[Vec<usize>]| outs.iter().map(Vec::len).sum::<usize>();
+
+    let (t_secs, t_outs) = plain(td)?;
+    let t_tokens = count(&t_outs);
+    let t_tps = t_tokens as f64 / t_secs.max(1e-9);
+    println!(
+        "bench-spec: target-only: {t_tokens} tokens in {t_secs:.2}s, {t_tps:.1} tokens/s \
+         ({t_tokens} target passes + {} prefills)",
+        prompts.len()
+    );
+    report("target", t_secs, t_tokens, serde_json::json!({}));
+    let (d_secs, d_outs) = plain(dd)?;
+    let d_tokens = count(&d_outs);
+    println!(
+        "bench-spec: draft-only: {d_tokens} tokens in {d_secs:.2}s, {:.1} tokens/s",
+        d_tokens as f64 / d_secs.max(1e-9)
+    );
+    report("draft", d_secs, d_tokens, serde_json::json!({}));
+
+    for &k in &ks {
+        let mut secs = Vec::with_capacity(repeats);
+        let mut outs = Vec::new();
+        let mut st = SpecStats::default();
+        for _ in 0..repeats {
+            outs.clear();
+            st = SpecStats::default();
+            let t0 = Instant::now();
+            for p in &prompts {
+                let (g, s) = speculative::generate(td, dd, p, &sc, k).map_err(err)?;
+                outs.push(g.tokens);
+                st.rounds += s.rounds;
+                st.drafted += s.drafted;
+                st.accepted += s.accepted;
+                st.plain_steps += s.plain_steps;
+                st.target_calls += s.target_calls;
+                st.draft_calls += s.draft_calls;
+            }
+            secs.push(t0.elapsed().as_secs_f64());
+        }
+        if greedy && let Some(i) = (0..prompts.len()).find(|&i| outs[i] != t_outs[i]) {
+            return Err(format!(
+                "speculative greedy output differs from the target's own greedy output on prompt \
+                 {i} (k {k}): this is a bug"
+            ));
+        }
+        let s = median(&mut secs);
+        let tokens = count(&outs);
+        let tps = tokens as f64 / s.max(1e-9);
+        println!(
+            "bench-spec: speculative k {k}: {tokens} tokens in {s:.2}s, {tps:.1} tokens/s \
+             ({:.2}x target-only), acceptance {:.3} ({}/{}), {:.2} tokens/round, {} target passes, \
+             {} draft passes, {} target-only steps{}",
+            tps / t_tps,
+            st.acceptance_rate(),
+            st.accepted,
+            st.drafted,
+            st.tokens_per_round(),
+            st.target_calls,
+            st.draft_calls,
+            st.plain_steps,
+            if greedy {
+                "; output identical to target-only greedy"
+            } else {
+                ""
+            }
+        );
+        report(
+            "speculative",
+            s,
+            tokens,
+            serde_json::json!({
+                "k": k,
+                "speedup": tps / t_tps,
+                "acceptance": st.acceptance_rate(),
+                "accepted": st.accepted,
+                "drafted": st.drafted,
+                "rounds": st.rounds,
+                "tokens_per_round": st.tokens_per_round(),
+                "target_calls": st.target_calls,
+                "draft_calls": st.draft_calls,
+                "plain_steps": st.plain_steps,
+                "identical_to_target": greedy,
+            }),
+        );
+    }
     Ok(())
 }
 

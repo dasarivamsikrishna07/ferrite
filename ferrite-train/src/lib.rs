@@ -7,6 +7,7 @@
 //! * `train`: train / resume a model ([`trainer::train`]), on one device or data-parallel over
 //!   several GPUs ([`ddp`]);
 //! * `generate`: sample from a checkpoint ([`load_model`]), or from a base + LoRA adapter;
+//!   `--draft` decodes speculatively with a small draft model ([`generate_text_speculative_streaming`]);
 //! * `finetune`: LoRA supervised fine-tuning on prompt/response examples ([`finetune::finetune`]);
 //! * `merge`: fold a LoRA adapter into its base and save a plain checkpoint ([`finetune::merge`]);
 //! * `quantize`: weight-only INT8 / INT4 copy of a checkpoint for CPU inference ([`quantize`]);
@@ -22,7 +23,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use ferrite_nn::quant::{QuantGpt, QuantSpec};
-use ferrite_nn::{Config, Decoder, Gpt, SamplingConfig, generation};
+use ferrite_nn::{Config, Decoder, Gpt, SamplingConfig, SpecStats, generation, speculative};
 use ferrite_tok::Tokenizer;
 
 pub use config::TrainConfig;
@@ -373,8 +374,46 @@ pub fn generate_text_streaming(
     tok: &Tokenizer,
     prompt: &str,
     o: &SampleOptions,
-    mut on_text: impl FnMut(&str),
+    on_text: impl FnMut(&str),
 ) -> Result<String, String> {
+    let (text, ()) = stream_text(tok, prompt, o, on_text, |ids, cfg, on_token| {
+        generation::generate_streaming(model, ids, cfg, on_token)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    })?;
+    Ok(text)
+}
+
+/// [`generate_text_streaming`] with speculative decoding ([`ferrite_nn::speculative`]): `draft`
+/// proposes `k` tokens per round and `target` verifies them in one pass. The text has the
+/// target's distribution (greedy: exactly the target's greedy text). Also returns the counters
+/// (acceptance rate etc.). Load the draft with [`load_draft`] to check it shares the tokenizer.
+pub fn generate_text_speculative_streaming(
+    target: &dyn Decoder,
+    draft: &dyn Decoder,
+    k: usize,
+    tok: &Tokenizer,
+    prompt: &str,
+    o: &SampleOptions,
+    on_text: impl FnMut(&str),
+) -> Result<(String, SpecStats), String> {
+    stream_text(tok, prompt, o, on_text, |ids, cfg, on_token| {
+        speculative::generate_streaming(target, draft, ids, cfg, k, on_token)
+            .map(|(_, stats)| stats)
+            .map_err(|e| e.to_string())
+    })
+}
+
+/// The text side of streaming generation: encode `prompt`, call `on_text` with it, let `run`
+/// generate (it calls its `on_token` argument with every new token), and turn the tokens into
+/// text pieces as they arrive (see [`generate_text_streaming`]).
+fn stream_text<R>(
+    tok: &Tokenizer,
+    prompt: &str,
+    o: &SampleOptions,
+    mut on_text: impl FnMut(&str),
+    run: impl FnOnce(&[usize], &SamplingConfig, &mut dyn FnMut(usize)) -> Result<R, String>,
+) -> Result<(String, R), String> {
     let (ids, plen) = prompt_ids(tok, prompt, o.eos)?;
     let mut text = tok
         .decode(&to_u32(&ids[ids.len() - plen..]))
@@ -383,7 +422,7 @@ pub fn generate_text_streaming(
     let mut utf8 = Utf8Stream::default();
     let mut err = None;
     let cfg = o.sampling_config();
-    generation::generate_streaming(model, &ids, &cfg, |t| {
+    let r = run(&ids, &cfg, &mut |t| {
         if err.is_some() {
             return;
         }
@@ -395,15 +434,46 @@ pub fn generate_text_streaming(
             }
             Err(e) => err = Some(e.to_string()),
         }
-    })
-    .map_err(|e| e.to_string())?;
+    })?;
     if let Some(e) = err {
         return Err(e);
     }
     let rest = utf8.finish();
     on_text(&rest);
     text.push_str(&rest);
-    Ok(text)
+    Ok((text, r))
+}
+
+/// Load a speculative-decoding draft (an f32 checkpoint or a quantized file) for a target that
+/// uses tokenizer `tok` and has `target_vocab` tokens. A file written by ferrite-train records its
+/// tokenizer's hash, which must equal `tok`'s; files without one (GPT-2 weights) are checked
+/// by vocabulary size only. The vocabulary sizes must match either way.
+pub fn load_draft(
+    src: ModelSource,
+    tok: &Tokenizer,
+    target_vocab: usize,
+) -> Result<InferenceModel, String> {
+    let (model, meta) = load_inference_weights(src)?;
+    let path = match src {
+        ModelSource::File(p) | ModelSource::HfGpt2(p) => p,
+    };
+    if let Some(want) = meta.get(trainer::meta::TOKENIZER) {
+        let have = ferrite_data::tokenizer_sha256(tok);
+        if *want != have {
+            return Err(format!(
+                "draft {path} was trained with tokenizer sha256 {want}, the target's tokenizer is \
+                 {have}; speculative decoding needs the same tokenizer"
+            ));
+        }
+    }
+    let dv = model.config().vocab_size;
+    if dv != target_vocab {
+        return Err(format!(
+            "draft {path} has a vocabulary of {dv} tokens, the target {target_vocab}; speculative \
+             decoding needs the same vocabulary"
+        ));
+    }
+    Ok(model)
 }
 
 /// Sample after every prompt together (batched generation on the batched KV cache) and decode
