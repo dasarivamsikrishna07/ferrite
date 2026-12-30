@@ -211,6 +211,13 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
 - **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
 
+### Ember 100M main run, segment 1 (2026-12-30, `34af3c3`)
+- **Config** (`ember/main/ember-100m.conf`, rationale in [ember/main-run.md](ember/main-run.md)): 88,099,584 params (12 layers, 768 wide, GQA 12/4, RMSNorm, RoPE, SwiGLU, tied, vocab 16,384), ctx 1024, 4 x 64 accumulation x 1024 = 262,144 tokens/step, **9,540 steps = 2.50B tokens** (0.86 epoch, no token repeated), lr 6e-4 -> 6e-5 cosine, warmup 300, fp16.
+- **Segment 1** on Modal A10G: steps 0-760 (199.2M tokens, 8% of the run), $3.76 of compute (billing report), median 19,069 tokens/s. Survived two laptop network drops and two Modal preemptions by resuming from checkpoints; step 570 was bit-identical in all three launches that reached it.
+- **Validation loss** (409,600 fixed val tokens): 9.854 (step 0), 4.003 (190), 2.288 (380), 1.938 (570), **1.809 (760)**. No fp16 overflows, skipped steps or NaN; grad norm 0.30-0.55 after step 450.
+- **Remaining:** 8,780 steps (2.30B tokens), planned mostly on Kaggle 2xT4 (estimated 37-40 h, not yet measured at ctx 1024), since Modal alone would cost about $38.
+- **Logs:** `C:\Users\dasari\audit\modal\runs\ember-100m-main\`; checkpoint on Modal volume `ember-runs:/ember-100m-main/`.
+
 ### M7 step 4, data-parallel training on two GPUs (2026-12-30, `9db7c47`..`605c383`)
 - **What:** `ferrite_core::ddp` (`Group`/`Replica` with abortable barriers and a parameter-layout check), a gradient all-reduce in `ferrite-core/src/cuda/ddp.rs` (flat buffer, reduce-scatter then all-gather, summed in rank order; `cuMemcpyPeerAsync` when peer access is available, otherwise driver-staged), and a CPU path (`--devices cpu,cpu`) tested in default CI. `ferrite-train` splits `grad_accum` micro-batches across devices; `devices` is not a trajectory key, so checkpoints move between 1 and 2 GPUs.
 - **Safety checks:** fp16 overflow is judged on the summed gradient so every replica skips together; clipping results and a weights/moments fingerprint are compared across replicas.
