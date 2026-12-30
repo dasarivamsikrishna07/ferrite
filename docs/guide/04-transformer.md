@@ -510,6 +510,11 @@ warm-up. Every run must produce identical tokens.)
 saves each variant to measure its size: f32 336.1 MiB, INT8 94.6 MiB, INT4 58.6 MiB, INT4 with an
 INT4 head 52.6 MiB.)
 
+These speeds come from one Kaggle session. A second session on the merged branch reproduced every
+perplexity and file size above exactly, but its speeds moved by up to about 15% in both
+directions; shared vCPUs are noisy. For example, GPT-2 at batch 1 measured f32 13.0, INT8 44.7
+and INT4 40.6 tok/s. Read the ratios, not the third digit.
+
 How to read the speed table:
 
 - **INT8 decodes 3.3 to 4.7× faster than f32**, roughly in line with reading about 3.5× fewer
