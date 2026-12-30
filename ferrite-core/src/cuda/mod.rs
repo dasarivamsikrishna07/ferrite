@@ -21,6 +21,7 @@
 //!   error text ([`ok`]). Transfers have `try_*` variants that return [`DeviceError`].
 
 pub(crate) mod backward;
+pub(crate) mod ddp;
 pub(crate) mod ops;
 pub(crate) mod optim;
 

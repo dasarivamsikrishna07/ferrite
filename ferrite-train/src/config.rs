@@ -134,6 +134,11 @@ pub const KEYS: &[(&str, &str, &str)] = &[
         "cpu | cuda | cuda:N: where the model, gradients, optimizer state and batches live (cuda needs a build with --features cuda); checkpoints resume on either",
     ),
     (
+        "devices",
+        "",
+        "train only: data parallelism over several GPUs, e.g. cuda:0,cuda:1 (overrides device; grad_accum micro-batches are split evenly, so it must be a multiple of the device count); checkpoints resume on any device count; cpu,cpu runs CPU replicas for testing (no speed-up)",
+    ),
+    (
         "precision",
         "fp32",
         "fp32 | fp16: fp16 runs the GPU matmuls with fp16 operands and f32 accumulation (tensor cores) plus dynamic loss scaling; weights, optimizer state and activations stay f32 (train only; on the CPU the matmuls stay f32)",
@@ -281,6 +286,8 @@ pub struct TrainConfig {
     pub sample_tokens: usize,
     pub threads: usize,
     pub device: Device,
+    /// `train` data parallelism: one replica per device (empty: one replica on `device`).
+    pub devices: Vec<Device>,
     pub precision: MatmulPrecision,
     pub loss_scale_init: f32,
     pub loss_scale_growth: u64,
@@ -333,6 +340,7 @@ impl Default for TrainConfig {
             sample_tokens: 0,
             threads: 0,
             device: Device::Cpu,
+            devices: Vec::new(),
             precision: MatmulPrecision::F32,
             loss_scale_init: 0.0,
             loss_scale_growth: 0,
@@ -458,6 +466,15 @@ fn parse_device(v: &str) -> Result<Device, String> {
     }
 }
 
+/// A comma-separated device list (`cuda:0,cuda:1`); empty means none.
+fn parse_devices(v: &str) -> Result<Vec<Device>, String> {
+    v.split(',')
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .map(|d| parse_device(d).map_err(|e| format!("devices: {e}")))
+        .collect()
+}
+
 fn parse_bool(v: &str) -> Result<bool, String> {
     match v {
         "true" | "1" | "yes" | "on" => Ok(true),
@@ -541,6 +558,7 @@ impl TrainConfig {
             "sample_tokens" => self.sample_tokens = num(&key, v)?,
             "threads" => self.threads = num(&key, v)?,
             "device" => self.device = parse_device(v)?,
+            "devices" => self.devices = parse_devices(v)?,
             "precision" => {
                 self.precision = match v {
                     "fp32" | "f32" => MatmulPrecision::F32,
@@ -630,6 +648,12 @@ impl TrainConfig {
             "sample_tokens" => self.sample_tokens.to_string(),
             "threads" => self.threads.to_string(),
             "device" => self.device.to_string(),
+            "devices" => self
+                .devices
+                .iter()
+                .map(Device::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
             "precision" => self.precision.to_string(),
             "loss_scale_init" => format!("{:?}", self.loss_scale_init),
             "loss_scale_growth" => self.loss_scale_growth.to_string(),
@@ -803,6 +827,42 @@ impl TrainConfig {
         self.validate_optimization()
     }
 
+    /// The devices a `train` run uses, one replica each: `devices`, or `device` alone when
+    /// `devices` is empty. More than one is data parallelism ([`crate::ddp`]): every device must
+    /// be a different GPU, and the `grad_accum` micro-batches of a step are split evenly
+    /// between them, so the step (and the run's trajectory) is the same on any device count.
+    /// `cpu` may repeat (`cpu,cpu`): CPU replicas share the same cores, so that is for testing
+    /// the data-parallel code paths without GPUs, not a speed-up.
+    pub fn train_devices(&self) -> Result<Vec<Device>, String> {
+        if self.devices.len() <= 1 {
+            return Ok(vec![self.devices.first().copied().unwrap_or(self.device)]);
+        }
+        let n = self.devices.len();
+        let list = self.get("devices");
+        let cuda = self.devices.iter().filter(|d| d.is_cuda()).count();
+        if cuda != 0 && cuda != n {
+            return Err(format!(
+                "devices = {list}: replicas must be all on GPUs (cuda:N) or all on the CPU"
+            ));
+        }
+        for (i, d) in self.devices.iter().enumerate() {
+            if d.is_cuda() && self.devices[..i].contains(d) {
+                return Err(format!(
+                    "devices = {list}: {d} is listed twice; use one replica per GPU"
+                ));
+            }
+        }
+        if !self.grad_accum.is_multiple_of(n) {
+            return Err(format!(
+                "devices = {list}: grad_accum = {} micro-batches cannot be split evenly over {n} devices; set grad_accum to a multiple of {n} (for the same tokens per step, divide batch_size by the same factor, e.g. batch_size {} x grad_accum {})",
+                self.grad_accum,
+                (self.batch_size / n).max(1),
+                self.grad_accum * n
+            ));
+        }
+        Ok(self.devices.clone())
+    }
+
     /// The dynamic loss scaler of an fp16 run (`loss_scale_init`, `loss_scale_growth`).
     pub fn loss_scaler(&self) -> Result<ferrite_nn::LossScaler, String> {
         ferrite_nn::LossScaler::new(self.loss_scale_init, self.loss_scale_growth)
@@ -834,6 +894,12 @@ impl TrainConfig {
             return Err("ctx_len (the row length) must be at least 1".into());
         }
         self.lora_config().validate()?;
+        if self.devices.len() > 1 {
+            return Err(format!(
+                "devices = {}: finetune runs on one device (data parallelism is implemented for `train`); use device = cuda:N",
+                self.get("devices")
+            ));
+        }
         if self.precision != MatmulPrecision::F32 {
             return Err(format!(
                 "precision = {}: finetune runs in fp32 only (mixed precision is implemented for                  `train`)",
@@ -1051,6 +1117,56 @@ mod tests {
         // the device is not part of a run's identity: a checkpoint resumes on either
         assert!(!TRAJECTORY_KEYS.contains(&"device"));
         assert!(!MODEL_KEYS.contains(&"device"));
+    }
+
+    #[test]
+    fn devices_key() {
+        let mut c = TrainConfig::default();
+        assert!(c.devices.is_empty());
+        assert_eq!(c.train_devices().unwrap(), vec![Device::Cpu]);
+        c.device = Device::Cuda(1);
+        assert_eq!(c.train_devices().unwrap(), vec![Device::Cuda(1)]);
+        c.apply_flags(&["--devices".into(), "cuda:0, cuda:1".into()])
+            .unwrap();
+        assert_eq!(c.devices, vec![Device::Cuda(0), Device::Cuda(1)]);
+        assert_eq!(c.get("devices"), "cuda:0,cuda:1");
+        let mut d = TrainConfig::default();
+        d.set("devices", &c.get("devices")).unwrap();
+        assert_eq!(d.devices, c.devices, "round-trips");
+        // grad_accum must split evenly
+        c.grad_accum = 3;
+        let e = c.train_devices().unwrap_err();
+        assert!(e.contains("multiple of 2"), "{e}");
+        c.grad_accum = 4;
+        assert_eq!(c.train_devices().unwrap(), c.devices);
+        // one listed device is that device
+        c.set("devices", "cuda:1").unwrap();
+        assert_eq!(c.train_devices().unwrap(), vec![Device::Cuda(1)]);
+        // one replica per GPU, GPUs only
+        c.set("devices", "cuda:0,cuda:0").unwrap();
+        assert!(c.train_devices().unwrap_err().contains("listed twice"));
+        c.set("devices", "cpu,cuda:0").unwrap();
+        assert!(c.train_devices().unwrap_err().contains("all on GPUs"));
+        // CPU replicas (for tests) may repeat
+        c.set("devices", "cpu,cpu").unwrap();
+        assert_eq!(c.train_devices().unwrap(), vec![Device::Cpu, Device::Cpu]);
+        assert!(
+            c.set("devices", "cuda:0,tpu")
+                .unwrap_err()
+                .contains("devices")
+        );
+        c.set("devices", "").unwrap();
+        assert!(c.devices.is_empty());
+        // finetune stays on one device
+        c.set("devices", "cuda:0,cuda:1").unwrap();
+        c.base = "b".into();
+        c.sft_data = "s".into();
+        c.ctx_len = 8;
+        assert!(c.validate_finetune().unwrap_err().contains("one device"));
+        // like device, not part of a run's identity: checkpoints resume on any device count
+        assert!(!TRAJECTORY_KEYS.contains(&"devices"));
+        assert!(!MODEL_KEYS.contains(&"devices"));
+        assert!(c.render_all().contains("devices = cuda:0,cuda:1\n"));
     }
 
     #[test]

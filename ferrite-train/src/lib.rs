@@ -4,7 +4,8 @@
 //!
 //! * `train-tokenizer`: train a byte-level BPE vocabulary on a sample of a corpus;
 //! * `tokenize`: build token shards + manifest from text ([`ferrite_data::build()`]);
-//! * `train`: train / resume a model ([`trainer::train`]);
+//! * `train`: train / resume a model ([`trainer::train`]), on one device or data-parallel over
+//!   several GPUs ([`ddp`]);
 //! * `generate`: sample from a checkpoint ([`load_model`]), or from a base + LoRA adapter;
 //! * `finetune`: LoRA supervised fine-tuning on prompt/response examples ([`finetune::finetune`]);
 //! * `merge`: fold a LoRA adapter into its base and save a plain checkpoint ([`finetune::merge`]);
@@ -13,6 +14,7 @@
 //!   ([`load_inference_model`]).
 
 pub mod config;
+pub mod ddp;
 pub mod finetune;
 pub mod trainer;
 
@@ -24,7 +26,7 @@ use ferrite_nn::{Config, Decoder, Gpt, SamplingConfig, generation};
 use ferrite_tok::Tokenizer;
 
 pub use config::TrainConfig;
-pub use trainer::{Summary, accumulate, accumulate_scaled, train};
+pub use trainer::{Summary, accumulate, accumulate_scaled, accumulate_share, train};
 
 /// Load a tokenizer: a directory holding GPT-2's `vocab.json` + `merges.txt`, or a ferrite-tok
 /// JSON file.
