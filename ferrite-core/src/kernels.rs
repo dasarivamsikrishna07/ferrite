@@ -6,7 +6,10 @@
 use rayon::prelude::*;
 
 mod gemm;
+mod qgemm;
 use gemm::View;
+
+use crate::quant::QMatrix;
 
 /// Rows below this many multiply-adds run serially: thread hand-off would cost more than it saves.
 pub const PAR_THRESHOLD: usize = 1 << 15;
@@ -166,6 +169,31 @@ pub fn dot_rows(x: &[f32], rows: &[f32], out: &mut [f32]) {
         "dot_rows: rows is not out.len() × x.len()"
     );
     gemm::dot_rows(x, rows, out);
+}
+
+/// `x · Wᵀ` for x `[m, w.cols()]` against a quantized weight matrix W `[rows, cols]`
+/// (weight-only INT8 / INT4, see [`crate::quant`]): returns `[m, w.rows()]`.
+///
+/// Every output element is bit-identical to the same element of [`matmul`] on the dequantized
+/// matrix ([`QMatrix::dequantize`], transposed to `[cols, rows]`): each weight is dequantized to
+/// f32 (`code · scale`, one rounding) and the products are accumulated from 0.0 in column order
+/// with this CPU's multiply-add ([`fused_multiply_add`]), whatever m, the thread count or the SIMD
+/// path (AVX2/FMA, or portable code, chosen at run time). One row (`m = 1`) is a decode step.
+pub fn qmatmul(x: &[f32], m: usize, w: &QMatrix) -> Vec<f32> {
+    let mut out = vec![0.0f32; m * w.rows()];
+    qgemm::qmatmul_with(qgemm::best_path(), x, m, w, &mut out);
+    out
+}
+
+/// The code path [`qmatmul`] runs on this CPU: `"avx2-fma"`, `"fma-scalar"` (FMA without AVX2)
+/// or `"portable"` (no FMA). All three give the bits of [`matmul`] on the dequantized weights
+/// with this CPU's multiply-add; only speed differs. For logs.
+pub fn qmatmul_path() -> &'static str {
+    match qgemm::best_path() {
+        qgemm::Path::Avx2 => "avx2-fma",
+        qgemm::Path::FusedScalar => "fma-scalar",
+        qgemm::Path::Portable => "portable",
+    }
 }
 
 /// `out[b] = a[b] @ w[b or shared]`: a is [batch, m, k], w is [batch?, k, n], out is [batch, m, n].

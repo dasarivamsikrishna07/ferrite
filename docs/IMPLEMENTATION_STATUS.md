@@ -30,7 +30,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Training | token shards + manifest (`ferrite-data`), deterministic resumable sampler, `ferrite-train` CLI (train-tokenizer, tokenize, inspect, train, generate), gradient accumulation | **Verified** (M4, 2026-12-25) | `ferrite-data/tests`, `ferrite-train/tests` |
 | Inference | KV cache, temperature, top-k | Verified | `tests/kv_cache.rs` (bit-identical logits) |
 | Inference | top-p, repetition penalty, stop tokens, seeded sampling, streaming, batched generation on a ragged batched KV cache | **Verified** (M10 part 1, 2026-12-25) | `ferrite-nn/tests/generation.rs` (15 tests); batched GPT-2 greedy row equals single-sequence and Hugging Face (16/16 tokens) |
-| Inference | INT8 / INT4 | Missing | |
+| Inference | INT8 / INT4 weight-only, CPU | **Verified** (M10 part 2, 2026-12-30): per-group symmetric INT8/INT4 (group 32 or 64, f32 scales), AVX2/FMA kernel; logits bit-identical to the dequantized f32 model; `ferrite-train quantize` / `perplexity` / `bench-decode`; GPT-2 INT8 ppl +1.2%, INT4 +11.2%; decode 3.3-4.7x faster than f32. CPU only, no calibration | `ferrite-nn/tests/quant.rs`, `ferrite-core` quant/qgemm tests, `cli_quantize_then_generate_perplexity_and_bench`; see M10 part 2 below |
 | Tokenizer | GPT-2 byte-level BPE, trainer | Verified locally | 29/29 tiktoken cases, 5,532,654 TinyStories tokens; **skipped on CI** (data not in repo) |
 | Tokenizer | empty special token rejected | **Verified** (M1) | `ferrite-tok` trainer tests |
 | Tokenizer | extra special tokens at training time (`train-tokenizer --special-tokens`), Ember 16k code tokenizer | **Verified** (2026-12-25) | CLI test; [ember/data-pipeline.md](ember/data-pipeline.md) |
@@ -39,7 +39,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | Precision | FP16 / mixed precision | **Verified on a T4** (M8, 2026-12-25): `precision = fp16` runs every GPU matmul as an fp16 tensor-core GEMM (`cublasGemmEx`, f32 accumulate) with f32 weights, activations, gradients and optimizer state, plus dynamic loss scaling. 2.2x faster training step on the 100M preset. No bf16 (T4 has none); activations still f32 | `ferrite-cuda/tests/fp16.rs`, `ferrite-core/tests/precision.rs`, `ferrite-nn/tests/amp.rs`, see M8 below |
 | PEFT | LoRA and RSLoRA adapters (column blocks for fused qkv), merge/unmerge, adapter-only checkpoints, loss-masked SFT, `ferrite-train finetune` / `merge` | **Verified** (M9 part 1, 2026-12-25) | `ferrite-nn/tests/lora.rs` (13 tests), `ferrite-train/tests/finetune.rs` (3 end-to-end); no PyTorch PEFT golden yet |
 | PEFT | QLoRA, DoRA, full fine-tuning | Missing | |
-| Quantization | any | Missing | |
+| Quantization | weight-only INT8 / INT4 round-to-nearest (inference) | **Verified** (M10 part 2, 2026-12-30). No GPTQ/AWQ, no activation quantization, no QLoRA | see M10 part 2 below |
 | Benchmarks | Ferrite vs Candle / Burn / PyTorch (CPU) | **Verified** (M6, 2026-12-25) | `benchmarks/results/2026-12-25-kaggle-cpu/`; all frameworks reproduce the PyTorch loss to 1.4e-6 or better on shared weights |
 
 ## Test suite
@@ -62,6 +62,7 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 | 2026-12-25 | CPU GEMM (FMA) merged with main, `f605a2e` (Kaggle CPU and T4) | default workspace tests; 1-thread subset; cuda suites | **243 passed, 1 ignored**; 1 thread: 44 passed; cuda: **26 + 122 + 95 + 15 passed, 1 ignored**, 0 failed; GPU golden 134/134 |
 | 2026-12-25 | M8 fp16 merged with main, `0181e0c` (T4) and `b09358f` (CPU, docs-only change after `0181e0c`) | default workspace tests; cuda suites | **260 passed, 1 ignored**; cuda: **36 + 127 + 107 + 19 passed, 1 ignored**, 0 failed; GPU golden 134/134 |
 | 2026-12-25 | Eval harness merged with main, `c24f88f` (Kaggle CPU) | `ferrite-gen` fmt/clippy/tests, harness unit tests, canonical/empty sanity, Ferrite GPT-2 HumanEval+MBPP | all steps exit 0; canonical 164/164 and 257/257; GPT-2 completions identical to the pre-merge run (421/421) |
+| 2026-12-30 | M10 part 2 (INT8/INT4) merged with main, `f107bdf` (Kaggle CPU; `632b411` after it is docs only) | default workspace tests; fmt, clippy (default and cuda), rustdoc `-D warnings`; ferrite-gen and benchmarks builds | **280 passed, 1 ignored**, 0 failed; all steps exit 0 |
 | 2026-12-25 | M7 step 3 merged with main, `484fa0e` (Kaggle T4) | default workspace tests; `--features cuda` for ferrite-cuda / core / nn / train | **232 passed, 1 ignored** (default); cuda: **26 + 111 + 95 + 15 passed, 1 ignored**, 0 failed; GPU golden run 134/134 |
 
 ## Completed tasks
@@ -207,6 +208,16 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Measured** (one Kaggle CPU session, Xeon 2.20 GHz, 4 threads, median): SGEMM 2048 old 28.0, new **94.4** GFLOP/s (Candle 101.6, PyTorch 130.5); forward 1,844.9 to **1,193.4** ms (Candle 703.9, PyTorch 390.6); training 351.8 to **536.8** tokens/s (Candle 426.9, PyTorch 2,031.6). Kaggle sessions vary by up to about 20%.
 - **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
 - **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
+
+### M10 part 2, weight-only INT8 / INT4 (2026-12-30, `ab017e7`..`632b411`)
+- **Format:** symmetric per-group, s = amax/qmax, round to nearest; INT4 packed two per byte; f32 scales; group 32 (default) or 64. Block linears and the tied embedding/LM head are quantized (head INT8 by default, `--head-bits 8|4|32`); biases, norms, wpe and the KV cache stay f32. Ordinary safetensors file with `format=ferrite-quant` metadata; no silent fallback.
+- **Kernel:** `ferrite-core/src/kernels/qgemm.rs`, 16-row panels, AVX2/FMA tile picked at run time, plus FMA-scalar and portable paths. Same multiply-add order as the GEMM, so quantized logits are bit-identical to the dequantized f32 model (tested exactly).
+- **GPT-2 124M**, WikiText-2 test, 32,736 scored tokens: f32 **31.822** (HF transformers 31.822 on the same windows), INT8 32.204 (+1.2%, 136 MiB), INT4 g32 35.377 (+11.2%, 95.5 MiB), INT4 g64 37.413; INT4 head breaks it (898.85).
+- **Ember 30M pilot**, 65,408 val tokens: f32 10.8009, INT8 10.7995, INT4 10.9332 (22.8 MiB vs 120 MiB).
+- **Decode speed** (Kaggle 4 vCPU, batch 1, greedy, 128 new tokens): GPT-2 15.1 -> 51.4 (INT8) / 52.3 (INT4) tok/s; Ember-100M shape 17.8 -> 80.1 / 83.1 tok/s. Shared vCPUs vary by up to ~15% run to run. Prefill is not faster.
+- **Also fixed:** config quoted values keep spaces and escapes, and round-trip through `run.txt`.
+- **Limits:** weight-only, CPU only, no calibration, INT4 barely faster than INT8 on 4 threads, LoRA/fine-tuning of quantized models refused. Details in [guide/04-transformer.md §14](guide/04-transformer.md).
+- **Logs:** `C:\Users\dasari\audit\kaggle\quant\final\` (run `f107bdf`) and `final\eval-run-84cca17\` (speed table).
 
 ### Ember corpus, starcoderdata Python (2026-12-30, `b003c3e`)
 - **Source:** `bigcode/starcoderdata` `python/` @ `9fc30b57`, files `train-00000`..`train-00010-of-00059` (11 files, 4.32 GB parquet, sha256 recorded and checked against the Hub). Built on Modal CPU (the Kaggle secret is not passed to API-pushed kernels).

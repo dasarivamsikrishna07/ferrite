@@ -385,6 +385,156 @@ the earlier temperature + top-k sampler, so old seeds still give the same text.
   uses it (one prompt per line).
 - `Gpt::generate_uncached_with` is the full-recompute reference; the tests check it matches.
 
+## 14. Weight-only quantization: INT8 and INT4 on the CPU
+
+Section 12 ended on the observation that a decode step is bound by **reading the weights**: one
+token at batch 1 touches every parameter once and does just two flops with it. Storing the weights
+in fewer bits is therefore the direct lever on decode speed, and it also shrinks the file.
+*Weight-only* quantization stores the weights as small integers but keeps the activations, the
+KV cache and all arithmetic in f32.
+
+**The format** ([`ferrite-core/src/quant.rs`](../../ferrite-core/src/quant.rs)). It is symmetric
+and per group. Each row of a weight matrix is cut into groups of $g$ consecutive inputs ($g = 32$
+by default, 64 allowed), and each group gets one scale
+
+$$s = \frac{\max_i |w_i|}{q_{\max}},\qquad q_i = \operatorname{clamp}\big(\operatorname{round}(w_i / s), -q_{\max}, q_{\max}\big),\qquad \hat w_i = q_i\, s,$$
+
+with $q_{\max} = 127$ for INT8 and $7$ for INT4. Rounding is to nearest, with halves away from
+zero, so the error per weight is at most $s/2$ (the unit test checks that bound, plus float
+slack, on every element). Symmetric means there is no zero point, so a dequantized weight is a
+single multiply. INT4 codes are stored as the nibble $q + 8$, two per byte.
+
+- **Scales are f32, not f16.** An f16 scale would round $s$ a second time, and it underflows for
+  groups of tiny weights (f16 subnormals start at $6\cdot10^{-5}$). Its saving is small: at
+  $g = 32$, f32 scales cost 1 bit per weight and f16 would cost 0.5. Bits per weight are
+  INT8 g32 9.0, INT8 g64 8.5, INT4 g32 5.0 and INT4 g64 4.5.
+- **What is quantized:** every linear layer in the blocks (qkv, attention output, the MLP
+  matrices), plus the tied token-embedding / output-head table. That table is INT8 by default
+  even in an INT4 model (`--head-bits 8|4|32`, where 32 keeps it f32), for the reason the GPT-2
+  numbers below make plain. Biases, norm weights, the learned position table and the KV cache
+  stay f32. They are a tiny fraction of the bytes.
+- **The file** is an ordinary safetensors file. It holds an `I8` (INT8) or `U8` (packed INT4)
+  tensor `<name>.qweight` with an `F32` `<name>.scales` tensor per quantized matrix, plus the
+  f32 tensors. Its metadata says `format = ferrite-quant`, `format_version = 1`, `bits`,
+  `group_size`, `head_bits` and `scale_dtype = F32`, and it carries the full model config as
+  JSON. Loading never guesses. A quantized file loads as a quantized model and a checkpoint as an
+  f32 model, and each command prints which one it got (`weights INT4 g32, head INT8 (kernel
+  avx2-fma)`). Anything malformed is an error: a wrong length, an out-of-range code, a non-zero
+  padding nibble, a negative or non-finite scale, or a metadata mismatch.
+
+**The kernel** ([`kernels/qgemm.rs`](../../ferrite-core/src/kernels/qgemm.rs)). `qmatmul(x, m, w)`
+computes $x W^\top$ for a small batch of rows. Weights are repacked at load into panels of 16
+output rows, interleaved by input column, so the 16 codes of one column are contiguous: 16 bytes
+for INT8, 8 bytes for INT4. The AVX2 path (selected at run time when the CPU has AVX2 and FMA)
+widens them to two 8-lane f32 vectors, multiplies by the group scale and does an FMA into
+accumulators for up to 4 input rows at once. A row's result therefore never depends on the batch
+size or the thread count. There is an FMA-only scalar path, and a portable path without FMA for
+other CPUs.
+
+**Exactness.** Every path computes each output as $\sum_k x_k\,(q_k s)$ in increasing $k$, with
+the same multiply-add as the f32 GEMM (fused if and only if `gemm::uses_fma()`). So a quantized
+model's logits are bit-identical to the f32 model built from its dequantized weights, not merely
+close. `ferrite-nn/tests/quant.rs` checks this for prefill, decode, sliding-window and batched
+generation, on GPT-2 and Llama-style (GQA) configs. That turns "is the kernel right?" into an
+exact test, and it means every quantization error measured below is the error of the format, not
+of the kernel.
+
+**Using it** ([`ferrite-nn/src/quant.rs`](../../ferrite-nn/src/quant.rs)):
+
+```text
+ferrite-train quantize --ckpt run/best.safetensors --bits 4 --out run/best-int4.safetensors
+ferrite-train quantize --hf-gpt2 model.safetensors --bits 8 --out gpt2-int8.safetensors
+ferrite-train generate --ckpt run/best-int4.safetensors --prompt "def "
+ferrite-train perplexity --ckpt gpt2-int8.safetensors --tokenizer ferrite-tok/testdata/gpt2 --text test.txt
+ferrite-train bench-decode --ckpt run/best-int4.safetensors --batch 1 --tokens 128
+```
+
+`eval/ferrite-gen --ckpt` accepts a quantized file as well. In code, `QuantGpt::quantize(&gpt,
+QuantSpec::new(Bits::Int4))` produces the model. `QuantGpt` and `Gpt` both implement the
+`Decoder` trait, so the generation functions (`generation::generate_with`, `stream_batch`, ...)
+and `eval::perplexity` accept either one.
+
+### Measured (Kaggle CPU: 4 vCPU Intel Xeon @ 2.20 GHz with AVX2 + FMA, 31 GB)
+
+**GPT-2 124M** (Hugging Face weights, sha256-checked). Perplexity is measured on the first 32,768
+GPT-2 tokens of WikiText-2-raw *test*, with the rows joined by blank lines (text sha256
+`696cca6b…`). It uses 32 non-overlapping 1024-token windows, so 32,736 tokens are scored. The
+same windows through Hugging Face transformers (torch 2.11, f32) give **31.8222**, with the same
+token fingerprint. Ferrite's f32 number agrees to all printed digits.
+
+| weights | file size | ratio vs. f32 tensors | perplexity | Δ vs. f32 |
+|---|---|---|---|---|
+| f32 | 474.7 MiB (tensors) | 1.00× | 31.822 | |
+| INT8 g32, head INT8 | 136.0 MiB | 3.49× | 32.204 | +1.2% |
+| INT4 g32, head f32 | 201.3 MiB | 2.36× | 34.955 | +9.8% |
+| INT4 g32, head INT8 (default) | 95.5 MiB | 4.97× | 35.377 | +11.2% |
+| INT4 g64, head INT8 | 88.2 MiB | 5.39× | 37.413 | +17.6% |
+| INT4 g32, head INT4 | 77.1 MiB | 6.16× | **898.85** | catastrophic |
+
+GPT-2's tied embedding/head table does not survive INT4. Per-group round-to-nearest with only 15
+levels destroys it: perplexity rises 28×, while the same INT4 blocks with an INT8 table cost
+11%. This is why the table defaults to INT8. Plain round-to-nearest INT4 costs about 10% on
+GPT-2. Methods that choose the rounding with calibration data (GPTQ, AWQ) are designed to
+recover most of that, and Ferrite does not implement them.
+
+**Ember 30M pilot** (the T4 pilot's `best.safetensors`; Llama-style, vocab 16,384). Perplexity
+is measured on the first 65,536 tokens of the `ember-smol-tokens` validation split, in 128
+windows of 512.
+
+| weights | file | perplexity | Δ |
+|---|---|---|---|
+| f32 checkpoint | 120.2 MiB (126,000,480 bytes) | 10.8009 | |
+| INT8 g32, head INT8 | 33.8 MiB | 10.7995 | −0.01% |
+| INT4 g32, head INT8 | 22.8 MiB | 10.9332 | +1.2% |
+| INT4 g64, head INT8 | 20.9 MiB | 10.9681 | +1.5% |
+| INT4 g32, head INT4 | 18.8 MiB | 11.0753 | +2.5% |
+
+The small code model is far more tolerant than GPT-2: INT8 is free, and even an INT4 head costs
+only 2.5%.
+
+**Decode speed** (`ferrite-train bench-decode`, greedy, a 32-token prompt then 128 new tokens.
+Tokens/s counts new tokens after the first, summed over the batch, median of 3 runs after one
+warm-up. Every run must produce identical tokens.)
+
+| model | batch | f32 | INT8 | INT4 (head 8) | INT4 (head 4) |
+|---|---|---|---|---|---|
+| GPT-2 124M (HF weights) | 1 | 15.1 tok/s | 51.4 | 52.3 | 52.4 |
+| GPT-2 124M | 8 | 32.2 | 105.7 | 99.7 | 99.4 |
+| Ember 30M pilot | 1 | 39.6 | 149.0 | 154.6 | 149.6 |
+| Ember 30M pilot | 8 | 108.3 | 372.7 | 362.6 | 355.1 |
+| Ember-100M shape (random init, 12 × 768, 12/4 heads, vocab 16,384) | 1 | 17.8 | 80.1 | 83.1 | 82.4 |
+| Ember-100M shape | 8 | 47.7 | 184.8 | 174.8 | 172.2 |
+| Ember-100M shape, 1 thread | 1 | 11.6 | 42.7 | 50.1 | 50.5 |
+
+(The 100M rows come from `cargo run --release -p ferrite-nn --example bench_quant`, which also
+saves each variant to measure its size: f32 336.1 MiB, INT8 94.6 MiB, INT4 58.6 MiB, INT4 with an
+INT4 head 52.6 MiB.)
+
+These speeds come from one Kaggle session. A second session on the merged branch reproduced every
+perplexity and file size above exactly, but its speeds moved by up to about 15% in both
+directions; shared vCPUs are noisy. For example, GPT-2 at batch 1 measured f32 13.0, INT8 44.7
+and INT4 40.6 tok/s. Read the ratios, not the third digit.
+
+How to read the speed table:
+
+- **INT8 decodes 3.3 to 4.7× faster than f32**, roughly in line with reading about 3.5× fewer
+  bytes. INT4 reads 5 to 6× fewer bytes than f32 but is barely faster than INT8 on 4 threads, and
+  sometimes slower: unpacking nibbles and the per-element scale multiply now cost about as much
+  as the memory reads they save. Only on one thread, where compute is scarcer relative to memory
+  bandwidth, is INT4 measurably faster than INT8 (50.1 vs 42.7 tok/s).
+- **Prefill is not faster.** At GPT-2 batch 8 the prompt costs 1136 ms in f32 and 1142 to 1268 ms
+  quantized. With many rows the f32 GEMM is compute-bound and cache-blocked, and the quantized
+  kernel re-dequantizes each weight once per group of 4 rows. Weight-only quantization is a
+  decode optimisation.
+- The perplexity runs show the same thing: scoring 1024-token windows (all prefill) runs at 58
+  tok/s in f32 and 93 to 98 tok/s in INT8/INT4, a much smaller gain than in decode.
+
+Limitations, stated plainly. There are no integer dot products: activations stay f32, so this is
+not INT8 *compute*, and there is no VNNI path. There is no calibration-based rounding (GPTQ/AWQ).
+There are no f16 scales. The kernels are CPU only: `QuantGpt::quantize` refuses GPU tensors, and
+there is no CUDA kernel. A model with LoRA adapters attached is refused, and a quantized model
+cannot be fine-tuned.
+
 ## What GPT-2 does *not* have (and modern small models do)
 
 GPT-2 lacks rotary position embeddings, grouped-query attention ([GQA](https://arxiv.org/abs/2305.13245)),

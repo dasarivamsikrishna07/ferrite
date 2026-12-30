@@ -15,11 +15,16 @@
 //! or length) is simply left out of later steps. The per-element arithmetic is the same as the
 //! single-sequence path, so row `r` of a batch returns exactly what a single [`Gpt::generate_with`]
 //! call with seed `seed + r` returns.
+//!
+//! Everything here runs on any [`Decoder`]: the f32 [`Gpt`] and the weight-quantized
+//! [`QuantGpt`](crate::quant::QuantGpt) have the same methods ([`Gpt::stream`],
+//! [`Gpt::generate_batch`], ...), which call the free functions of this module ([`stream`],
+//! [`generate_batch`], ...).
 
 use std::fmt;
 
 use crate::gpt::Gpt;
-use crate::kv_cache::{BatchKvCache, KvCache};
+use crate::kv_cache::{BatchKvCache, Decoder, KvCache};
 use crate::sampling::{SampleRng, SamplingConfig, sample_next};
 
 /// Why a sequence stopped.
@@ -67,9 +72,13 @@ impl fmt::Display for GenerateError {
 
 impl std::error::Error for GenerateError {}
 
-fn check(gpt: &Gpt, prompts: &[&[usize]], cfg: &SamplingConfig) -> Result<(), GenerateError> {
+fn check(
+    model: &dyn Decoder,
+    prompts: &[&[usize]],
+    cfg: &SamplingConfig,
+) -> Result<(), GenerateError> {
     cfg.validate().map_err(GenerateError::Config)?;
-    let v = gpt.cfg.vocab_size;
+    let v = model.config().vocab_size;
     for (r, p) in prompts.iter().enumerate() {
         if p.is_empty() {
             return Err(GenerateError::EmptyPrompt(r));
@@ -97,9 +106,9 @@ fn next_input(ids: &[usize], primed: bool, ctx: usize) -> (bool, &[usize]) {
 /// Each call runs the model only for what the previous token added (one decode step; the prompt
 /// prefill on the first call), so tokens can be shown as they arrive. Iteration ends at
 /// `max_new_tokens` or at a stop token (which is not yielded); [`TokenStream::finish_reason`]
-/// then says which. Made by [`Gpt::stream`].
+/// then says which. Made by [`stream`] ([`Gpt::stream`]).
 pub struct TokenStream<'m> {
-    model: &'m Gpt,
+    model: &'m dyn Decoder,
     cfg: SamplingConfig,
     rng: SampleRng,
     ids: Vec<usize>,
@@ -146,7 +155,7 @@ impl Iterator for TokenStream<'_> {
             self.finish = Some(FinishReason::Length);
             return None;
         }
-        let ctx = self.model.cfg.ctx_len;
+        let ctx = self.model.config().ctx_len;
         let (refill, input) = next_input(&self.ids, self.primed, ctx);
         if refill {
             self.cache.clear();
@@ -164,9 +173,9 @@ impl Iterator for TokenStream<'_> {
 }
 
 /// A batch of sequences being generated together, one token per unfinished row per
-/// [`BatchStream::step`]. Made by [`Gpt::stream_batch`].
+/// [`BatchStream::step`]. Made by [`stream_batch`] ([`Gpt::stream_batch`]).
 pub struct BatchStream<'m> {
-    model: &'m Gpt,
+    model: &'m dyn Decoder,
     cfg: SamplingConfig,
     rngs: Vec<SampleRng>,
     ids: Vec<Vec<usize>>,
@@ -206,7 +215,7 @@ impl BatchStream<'_> {
     /// row order; rows that stop during this step (a stop token) produce nothing. Empty once
     /// [`BatchStream::is_done`].
     pub fn step(&mut self) -> Vec<(usize, usize)> {
-        let ctx = self.model.cfg.ctx_len;
+        let ctx = self.model.config().ctx_len;
         let max = self.cfg.max_new_tokens;
         for ((f, ids), &plen) in self.finish.iter_mut().zip(&self.ids).zip(&self.prompt_lens) {
             if f.is_none() && ids.len() - plen >= max {
@@ -258,6 +267,82 @@ impl BatchStream<'_> {
     }
 }
 
+/// Start generating after `prompt` with the KV cache; tokens come one per iteration.
+pub fn stream<'m>(
+    model: &'m dyn Decoder,
+    prompt: &[usize],
+    cfg: &SamplingConfig,
+) -> Result<TokenStream<'m>, GenerateError> {
+    check(model, &[prompt], cfg)?;
+    Ok(TokenStream {
+        model,
+        cfg: cfg.clone(),
+        rng: SampleRng::new(cfg.seed),
+        ids: prompt.to_vec(),
+        prompt_len: prompt.len(),
+        cache: KvCache::new(model.config()),
+        primed: false,
+        finish: None,
+    })
+}
+
+/// Generate after `prompt` with every [`SamplingConfig`] setting (KV cache).
+pub fn generate_with(
+    model: &dyn Decoder,
+    prompt: &[usize],
+    cfg: &SamplingConfig,
+) -> Result<Generation, GenerateError> {
+    Ok(stream(model, prompt, cfg)?.finish())
+}
+
+/// [`generate_with`], calling `on_token` with each token as soon as it is sampled.
+pub fn generate_streaming(
+    model: &dyn Decoder,
+    prompt: &[usize],
+    cfg: &SamplingConfig,
+    mut on_token: impl FnMut(usize),
+) -> Result<Generation, GenerateError> {
+    let mut s = stream(model, prompt, cfg)?;
+    for t in s.by_ref() {
+        on_token(t);
+    }
+    Ok(s.finish())
+}
+
+/// Start generating after every prompt in `prompts` together (prompts may differ in length).
+/// Row `r` samples with seed `cfg.seed + r`.
+pub fn stream_batch<'m, P: AsRef<[usize]>>(
+    model: &'m dyn Decoder,
+    prompts: &[P],
+    cfg: &SamplingConfig,
+) -> Result<BatchStream<'m>, GenerateError> {
+    let ps: Vec<&[usize]> = prompts.iter().map(AsRef::as_ref).collect();
+    check(model, &ps, cfg)?;
+    let b = ps.len();
+    Ok(BatchStream {
+        model,
+        cfg: cfg.clone(),
+        rngs: (0..b)
+            .map(|r| SampleRng::new(cfg.seed.wrapping_add(r as u64)))
+            .collect(),
+        ids: ps.iter().map(|p| p.to_vec()).collect(),
+        prompt_lens: ps.iter().map(|p| p.len()).collect(),
+        cache: BatchKvCache::new(model.config(), b),
+        primed: vec![false; b],
+        finish: vec![None; b],
+    })
+}
+
+/// Generate after every prompt together; one [`Generation`] per prompt, in order.
+/// Row `r` equals `generate_with(&prompts[r], cfg with seed = cfg.seed + r)`.
+pub fn generate_batch<P: AsRef<[usize]>>(
+    model: &dyn Decoder,
+    prompts: &[P],
+    cfg: &SamplingConfig,
+) -> Result<Vec<Generation>, GenerateError> {
+    Ok(stream_batch(model, prompts, cfg)?.finish())
+}
+
 impl Gpt {
     /// Start generating after `prompt` with the KV cache; tokens come one per iteration.
     ///
@@ -275,17 +360,7 @@ impl Gpt {
         prompt: &[usize],
         cfg: &SamplingConfig,
     ) -> Result<TokenStream<'_>, GenerateError> {
-        check(self, &[prompt], cfg)?;
-        Ok(TokenStream {
-            model: self,
-            cfg: cfg.clone(),
-            rng: SampleRng::new(cfg.seed),
-            ids: prompt.to_vec(),
-            prompt_len: prompt.len(),
-            cache: KvCache::new(&self.cfg),
-            primed: false,
-            finish: None,
-        })
+        stream(self, prompt, cfg)
     }
 
     /// Generate after `prompt` with every [`SamplingConfig`] setting (KV cache).
@@ -294,7 +369,7 @@ impl Gpt {
         prompt: &[usize],
         cfg: &SamplingConfig,
     ) -> Result<Generation, GenerateError> {
-        Ok(self.stream(prompt, cfg)?.finish())
+        generate_with(self, prompt, cfg)
     }
 
     /// [`Gpt::generate_with`], calling `on_token` with each token as soon as it is sampled.
@@ -302,13 +377,9 @@ impl Gpt {
         &self,
         prompt: &[usize],
         cfg: &SamplingConfig,
-        mut on_token: impl FnMut(usize),
+        on_token: impl FnMut(usize),
     ) -> Result<Generation, GenerateError> {
-        let mut s = self.stream(prompt, cfg)?;
-        for t in s.by_ref() {
-            on_token(t);
-        }
-        Ok(s.finish())
+        generate_streaming(self, prompt, cfg, on_token)
     }
 
     /// The reference for [`Gpt::generate_with`]: no cache, the full (autograd-free) forward over
@@ -348,21 +419,7 @@ impl Gpt {
         prompts: &[P],
         cfg: &SamplingConfig,
     ) -> Result<BatchStream<'_>, GenerateError> {
-        let ps: Vec<&[usize]> = prompts.iter().map(AsRef::as_ref).collect();
-        check(self, &ps, cfg)?;
-        let b = ps.len();
-        Ok(BatchStream {
-            model: self,
-            cfg: cfg.clone(),
-            rngs: (0..b)
-                .map(|r| SampleRng::new(cfg.seed.wrapping_add(r as u64)))
-                .collect(),
-            ids: ps.iter().map(|p| p.to_vec()).collect(),
-            prompt_lens: ps.iter().map(|p| p.len()).collect(),
-            cache: BatchKvCache::new(&self.cfg, b),
-            primed: vec![false; b],
-            finish: vec![None; b],
-        })
+        stream_batch(self, prompts, cfg)
     }
 
     /// Generate after every prompt together; one [`Generation`] per prompt, in order.
@@ -372,6 +429,6 @@ impl Gpt {
         prompts: &[P],
         cfg: &SamplingConfig,
     ) -> Result<Vec<Generation>, GenerateError> {
-        Ok(self.stream_batch(prompts, cfg)?.finish())
+        generate_batch(self, prompts, cfg)
     }
 }
