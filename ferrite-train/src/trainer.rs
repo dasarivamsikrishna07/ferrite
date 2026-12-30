@@ -43,6 +43,17 @@
 //! is bit-identical, on the other it continues within rounding). Samples are generated on the
 //! CPU (the KV cache is CPU-only): the model is copied to the host for the sample and back.
 //!
+//! # Several GPUs
+//!
+//! `devices = cuda:0,cuda:1` trains one replica per GPU, each on its own thread, with the
+//! gradients all-reduced before clipping and AdamW ([`crate::ddp`]). A step's `grad_accum`
+//! micro-batches are split evenly between the devices (so `grad_accum` must be a multiple of
+//! their number), which keeps the step's rows, and so the run's trajectory, the same on any
+//! device count: a checkpoint written by a two-GPU run resumes on one GPU (or the CPU) and the
+//! reverse, and continues within f32 summation-order rounding. Evaluation, samples and
+//! checkpoints run on the first device; before each checkpoint the replicas are checked to be
+//! bit-identical. `log.csv` is unchanged.
+//!
 //! # Precision
 //!
 //! `precision = fp16` (milestone M8) runs every GPU matmul with fp16 operands and f32
@@ -79,6 +90,7 @@ use ferrite_nn::{
 };
 
 use crate::config::{MODEL_KEYS, TrainConfig};
+use crate::ddp::{ReplicaSpec, Replicas, StepArgs};
 
 /// Metadata keys written into checkpoints and best.safetensors.
 pub mod meta {
@@ -142,7 +154,24 @@ pub fn accumulate_scaled(
     t: usize,
     loss_scale: f32,
 ) -> f32 {
-    let n = micro.len();
+    accumulate_share(model, micro, b, t, loss_scale, micro.len()) / micro.len() as f32
+}
+
+/// One data-parallel replica's part of [`accumulate_scaled`]: forward and backward over
+/// `micro`, its share of a step of `total` micro-batches (over all replicas), each loss
+/// multiplied by `loss_scale / total` before backward (by exactly the factor
+/// [`accumulate_scaled`] uses for a step of `total` micro-batches on one device). Returns the
+/// *sum* of the share's unscaled losses; `accumulate_scaled` is this with `total =
+/// micro.len()`, divided by `total`.
+pub fn accumulate_share(
+    model: &Gpt,
+    micro: &[(Vec<usize>, Vec<usize>)],
+    b: usize,
+    t: usize,
+    loss_scale: f32,
+    total: usize,
+) -> f32 {
+    let n = total;
     let mut sum = 0.0f32;
     let mut on_gpu: Option<Tensor> = None;
     for (x, y) in micro {
@@ -166,7 +195,7 @@ pub fn accumulate_scaled(
     if let Some(s) = on_gpu {
         sum = s.item();
     }
-    sum / n as f32
+    sum
 }
 
 /// Put `model` on `device`, with an error that says how to get CUDA support when it is missing.
@@ -265,8 +294,16 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     fs::create_dir_all(&files.dir).map_err(err(&cfg.out))?;
     let ckpt_path = files.path("ckpt.safetensors");
 
+    // one replica per device; this thread drives the first (all of a single-device run)
+    let devices = cfg.train_devices()?;
+    let device = devices[0];
+    let device_list = devices
+        .iter()
+        .map(Device::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
     let model = Gpt::new(mcfg, cfg.seed);
-    place(&model, cfg.device)?;
+    place(&model, device)?;
     let params: Vec<Tensor> = model.parameters().into_iter().map(|(_, p)| p).collect();
     let mut opt = AdamW::new(&params, cfg.weight_decay);
 
@@ -284,6 +321,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     let mut skipped: Vec<u64> = Vec::new();
     let mut win = (0.0f32, 0u32); // train-loss sum and count since the last log row
     let mut elapsed_before = 0.0f64;
+    let mut resumed = false;
     if Path::new(&ckpt_path).exists() {
         let st =
             ferrite_core::safetensors::SafeTensors::load(&ckpt_path).map_err(err(&ckpt_path))?;
@@ -347,6 +385,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
                 .map_err(|e| format!("{ckpt_path}: {e}"))?;
         }
         start = r.step;
+        resumed = true;
         say(&format!("resumed from {ckpt_path} at step {start}"));
     }
     if start >= cfg.steps {
@@ -365,6 +404,22 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             loss_scale: scaler.as_ref().map(LossScaler::scale),
         });
     }
+
+    // ---- the other replicas (data parallelism): built like this one, checked bit-identical ----
+    let mut replicas = if devices.len() > 1 {
+        let spec = ReplicaSpec {
+            model: mcfg,
+            seed: cfg.seed,
+            weight_decay: cfg.weight_decay,
+            precision: cfg.precision,
+            resume: resumed.then(|| ckpt_path.clone()),
+        };
+        let r = Replicas::start(&devices, &spec)?;
+        r.check_in_sync(&params, &opt)?;
+        Some(r)
+    } else {
+        None
+    };
 
     // ---- log files ----
     let log_path = files.path("log.csv");
@@ -435,7 +490,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         .map_err(|e| e.0)?;
     let eval = || {
         no_grad(|| {
-            if cfg.device.is_cuda() {
+            if device.is_cuda() {
                 // sum on the device (the same f32 additions in order), one copy back
                 let mut sum: Option<Tensor> = None;
                 for (x, y) in &val_set {
@@ -466,9 +521,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
         p
     };
     let sample = |n: usize| -> Result<String, String> {
-        let ids = on_cpu(&model, cfg.device, || {
-            model.generate(&prompt, n, 0.8, 40, 7)
-        })?;
+        let ids = on_cpu(&model, device, || model.generate(&prompt, n, 0.8, 40, 7))?;
         let ids: Vec<u32> = ids.iter().map(|&i| i as u32).collect();
         Ok(tok
             .decode(&ids)
@@ -476,18 +529,27 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     };
 
     say(&format!(
-        "model {:.3}M params ({}), vocab {vocab}; batch {b} x {accum} accum x {t} ctx = {} tokens/step; {} train / {} val tokens; on {}, {} threads{}",
+        "model {:.3}M params ({}), vocab {vocab}; batch {b} x {accum} accum x {t} ctx = {} tokens/step; {} train / {} val tokens; on {}{}, {} threads{}",
         model.num_params() as f64 / 1e6,
         mcfg.describe(),
         b * accum * t,
         ds.manifest.train.tokens,
         ds.manifest.val.tokens,
-        cfg.device,
+        device_list,
+        if devices.len() > 1 {
+            format!(
+                " (data parallel: {} replicas, {} micro-batch(es) of {b} rows each per step)",
+                devices.len(),
+                accum / devices.len()
+            )
+        } else {
+            String::new()
+        },
         rayon::current_num_threads(),
         match &scaler {
             Some(sc) => format!(
                 "; precision fp16 (fp16 GEMM operands, f32 accumulation{}), loss scale {} growing every {} steps",
-                if cfg.device.is_cuda() {
+                if device.is_cuda() {
                     ""
                 } else {
                     "; on the CPU the matmuls stay f32"
@@ -502,6 +564,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     let t0 = Instant::now();
     let elapsed = |t0: &Instant| elapsed_before + t0.elapsed().as_secs_f64();
     let mut last_log = (start, Instant::now());
+    let mut last_log_step = start;
     let train_data = ds.split(Which::Train);
     let lr_at = |s: u64| cosine_lr(s, cfg.warmup, cfg.steps, cfg.lr, cfg.min_lr);
     let save_best = |val: f32, step: u64| -> Result<(), String> {
@@ -540,6 +603,7 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
     }
 
     let mut gnorm = f32::NAN;
+    let mut allreduce_s = 0.0f64; // data parallel: all-reduce time since the last log row
     let mut consecutive = 0u64;
     let mut stopped = false;
     let mut end = start;
@@ -550,22 +614,56 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             .collect::<Result<_, _>>()
             .map_err(|e| e.0)?;
         let loss_scale = scaler.as_ref().map_or(1.0, LossScaler::scale);
-        let loss = accumulate_scaled(&model, &micro, b, t, loss_scale);
-        if cfg.debug_nan_at.contains(&(step + 1))
-            && let Some(mut g) = params[0].grad()
-        {
-            g[0] = f32::NAN;
-            params[0].set_grad(g);
-        }
+        let poison = cfg.debug_nan_at.contains(&(step + 1));
         let max_norm = if cfg.clip > 0.0 {
             cfg.clip
         } else {
             f32::INFINITY
         };
-        match clip_grad_norm_scaled(&params, max_norm, loss_scale) {
+        let (loss, clipped) = match replicas.as_mut() {
+            None => {
+                let loss = accumulate_scaled(&model, &micro, b, t, loss_scale);
+                if poison && let Some(mut g) = params[0].grad() {
+                    g[0] = f32::NAN;
+                    params[0].set_grad(g);
+                }
+                let clipped = clip_grad_norm_scaled(&params, max_norm, loss_scale);
+                if clipped.is_ok() {
+                    opt.step(&params, lr);
+                }
+                params.iter().for_each(|p| p.zero_grad());
+                (loss, clipped)
+            }
+            Some(r) => {
+                // every replica: its share, all-reduce, clip, AdamW, zero_grad
+                let args = StepArgs {
+                    batch_size: b,
+                    ctx_len: t,
+                    loss_scale,
+                    max_norm,
+                    lr,
+                    poison,
+                    sync: false,
+                };
+                let o = r
+                    .step(&model, &params, &mut opt, &micro, &args)
+                    .map_err(|e| format!("step {}: {e}", step + 1))?;
+                if step == start {
+                    say(&format!(
+                        "data parallel: {} gradient values all-reduced over {} replicas ({}), {:.1} ms at the first step",
+                        o.sync.elements,
+                        r.size(),
+                        o.sync.transport,
+                        o.sync.exchange_s * 1e3
+                    ));
+                }
+                allreduce_s += o.sync.exchange_s;
+                (o.loss, o.clip)
+            }
+        };
+        match clipped {
             Ok(n) => {
                 gnorm = n;
-                opt.step(&params, lr);
                 consecutive = 0;
                 win = (win.0 + loss, win.1 + 1);
                 if let Some(sc) = scaler.as_mut() {
@@ -603,7 +701,6 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
                 }
             }
         }
-        params.iter().for_each(|p| p.zero_grad());
 
         let done = step + 1;
         end = done;
@@ -625,15 +722,26 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             )
             .map_err(err("log.csv"))?;
             log.flush().map_err(err("log.csv"))?;
+            let steps_since = (done - last_log_step) as f64;
+            last_log_step = done;
             say(&format!(
-                "step {done:>5}/{}  train {train_loss:.4}{}  lr {lr:.2e}  |g| {gnorm:.2}  {tok_s:.0} tok/s{}",
+                "step {done:>5}/{}  train {train_loss:.4}{}  lr {lr:.2e}  |g| {gnorm:.2}  {tok_s:.0} tok/s{}{}",
                 cfg.steps,
                 val.map(|v| format!("  val {v:.4}")).unwrap_or_default(),
                 scaler
                     .as_ref()
                     .map(|sc| format!("  scale {}", sc.scale()))
-                    .unwrap_or_default()
+                    .unwrap_or_default(),
+                if replicas.is_some() {
+                    format!(
+                        "  all-reduce {:.1} ms/step",
+                        allreduce_s * 1e3 / steps_since
+                    )
+                } else {
+                    String::new()
+                }
             ));
+            allreduce_s = 0.0;
             if let Some(v) = val
                 && v < best_val
             {
@@ -666,6 +774,11 @@ pub fn train(cfg: &TrainConfig, mut say: impl FnMut(&str)) -> Result<Summary, St
             }
             let extra: Vec<(&str, &str)> =
                 extra_vals.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            if let Some(r) = &replicas {
+                // what this replica saves is what every replica holds
+                r.check_in_sync(&params, &opt)
+                    .map_err(|e| format!("step {done}: {e}"))?;
+            }
             checkpoint::save(&ckpt_path, &model, &opt, done, cfg.data_seed, &extra)
                 .map_err(err(&ckpt_path))?;
             if cfg.sample_tokens > 0 {

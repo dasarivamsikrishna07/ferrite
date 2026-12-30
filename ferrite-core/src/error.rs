@@ -96,6 +96,10 @@ pub enum DeviceError {
     /// [`Tensor::try_move_to`](crate::Tensor::try_move_to) was called on the output of an op:
     /// only leaves (parameters, inputs) can change device in place.
     NotLeaf,
+    /// A data-parallel group ([`crate::ddp`]) cannot be built or used: an invalid device list,
+    /// replicas whose parameters differ, or another replica failed (the group is then aborted
+    /// and every replica's next collective call returns this).
+    DataParallel { message: String },
 }
 
 impl fmt::Display for DeviceError {
@@ -106,6 +110,7 @@ impl fmt::Display for DeviceError {
                 "{device} requested, but ferrite-core was built without the `cuda` feature"
             ),
             DeviceError::Cuda { message } => write!(f, "CUDA error: {message}"),
+            DeviceError::DataParallel { message } => write!(f, "data parallel: {message}"),
             DeviceError::NotLeaf => write!(
                 f,
                 "move_to() changes a leaf tensor's device in place; use to() for op outputs"

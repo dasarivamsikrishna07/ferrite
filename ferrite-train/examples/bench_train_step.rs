@@ -7,8 +7,17 @@
 //! ```text
 //! cargo run -p ferrite-train --release --features cuda --example bench_train_step -- \
 //!     --preset m5 --device cuda [--batch 8] [--accum 4] [--steps 10] [--warmup 3] \
-//!     [--precision fp32|fp16]
+//!     [--precision fp32|fp16] [--devices cuda:0,cuda:1]
 //! ```
+//!
+//! `--devices cuda:0,cuda:1` (data parallelism, [`ferrite_train::ddp`]) runs one replica per
+//! GPU, each on its own thread, through the trainer's data-parallel step: every replica runs
+//! `--accum` micro-batches of `--batch` rows (so the step has `devices × accum × batch` rows),
+//! then the gradients are all-reduced, clipped and applied on every replica. The step ends
+//! when every replica's GPU has finished. The line adds `replicas`, the all-reduce's median
+//! exchange time (`allreduce_ms`: reduce-scatter plus all-gather between the GPUs, including
+//! their barriers), its median packing time and the median wait for the slowest replica's
+//! backward (`allreduce_wait_ms`), the transport (`p2p` or `staged`), and every GPU's memory.
 //!
 //! `--precision fp16` (M8) runs the step as `ferrite-train train --precision fp16` does: fp16
 //! GEMM operands with f32 accumulation on the tensor cores, the loss multiplied by the dynamic
@@ -43,6 +52,7 @@ use ferrite_core::{
 };
 use ferrite_nn::{AdamW, Arch, Config, Gpt, LossScaler, Module, clip_grad_norm_scaled, cosine_lr};
 use ferrite_train::accumulate_scaled;
+use ferrite_train::ddp::{ReplicaSpec, Replicas, StepArgs};
 
 struct Args {
     cfg: Config,
@@ -51,6 +61,7 @@ struct Args {
     steps: usize,
     warmup: usize,
     device: Device,
+    devices: Vec<Device>,
     preset: String,
     precision: MatmulPrecision,
 }
@@ -92,6 +103,23 @@ fn parse() -> Result<Args, String> {
         Some("cpu") => Device::Cpu,
         Some(o) => return Err(format!("--device {o:?} (cpu or cuda)")),
     };
+    let devices = match get("--devices") {
+        None => vec![device],
+        Some(list) => list
+            .split(',')
+            .map(|d| match d.trim() {
+                "cpu" => Ok(Device::Cpu),
+                d => d
+                    .strip_prefix("cuda:")
+                    .and_then(|n| n.parse().ok())
+                    .map(Device::Cuda)
+                    .ok_or_else(|| format!("--devices: {d:?} (cpu or cuda:N)")),
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+    };
+    if devices.is_empty() {
+        return Err("--devices: empty list".into());
+    }
     let precision = match get("--precision").as_deref() {
         None | Some("fp32") => MatmulPrecision::F32,
         Some("fp16") => MatmulPrecision::F16,
@@ -104,7 +132,8 @@ fn parse() -> Result<Args, String> {
         accum: num("--accum", p.7)?,
         steps: num("--steps", 10)?,
         warmup: num("--warmup", 3)?,
-        device,
+        device: devices[0],
+        devices,
         preset,
     })
 }
@@ -145,6 +174,9 @@ fn main() {
         eprintln!("bench_train_step: {e}");
         std::process::exit(2)
     });
+    if a.devices.len() > 1 {
+        return data_parallel(&a);
+    }
     let (cfg, b, t, accum) = (a.cfg, a.batch, a.cfg.ctx_len, a.accum);
     let model = Gpt::new(cfg, 0);
     model.move_to(a.device);
@@ -226,5 +258,137 @@ fn main() {
         tokens / median,
         tflops(flops_6n),
         tflops(flops_6n + flops_attn)
+    );
+}
+
+fn median(v: &mut [f64]) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v.get(v.len() / 2).copied().unwrap_or(f64::NAN)
+}
+
+/// The step on several devices: one replica each, through [`Replicas::step`] (the trainer's
+/// data-parallel step).
+fn data_parallel(a: &Args) {
+    let (cfg, b, t, accum) = (a.cfg, a.batch, a.cfg.ctx_len, a.accum);
+    let n = a.devices.len();
+    set_matmul_precision(a.precision);
+    let model = Gpt::new(cfg, 0);
+    model.move_to(a.devices[0]);
+    let params = model.parameter_tensors();
+    let mut opt = AdamW::new(&params, 0.1);
+    let spec = ReplicaSpec {
+        model: cfg,
+        seed: 0,
+        weight_decay: 0.1,
+        precision: a.precision,
+        resume: None,
+    };
+    let mut replicas =
+        Replicas::start(&a.devices, &spec).unwrap_or_else(|e| panic!("starting replicas: {e}"));
+    replicas
+        .check_in_sync(&params, &opt)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let fp16 = a.precision == MatmulPrecision::F16;
+    let mut scaler = LossScaler::new(
+        LossScaler::DEFAULT_INIT,
+        LossScaler::DEFAULT_GROWTH_INTERVAL,
+    )
+    .unwrap_or_else(|e| panic!("loss scaler: {e}"));
+    let total = a.warmup + a.steps;
+    let (mut times, mut exchange, mut pack, mut wait) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut first_loss, mut last_loss, mut overflows) = (f32::NAN, f32::NAN, 0usize);
+    let mut transport = String::new();
+    for step in 0..total {
+        // every replica gets `accum` micro-batches: the step has n * accum of them
+        let batches = micro(step, cfg.vocab_size, b, t, accum * n);
+        let t0 = Instant::now();
+        let s = if fp16 { scaler.scale() } else { 1.0 };
+        let args = StepArgs {
+            batch_size: b,
+            ctx_len: t,
+            loss_scale: s,
+            max_norm: 1.0,
+            lr: cosine_lr(step as u64, 2, total as u64, 1e-3, 1e-4),
+            poison: false,
+            sync: true,
+        };
+        let o = replicas
+            .step(&model, &params, &mut opt, &batches, &args)
+            .unwrap_or_else(|e| panic!("step {step}: {e}"));
+        match o.clip {
+            Ok(_) => {
+                scaler.update(true);
+            }
+            Err(e) if fp16 => {
+                overflows += 1;
+                scaler.update(false);
+                eprintln!("step {step}: fp16 overflow at loss scale {s} ({e}), step skipped");
+            }
+            Err(e) => panic!("non-finite gradients in f32: {e}"),
+        }
+        let dt = t0.elapsed().as_secs_f64();
+        if step == 0 {
+            first_loss = o.loss;
+        }
+        last_loss = o.loss;
+        transport = o.sync.transport.to_string();
+        if step >= a.warmup {
+            times.push(dt);
+            exchange.push(o.sync.exchange_s);
+            pack.push(o.sync.pack_s);
+            wait.push(o.sync.wait_s);
+        }
+    }
+    replicas
+        .check_in_sync(&params, &opt)
+        .unwrap_or_else(|e| panic!("after the run: {e}"));
+    let mean = times.iter().sum::<f64>() / times.len().max(1) as f64;
+    let med = median(&mut times);
+    let tokens = (b * accum * n * t) as f64;
+    let flops_6n = 6.0 * model.num_params() as f64 * tokens;
+    let flops_attn = 12.0 * (cfg.n_layer * cfg.ctx_len * cfg.n_embd) as f64 * tokens;
+    let tflops = |f: f64| f / med / 1e12;
+    let amp = if fp16 {
+        format!(" loss_scale={} overflow_steps={overflows}", scaler.scale())
+    } else {
+        String::new()
+    };
+    let mem = replicas
+        .memory()
+        .unwrap_or_else(|e| panic!("memory: {e}"))
+        .iter()
+        .map(|m| {
+            m.map_or("-".to_string(), |(free, total)| {
+                ((total - free) >> 20).to_string()
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let devices = a
+        .devices
+        .iter()
+        .map(Device::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    println!(
+        "BENCH preset={} device={devices} replicas={n} precision={} params={} layers={} width={} heads={} kv_heads={} ctx={t} vocab={} batch={b} accum={accum} tokens_per_step={} first_loss={first_loss:.4} last_loss={last_loss:.4} step_ms_median={:.1} step_ms_mean={:.1} tokens_per_s={:.0} tflops_6n={:.2} tflops_attn={:.2} allreduce_ms={:.2} allreduce_pack_ms={:.2} allreduce_wait_ms={:.2} transport={transport} gpu_mem_used_mib={mem}{amp}",
+        a.preset,
+        a.precision,
+        model.num_params(),
+        cfg.n_layer,
+        cfg.n_embd,
+        cfg.n_head,
+        cfg.kv_heads(),
+        cfg.vocab_size,
+        tokens,
+        med * 1e3,
+        mean * 1e3,
+        tokens / med,
+        tflops(flops_6n),
+        tflops(flops_6n + flops_attn),
+        median(&mut exchange) * 1e3,
+        median(&mut pack) * 1e3,
+        median(&mut wait) * 1e3,
     );
 }

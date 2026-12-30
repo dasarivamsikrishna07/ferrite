@@ -19,7 +19,8 @@
 //! optimizer primitives (fused AdamW, per-tensor gradient norms, gradient scaling) that let
 //! ferrite-nn's optimizer run on the device too. [`precision`] switches GPU matrix products to
 //! fp16 operands with f32 accumulation (tensor cores; mixed precision, M8) while every tensor
-//! stays f32.
+//! stays f32. [`ddp`] runs one replica per device (one thread each) and all-reduces their
+//! gradients: synchronous data parallelism over several GPUs.
 //!
 //! In-place safety: [`Tensor::update_data`] bumps a per-tensor version counter. Ops record the
 //! versions of the tensors their backward reads, and backward fails with
@@ -34,6 +35,7 @@
 mod broadcast;
 #[cfg(feature = "cuda")]
 mod cuda;
+pub mod ddp;
 mod device;
 pub mod error;
 /// The raw CPU kernels on plain slices, public so inference paths without autograd (the KV-cache

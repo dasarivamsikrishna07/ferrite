@@ -4,7 +4,9 @@
 //!
 //! - `ffi` — `extern "C"` declarations for the CUDA driver API, cuBLAS and NVRTC.
 //! - `device` — `Context` (a device's primary context), `Stream`, `DeviceBuffer` (RAII
-//!   device memory with host↔device copies) and `Event` (GPU-side timing).
+//!   device memory with host↔device copies, ranged and peer-to-peer device copies), `Event`
+//!   (GPU-side timing) and `PeerView` (another thread's allocation, for the data-parallel
+//!   all-reduce).
 //! - `nvrtc` — run-time compilation of CUDA C++ source to PTX and loading it as a `Module`.
 //! - `kernels` — Ferrite's own kernels ([`source::SOURCE`]): add, mul, scale, GELU, SiLU, row
 //!   softmax, LayerNorm forward, embedding gather.
@@ -53,7 +55,9 @@ pub mod ops;
 #[cfg(feature = "cuda")]
 pub use blas::Blas;
 #[cfg(feature = "cuda")]
-pub use device::{Context, DeviceBuffer, DeviceCopy, Event, Stream, device_count, driver_version};
+pub use device::{
+    Context, DeviceBuffer, DeviceCopy, Event, PeerView, Stream, device_count, driver_version,
+};
 #[cfg(feature = "cuda")]
 pub use kernels::{Kernels, token_ids};
 #[cfg(feature = "cuda")]

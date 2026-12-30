@@ -20,6 +20,8 @@ pub type CUfunction = *mut c_void;
 pub type CUevent = *mut c_void;
 
 pub const CUDA_SUCCESS: CUresult = 0;
+/// `cuCtxEnablePeerAccess` on a pair that already has it.
+pub const CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED: CUresult = 704;
 pub const CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT: c_int = 16;
 pub const CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR: c_int = 75;
 pub const CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR: c_int = 76;
@@ -42,6 +44,8 @@ unsafe extern "C" {
     pub fn cuDevicePrimaryCtxRelease_v2(dev: CUdevice) -> CUresult;
     pub fn cuCtxSetCurrent(ctx: CUcontext) -> CUresult;
     pub fn cuMemGetInfo_v2(free: *mut usize, total: *mut usize) -> CUresult;
+    pub fn cuDeviceCanAccessPeer(can: *mut c_int, dev: CUdevice, peer: CUdevice) -> CUresult;
+    pub fn cuCtxEnablePeerAccess(peer: CUcontext, flags: c_uint) -> CUresult;
 
     pub fn cuStreamCreate(stream: *mut CUstream, flags: c_uint) -> CUresult;
     pub fn cuStreamDestroy_v2(stream: CUstream) -> CUresult;
@@ -64,6 +68,14 @@ unsafe extern "C" {
     pub fn cuMemcpyDtoDAsync_v2(
         dst: CUdeviceptr,
         src: CUdeviceptr,
+        bytes: usize,
+        stream: CUstream,
+    ) -> CUresult;
+    pub fn cuMemcpyPeerAsync(
+        dst: CUdeviceptr,
+        dst_ctx: CUcontext,
+        src: CUdeviceptr,
+        src_ctx: CUcontext,
         bytes: usize,
         stream: CUstream,
     ) -> CUresult;

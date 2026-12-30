@@ -9,8 +9,10 @@
 //! - The driver tracks a *current* context per host thread. Every wrapper makes its own context
 //!   current before calling the driver ([`Context::bind`]; a cheap call), so objects from two
 //!   devices can be mixed on one thread without the caller managing it.
-//! - The types hold raw driver handles and are therefore neither `Send` nor `Sync`. Moving GPU work
-//!   across threads is a later concern (multi-GPU data parallelism will use one thread per device).
+//! - The types hold raw driver handles and are therefore neither `Send` nor `Sync`. Multi-GPU data
+//!   parallelism (ferrite-core's `ddp`) uses one thread per device; the only thing that crosses
+//!   threads is a [`PeerView`], a plain description (address, length, device) of an allocation
+//!   that another thread owns, read with the `unsafe` [`DeviceBuffer::copy_from_peer`].
 
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
@@ -189,6 +191,37 @@ impl Context {
             "cuMemGetInfo_v2",
         )?;
         Ok((free, total))
+    }
+}
+
+impl Context {
+    /// Whether this device can read and write `peer`'s memory directly over PCIe / NVLink
+    /// (`cuDeviceCanAccessPeer`). `false` for the device itself.
+    pub fn can_access_peer(&self, peer: &Context) -> Result<bool> {
+        if self.ordinal == peer.ordinal {
+            return Ok(false);
+        }
+        let mut can: c_int = 0;
+        // SAFETY: two valid devices; writes one int.
+        check(
+            unsafe { ffi::cuDeviceCanAccessPeer(&mut can, self.device, peer.device) },
+            "cuDeviceCanAccessPeer",
+        )?;
+        Ok(can != 0)
+    }
+
+    /// Let this context access `peer`'s allocations directly (`cuCtxEnablePeerAccess`), which
+    /// makes [`DeviceBuffer::copy_from_peer`] a direct device-to-device copy instead of one
+    /// staged through host memory by the driver. Enabling it twice is not an error. Fails if
+    /// [`Context::can_access_peer`] is `false`.
+    pub fn enable_peer_access(&self, peer: &Context) -> Result<()> {
+        self.bind()?;
+        // SAFETY: a current context and a retained peer context; flags must be 0.
+        let code = unsafe { ffi::cuCtxEnablePeerAccess(peer.raw, 0) };
+        if code == ffi::CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED {
+            return Ok(());
+        }
+        check(code, "cuCtxEnablePeerAccess")
     }
 }
 
@@ -438,6 +471,131 @@ impl<T: DeviceCopy> DeviceBuffer<T> {
         )
     }
 
+    /// Copy `n` elements of `src` starting at `src_off` into this buffer starting at `dst_off`
+    /// (device → device on one GPU), queued on `stream`. Both ranges must be in bounds.
+    pub fn copy_range_from_device(
+        &mut self,
+        dst_off: usize,
+        src: &DeviceBuffer<T>,
+        src_off: usize,
+        n: usize,
+        stream: &Stream,
+    ) -> Result<()> {
+        self.check_stream(stream)?;
+        src.check_stream(stream)?;
+        Self::check_range("copy_range_from_device (destination)", dst_off, n, self.len)?;
+        Self::check_range("copy_range_from_device (source)", src_off, n, src.len)?;
+        if n == 0 {
+            return Ok(());
+        }
+        self.ctx.bind()?;
+        // SAFETY: both ranges are in bounds (checked above); distinct buffers never overlap.
+        check(
+            unsafe {
+                ffi::cuMemcpyDtoDAsync_v2(
+                    self.ptr + Self::bytes(dst_off)? as u64,
+                    src.ptr + Self::bytes(src_off)? as u64,
+                    Self::bytes(n)?,
+                    stream.raw(),
+                )
+            },
+            "cuMemcpyDtoDAsync_v2",
+        )
+    }
+
+    /// Set elements `off .. off + n` to all-zero bits, queued on `stream`.
+    pub fn fill_zero_range(&mut self, off: usize, n: usize, stream: &Stream) -> Result<()> {
+        self.check_stream(stream)?;
+        Self::check_range("fill_zero_range", off, n, self.len)?;
+        if n == 0 {
+            return Ok(());
+        }
+        self.ctx.bind()?;
+        let ptr = self.ptr + Self::bytes(off)? as u64;
+        if size_of::<T>() == 2 {
+            // SAFETY: `n` 2-byte words inside the allocation (checked above).
+            return check(
+                unsafe { ffi::cuMemsetD16Async(ptr, 0, n, stream.raw()) },
+                "cuMemsetD16Async",
+            );
+        }
+        // SAFETY: `n` 4-byte words inside the allocation (checked above).
+        check(
+            unsafe { ffi::cuMemsetD32Async(ptr, 0, n, stream.raw()) },
+            "cuMemsetD32Async",
+        )
+    }
+
+    /// A description of this allocation that can be sent to another thread, which may then copy
+    /// from it with [`DeviceBuffer::copy_from_peer`]. The view does not keep the memory alive.
+    pub fn peer_view(&self) -> PeerView<T> {
+        PeerView {
+            ptr: self.ptr,
+            len: self.len,
+            ordinal: self.ctx.ordinal,
+            _t: PhantomData,
+        }
+    }
+
+    /// Copy `n` elements of the allocation behind `src` (owned by any thread, on any device),
+    /// starting at `src_off`, into this buffer at `dst_off`, queued on `stream`
+    /// (`cuMemcpyPeerAsync`). `src_ctx` is the primary context of `src`'s device, retained by
+    /// this thread. With [`Context::enable_peer_access`] the copy goes directly between the
+    /// devices; without it the driver stages it through host memory.
+    ///
+    /// # Safety
+    /// The allocation behind `src` must stay allocated, and must not be written, until this copy
+    /// has completed (until `stream` is synchronised), and every write to it that the copy should
+    /// see must have completed before this call (its owner synchronised its stream). The
+    /// data-parallel all-reduce guarantees both with a barrier between the ranks' streams.
+    pub unsafe fn copy_from_peer(
+        &mut self,
+        dst_off: usize,
+        src: &PeerView<T>,
+        src_off: usize,
+        n: usize,
+        src_ctx: &Context,
+        stream: &Stream,
+    ) -> Result<()> {
+        self.check_stream(stream)?;
+        if src_ctx.ordinal != src.ordinal {
+            return Err(CudaError::invalid(format!(
+                "copy_from_peer: the source is on cuda:{}, the context given is cuda:{}",
+                src.ordinal, src_ctx.ordinal
+            )));
+        }
+        Self::check_range("copy_from_peer (destination)", dst_off, n, self.len)?;
+        Self::check_range("copy_from_peer (source)", src_off, n, src.len)?;
+        if n == 0 {
+            return Ok(());
+        }
+        self.ctx.bind()?;
+        // SAFETY: both ranges are in bounds; the source's liveness and quiescence are the
+        // caller's contract above.
+        check(
+            unsafe {
+                ffi::cuMemcpyPeerAsync(
+                    self.ptr + Self::bytes(dst_off)? as u64,
+                    self.ctx.raw,
+                    src.ptr + Self::bytes(src_off)? as u64,
+                    src_ctx.raw,
+                    Self::bytes(n)?,
+                    stream.raw(),
+                )
+            },
+            "cuMemcpyPeerAsync",
+        )
+    }
+
+    fn check_range(what: &str, off: usize, n: usize, len: usize) -> Result<()> {
+        match off.checked_add(n) {
+            Some(end) if end <= len => Ok(()),
+            _ => Err(CudaError::invalid(format!(
+                "{what}: elements {off}..{off}+{n} are outside a buffer of {len}"
+            ))),
+        }
+    }
+
     /// Copy the buffer into a new `Vec` (device → host), waiting for earlier work on `stream`.
     pub fn to_host(&self, stream: &Stream) -> Result<Vec<T>> {
         let mut v = vec![T::default(); self.len];
@@ -488,6 +646,42 @@ impl<T: DeviceCopy> Drop for DeviceBuffer<T> {
                 ffi::cuMemFree_v2(self.ptr);
             }
         }
+    }
+}
+
+/// Where another thread's [`DeviceBuffer`] lives: its device address, element count and device
+/// ordinal. Plain data (so `Send` and `Sync`), it neither owns nor borrows the memory; reading
+/// through it is [`DeviceBuffer::copy_from_peer`], which is `unsafe` for that reason.
+#[derive(Debug)]
+pub struct PeerView<T: DeviceCopy> {
+    ptr: CUdeviceptr,
+    len: usize,
+    ordinal: usize,
+    _t: PhantomData<T>,
+}
+
+impl<T: DeviceCopy> Clone for PeerView<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T: DeviceCopy> Copy for PeerView<T> {}
+
+impl<T: DeviceCopy> PeerView<T> {
+    /// Number of elements of the allocation.
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Whether the allocation has no elements.
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// The device the allocation is on.
+    pub fn ordinal(&self) -> usize {
+        self.ordinal
     }
 }
 
