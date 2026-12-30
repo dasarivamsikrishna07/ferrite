@@ -208,6 +208,13 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Remaining CPU gap** is in non-matmul ops (softmax, normalisation, permute copies).
 - **Logs:** `C:\Users\dasari\audit\kaggle\gemm\final\` (benchmarks), `final_merged\` (tests).
 
+### Ember 30M pilot (2026-12-25, `830cf3d`..`3e021bf`)
+- **Run:** 31.5M params (8 layers, 512 wide, 8q/4kv heads, ctx 512, vocab 16,384), fp16 on one Kaggle T4, batch 16 x 512, 7,350 steps = 60.2M tokens (3.71 epochs of `ember-smol-tokens`), lr 1e-3 cosine to 1e-4. Median 26,288 tokens/s (24,264 including evals), 2,486 s of training, about 0.8 T4 session-hours in total.
+- **Loss:** val 9.809 (step 0), 2.856 (1 epoch), 2.547 (2), 2.427 (3), best **2.4055** at step 7,000; the train/val gap grew to 0.57. One fp16 overflow step was skipped (scale 524,288 to 262,144).
+- **Eval** (greedy, CPU): HumanEval 0/164 (verbatim and stripped prompts), MBPP 0/257, as expected for 16M unique tokens; canonical sanity 100%. The end-to-end path train, checkpoint, `ferrite-gen --ckpt`, evaluate works.
+- **Findings:** unique data is the limit (the corpus is about 11 T4-minutes per epoch); CPU generation for this model ran at 5.4-13.4 new tokens/s because prompt plus 512 new tokens overflows ctx 512 and re-prefills (not yet measured separately); `sample_prompt` values lose trailing spaces (`TrainConfig::set` trims).
+- **Details:** [ember/pilot.md](ember/pilot.md); logs `C:\Users\dasari\audit\kaggle\pilot\final\`.
+
 ### Ember eval harness (2026-12-25, `3331bd0`..`c24f88f`)
 - **What:** `python -m ember_eval fetch|sanity|gen-hf|evaluate` plus `eval/ferrite-gen`, a separate Cargo workspace (like `benchmarks/`) that generates from a ferrite-train checkpoint or HF GPT-2 with batched KV-cache decoding and per-problem stop sequences. Datasets pinned: `openai/openai_humaneval` @ `7dce6050`, `google-research-datasets/mbpp` sanitized @ `4bb6404f`, with parquet sha256 recorded. Unbiased pass@k; one subprocess per sample with timeout and rlimits; refuses to run without `EMBER_EVAL_SANDBOX=1`.
 - **Validation (Kaggle):** canonical solutions 100% on both, empty completions 0%. `Salesforce/codegen-350M-mono` HumanEval n=20, T=0.2: pass@1 13.41%, pass@10 20.96% (paper: 12.76% / 23.11% at n=200, best temperature); greedy MBPP 23.35%. `bigcode/tiny_starcoder_py` greedy HumanEval (stripped prompt) 9.15% (model card 7.84%). GPT-2 0% on both, through Ferrite and through transformers, with identical completions.
