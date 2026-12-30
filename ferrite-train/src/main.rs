@@ -679,12 +679,26 @@ fn cmd_perplexity(args: &[String]) -> Result<(), String> {
             "tokens": tokens.len(),
             "windows": p.windows,
             "window": window,
+            "tokens_fnv1a64": fnv1a64(&tokens),
             "weights": model.describe_weights(),
             "seconds": secs,
             "threads": rayon::current_num_threads(),
         })
     );
     Ok(())
+}
+
+/// FNV-1a (64-bit) over the ids as little-endian u32: a fingerprint of the scored tokens, so
+/// another implementation can check it scored the same sequence.
+fn fnv1a64(ids: &[usize]) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &id in ids {
+        for b in (id as u32).to_le_bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    format!("{h:016x}")
 }
 
 fn cmd_bench_decode(args: &[String]) -> Result<(), String> {
