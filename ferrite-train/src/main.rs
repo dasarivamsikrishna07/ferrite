@@ -14,8 +14,17 @@
 //!                        [--repetition-penalty 1.0] [--stop-ids ID,ID,...] [--seed 0] [--stream]
 //! ferrite-train finetune [--config FILE] --base FILE --sft-data FILE.jsonl [--key value ...]
 //! ferrite-train merge --adapter FILE --out FILE [--base FILE] [--tokenizer PATH]
+//! ferrite-train quantize (--ckpt FILE | --hf-gpt2 FILE) --bits 8|4 --out FILE
+//!                        [--group-size 32|64] [--head-bits 8|4|32]
+//! ferrite-train perplexity (--ckpt FILE | --hf-gpt2 FILE) [--tokenizer PATH]
+//!                          (--text FILE | --data DIR) [--window N] [--max-tokens N]
+//! ferrite-train bench-decode (--ckpt FILE | --hf-gpt2 FILE) [--prompt-tokens 32] [--tokens 128]
+//!                            [--batch 1] [--repeats 3]
 //! ferrite-train inspect DIR          (print a dataset manifest summary and verify the shards)
 //! ```
+//!
+//! `generate`, `perplexity` and `bench-decode` take an f32 checkpoint or a quantized file written
+//! by `quantize` (`--ckpt`); the kind is read from the file and printed, never converted.
 //!
 //! Errors are printed as `error: …` and exit with status 1.
 
@@ -23,9 +32,11 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use ferrite_data::{BuildOptions, Dataset};
+use ferrite_nn::quant::{Bits, QuantSpec};
 use ferrite_train::config::KEYS;
 use ferrite_train::{
-    SampleOptions, TrainConfig, generate_text, generate_text_streaming, generate_texts, load_model,
+    InferenceModel, ModelSource, SampleOptions, TrainConfig, generate_text,
+    generate_text_streaming, generate_texts, load_inference_model, load_inference_weights,
     load_tokenizer,
 };
 
@@ -50,6 +61,20 @@ const USAGE: &str = "usage:
   ferrite-train finetune [--config FILE] --base FILE --sft-data FILE.jsonl [--key value ...]
                          (LoRA SFT; keys as for train plus sft_* / lora_*)
   ferrite-train merge --adapter FILE --out FILE [--base FILE] [--tokenizer PATH]
+  ferrite-train quantize (--ckpt FILE | --hf-gpt2 FILE) --bits 8|4 --out FILE
+                         [--group-size 32|64] [--head-bits 8|4|32]
+      weight-only quantization for CPU inference: every Linear weight at --bits, the tied
+      embedding/output head at --head-bits (default 8; 32 keeps it f32), one f32 scale per
+      --group-size inputs (default 32); --ckpt is a ferrite-train checkpoint
+  ferrite-train perplexity (--ckpt FILE | --hf-gpt2 FILE) [--tokenizer PATH]
+                           (--text FILE | --data DIR) [--window N] [--max-tokens N]
+      mean NLL / perplexity over consecutive windows (default: the model's context) of a text
+      file or a dataset's validation split
+  ferrite-train bench-decode (--ckpt FILE | --hf-gpt2 FILE) [--prompt-tokens 32] [--tokens 128]
+                             [--batch 1] [--repeats 3]
+      greedy decoding speed on a fixed synthetic prompt: prefill time and decode tokens/s
+      (median of --repeats after one warm-up)
+      generate, perplexity and bench-decode take an f32 checkpoint or a quantized file (--ckpt)
   ferrite-train inspect DATASET_DIR
   ferrite-train help                 (lists every training key with its default)";
 
@@ -461,9 +486,12 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
         Some(a) => {
             let b =
                 ferrite_train::finetune::load_finetuned(a, ckpt.as_deref(), f.get("tokenizer"))?;
-            (b.model, b.tok)
+            (InferenceModel::F32(b.model), b.tok)
         }
-        None => load_model(ckpt.as_deref().unwrap_or_default(), f.get("tokenizer"))?,
+        None => load_inference_model(
+            ModelSource::File(ckpt.as_deref().unwrap_or_default()),
+            f.get("tokenizer"),
+        )?,
     };
     let ckpt = adapter.or(ckpt).unwrap_or_default();
     let eos = tok.special_token_id(ferrite_tok::io::GPT2_ENDOFTEXT);
@@ -484,14 +512,16 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
     let t0 = Instant::now();
     let report = |t0: Instant| {
         eprintln!(
-            "[{ckpt}: {} params, {:.1}s]",
+            "[{ckpt}: {} params, weights {}, {:.1}s]",
             model.num_params(),
+            model.describe_weights(),
             t0.elapsed().as_secs_f64()
         );
     };
+    let dec = model.decoder();
     match prompts {
         Some(prompts) => {
-            let texts = generate_texts(&model, &tok, &prompts, &o)?;
+            let texts = generate_texts(dec, &tok, &prompts, &o)?;
             report(t0);
             for (i, t) in texts.iter().enumerate() {
                 println!("=== {i} ===\n{t}");
@@ -502,7 +532,7 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
             if stream {
                 use std::io::Write;
                 let mut out = std::io::stdout();
-                generate_text_streaming(&model, &tok, prompt, &o, |piece| {
+                generate_text_streaming(dec, &tok, prompt, &o, |piece| {
                     // a closed pipe only loses output; the generation itself still finishes
                     let _ = out.write_all(piece.as_bytes());
                     let _ = out.flush();
@@ -510,12 +540,258 @@ fn cmd_generate(args: &[String]) -> Result<(), String> {
                 println!();
                 report(t0);
             } else {
-                let text = generate_text(&model, &tok, prompt, &o)?;
+                let text = generate_text(dec, &tok, prompt, &o)?;
                 report(t0);
                 println!("{text}");
             }
         }
     }
+    Ok(())
+}
+
+/// `--ckpt FILE` or `--hf-gpt2 FILE`, exactly one.
+fn model_source(f: &Flags) -> Result<ModelSource<'_>, String> {
+    match (f.get("ckpt"), f.get("hf-gpt2")) {
+        (Some(c), None) => Ok(ModelSource::File(c)),
+        (None, Some(h)) => Ok(ModelSource::HfGpt2(h)),
+        _ => Err(format!(
+            "give exactly one of --ckpt FILE or --hf-gpt2 FILE\n{USAGE}"
+        )),
+    }
+}
+
+fn bits_flag(f: &Flags, k: &str, default: u32, allow_f32: bool) -> Result<Option<Bits>, String> {
+    let n: u32 = f.num(k, default)?;
+    match (Bits::from_bits(n), n) {
+        (Some(b), _) => Ok(Some(b)),
+        (None, 32) if allow_f32 => Ok(None),
+        _ => Err(format!(
+            "--{k} {n}: expected 8 or 4{}",
+            if allow_f32 { " (or 32 for f32)" } else { "" }
+        )),
+    }
+}
+
+fn cmd_quantize(args: &[String]) -> Result<(), String> {
+    let f = Flags::parse(args, &[])?;
+    f.check_known(&["ckpt", "hf-gpt2", "bits", "out", "group-size", "head-bits"])?;
+    let src = model_source(&f)?;
+    let out = f.need("out")?;
+    f.need("bits")?;
+    let bits = bits_flag(&f, "bits", 8, false)?.ok_or("--bits must be 8 or 4")?;
+    let spec = QuantSpec {
+        bits,
+        group_size: f.num("group-size", 32)?,
+        head: bits_flag(&f, "head-bits", 8, true)?,
+    };
+    let t0 = Instant::now();
+    let r = ferrite_train::quantize(src, spec, out)?;
+    let mib = |b: u64| b as f64 / (1024.0 * 1024.0);
+    println!(
+        "quantized {} params ({}) to {} in {:.1}s: {out} is {:.1} MiB ({} bytes; f32 tensors {:.1} MiB, {:.2}x smaller)",
+        r.model.num_params(),
+        r.model.config().describe(),
+        spec.describe(),
+        t0.elapsed().as_secs_f64(),
+        mib(r.file_bytes),
+        r.file_bytes,
+        mib(r.f32_bytes),
+        r.f32_bytes as f64 / r.file_bytes as f64
+    );
+    Ok(())
+}
+
+fn cmd_perplexity(args: &[String]) -> Result<(), String> {
+    let f = Flags::parse(args, &[])?;
+    f.check_known(&[
+        "ckpt",
+        "hf-gpt2",
+        "tokenizer",
+        "text",
+        "data",
+        "window",
+        "max-tokens",
+    ])?;
+    let src = model_source(&f)?;
+    let t_load = Instant::now();
+    let (tokens, model, what) = match (f.get("text"), f.get("data")) {
+        (Some(text), None) => {
+            let (model, tok) = load_inference_model(src, f.get("tokenizer"))?;
+            let s = std::fs::read_to_string(text).map_err(|e| format!("{text}: {e}"))?;
+            let ids: Vec<usize> = tok
+                .encode_ordinary(&s)
+                .into_iter()
+                .map(|i| i as usize)
+                .collect();
+            (ids, model, format!("text {text} ({} bytes)", s.len()))
+        }
+        (None, Some(dir)) => {
+            let (model, meta) = load_inference_weights(src)?;
+            let ds = Dataset::open(dir).map_err(|e| e.0)?;
+            if let Some(want) = meta.get(ferrite_train::trainer::meta::TOKENIZER)
+                && *want != ds.manifest.tokenizer_sha256
+            {
+                return Err(format!(
+                    "{dir} was tokenized with tokenizer {}, the model with {want}",
+                    ds.manifest.tokenizer_sha256
+                ));
+            }
+            let ids = ds
+                .split(ferrite_data::dataset::Which::Val)
+                .read_all()
+                .map_err(|e| e.0)?;
+            let ids: Vec<usize> = ids.into_iter().map(|i| i as usize).collect();
+            (ids, model, format!("validation split of {dir}"))
+        }
+        _ => {
+            return Err(format!(
+                "give exactly one of --text FILE or --data DIR\n{USAGE}"
+            ));
+        }
+    };
+    let load_s = t_load.elapsed().as_secs_f64();
+    let mut tokens = tokens;
+    let max: usize = f.num("max-tokens", 0)?;
+    if max > 0 {
+        tokens.truncate(max);
+    }
+    let window: usize = f.num("window", model.config().ctx_len)?;
+    let t0 = Instant::now();
+    let p = ferrite_nn::eval::perplexity(model.decoder(), &tokens, window)?;
+    let secs = t0.elapsed().as_secs_f64();
+    println!(
+        "perplexity {:.4} (mean nll {:.5}) over {} scored tokens of {} in {} windows of {window}; \
+         weights {}; {what}; {secs:.1}s ({:.0} tokens/s), load {load_s:.1}s",
+        p.ppl(),
+        p.nll,
+        p.scored,
+        tokens.len(),
+        p.windows,
+        model.describe_weights(),
+        p.scored as f64 / secs.max(1e-9)
+    );
+    println!(
+        "RESULT {}",
+        serde_json::json!({
+            "ppl": p.ppl(),
+            "nll": p.nll,
+            "scored_tokens": p.scored,
+            "tokens": tokens.len(),
+            "windows": p.windows,
+            "window": window,
+            "tokens_fnv1a64": fnv1a64(&tokens),
+            "weights": model.describe_weights(),
+            "seconds": secs,
+            "threads": rayon::current_num_threads(),
+        })
+    );
+    Ok(())
+}
+
+/// FNV-1a (64-bit) over the ids as little-endian u32: a fingerprint of the scored tokens, so
+/// another implementation can check it scored the same sequence.
+fn fnv1a64(ids: &[usize]) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &id in ids {
+        for b in (id as u32).to_le_bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    format!("{h:016x}")
+}
+
+fn cmd_bench_decode(args: &[String]) -> Result<(), String> {
+    let f = Flags::parse(args, &[])?;
+    f.check_known(&[
+        "ckpt",
+        "hf-gpt2",
+        "prompt-tokens",
+        "tokens",
+        "batch",
+        "repeats",
+    ])?;
+    let src = model_source(&f)?;
+    let (model, _) = load_inference_weights(src)?;
+    let cfg = *model.config();
+    let plen: usize = f.num("prompt-tokens", 32)?;
+    let n: usize = f.num("tokens", 128)?;
+    let batch: usize = f.num("batch", 1)?;
+    let repeats: usize = f.num("repeats", 3)?;
+    if plen == 0 || n < 2 || batch == 0 || repeats == 0 {
+        return Err("--prompt-tokens, --batch, --repeats >= 1 and --tokens >= 2".into());
+    }
+    if plen + n > cfg.ctx_len {
+        return Err(format!(
+            "--prompt-tokens + --tokens = {} exceeds the context {} (the window would slide)",
+            plen + n,
+            cfg.ctx_len
+        ));
+    }
+    // a fixed synthetic prompt per row: speed does not depend on the token values
+    let prompts: Vec<Vec<usize>> = (0..batch)
+        .map(|r| {
+            (0..plen)
+                .map(|i| (i * 7919 + r * 104_729 + 13) % cfg.vocab_size)
+                .collect()
+        })
+        .collect();
+    let sc = ferrite_nn::SamplingConfig::greedy(n);
+    let dec = model.decoder();
+    let run = || -> Result<(f64, f64, Vec<Vec<usize>>), String> {
+        let mut st =
+            ferrite_nn::generation::stream_batch(dec, &prompts, &sc).map_err(|e| e.to_string())?;
+        let t0 = Instant::now();
+        st.step(); // prefill + the first token
+        let t1 = Instant::now();
+        while !st.is_done() {
+            st.step();
+        }
+        let t2 = Instant::now();
+        let toks = (0..batch).map(|r| st.generated(r).to_vec()).collect();
+        Ok(((t1 - t0).as_secs_f64(), (t2 - t1).as_secs_f64(), toks))
+    };
+    let (_, _, first) = run()?; // warm-up
+    let mut prefill = Vec::new();
+    let mut decode = Vec::new();
+    for _ in 0..repeats {
+        let (p, d, toks) = run()?;
+        if toks != first {
+            return Err("greedy decoding gave different tokens between repeats".into());
+        }
+        prefill.push(p);
+        decode.push(d);
+    }
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    let (p, d) = (median(&mut prefill), median(&mut decode));
+    let tps = (batch * (n - 1)) as f64 / d;
+    println!(
+        "bench-decode: weights {}, {} params, batch {batch}, prompt {plen}, {n} new tokens: \
+         prefill {:.1} ms, decode {:.2} ms/step, {tps:.1} tokens/s (median of {repeats}, {} threads)",
+        model.describe_weights(),
+        model.num_params(),
+        p * 1e3,
+        d * 1e3 / (n - 1) as f64,
+        rayon::current_num_threads()
+    );
+    println!(
+        "RESULT {}",
+        serde_json::json!({
+            "weights": model.describe_weights(),
+            "params": model.num_params(),
+            "batch": batch,
+            "prompt_tokens": plen,
+            "new_tokens": n,
+            "prefill_ms": p * 1e3,
+            "decode_ms_per_step": d * 1e3 / (n - 1) as f64,
+            "decode_tokens_per_s": tps,
+            "repeats": repeats,
+            "threads": rayon::current_num_threads(),
+        })
+    );
     Ok(())
 }
 
@@ -542,6 +818,9 @@ fn main() {
         "finetune" => cmd_finetune(rest),
         "merge" => cmd_merge(rest),
         "generate" => cmd_generate(rest),
+        "quantize" => cmd_quantize(rest),
+        "perplexity" => cmd_perplexity(rest),
+        "bench-decode" => cmd_bench_decode(rest),
         "inspect" => cmd_inspect(rest),
         "help" | "--help" | "-h" => {
             help();

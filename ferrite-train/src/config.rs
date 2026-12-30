@@ -1,9 +1,17 @@
 //! Training configuration: a `key = value` file and/or `--key value` flags.
 //!
-//! The config file is one `key = value` per line; `#` starts a comment; string values may be
-//! quoted (`sample_prompt = "Once upon a time"`). Flags use the same keys with `--` and either
-//! `_` or `-` (`--n-layer 4`, `--n_layer=4`); a boolean flag alone means true (`--llama`), and
-//! `--no-bias` is `--bias false`. Flags override the file.
+//! The config file is one `key = value` per line; `#` starts a comment. Unquoted values are
+//! trimmed and end at `#`. A value may be double-quoted (`sample_prompt = "Once upon a time"`)
+//! and is then taken exactly as written, spaces included (`sample_prompt = "def "` keeps its
+//! trailing space), with five escapes: `\"`, `\\`, `\n`, `\t`, `\r`. Any other backslash is
+//! literal, so a Windows path reads unchanged unless it is quoted *and* contains one of those
+//! pairs (write it unquoted, with `\\`, or with `/`). Anything after the closing quote other than
+//! a comment is an error. [`TrainConfig::render_all`] (the run directory's `run.txt`) quotes and
+//! escapes each value that needs it, so `run.txt` reads back to the same config.
+//!
+//! Flags use the same keys with `--` and either `_` or `-` (`--n-layer 4`, `--n_layer=4`); a
+//! boolean flag alone means true (`--llama`), and `--no-bias` is `--bias false`. Flags override
+//! the file.
 //!
 //! Every key, its default and meaning is in [`KEYS`] (printed by `ferrite-train help`).
 //!
@@ -349,6 +357,90 @@ impl Default for TrainConfig {
     }
 }
 
+/// Keys whose value is free text, set verbatim (no trimming) by [`TrainConfig::set`].
+pub const TEXT_KEYS: &[&str] = &[
+    "data",
+    "out",
+    "sample_prompt",
+    "base",
+    "sft_data",
+    "sft_val",
+    "tokenizer",
+];
+
+/// The value of a config-file line after `=`: a quoted value unescaped (see the module docs),
+/// otherwise the text before any `#`, trimmed.
+fn parse_value(v: &str) -> Result<String, String> {
+    let v = v.trim_start();
+    let Some(rest) = v.strip_prefix('"') else {
+        return Ok(v.split('#').next().unwrap_or("").trim().to_string());
+    };
+    let mut out = String::new();
+    let mut chars = rest.chars();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '"' => {
+                let tail = chars.as_str().trim();
+                if !(tail.is_empty() || tail.starts_with('#')) {
+                    return Err(format!(
+                        "unexpected text {tail:?} after the closing quote (use \\\" for a quote \
+                         inside the value)"
+                    ));
+                }
+                return Ok(out);
+            }
+            '\\' => {
+                let next = chars.as_str().chars().next();
+                let esc = match next {
+                    Some('"') => Some('"'),
+                    Some('\\') => Some('\\'),
+                    Some('n') => Some('\n'),
+                    Some('t') => Some('\t'),
+                    Some('r') => Some('\r'),
+                    _ => None,
+                };
+                match esc {
+                    Some(c) => {
+                        out.push(c);
+                        chars.next();
+                    }
+                    // not an escape: a literal backslash (Windows paths)
+                    None => out.push('\\'),
+                }
+            }
+            c => out.push(c),
+        }
+    }
+    Err("unterminated quote".to_string())
+}
+
+/// `v` as it appears in a config file: bare when that reads back unchanged, otherwise quoted
+/// with `\`, `"` and control characters escaped (the inverse of `parse_value`).
+fn quote_value(v: &str) -> String {
+    let bare = !v.is_empty()
+        && v.trim() == v
+        && !v.starts_with('"')
+        && !v.contains(['#', ' '])
+        && !v.chars().any(char::is_control);
+    if bare {
+        return v.to_string();
+    }
+    let mut out = String::with_capacity(v.len() + 2);
+    out.push('"');
+    for ch in v.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 fn canon(key: &str) -> String {
     key.trim().replace('-', "_")
 }
@@ -376,9 +468,16 @@ fn parse_bool(v: &str) -> Result<bool, String> {
 
 impl TrainConfig {
     /// Set one key from its text value.
+    ///
+    /// Number, boolean and choice values are trimmed. Free-text values (paths, `sample_prompt`,
+    /// see [`TEXT_KEYS`]) are kept exactly as given: `"def "` stays `"def "`.
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
         let key = canon(key);
-        let v = value.trim();
+        let v = if TEXT_KEYS.contains(&key.as_str()) {
+            value
+        } else {
+            value.trim()
+        };
         fn num<T: std::str::FromStr>(k: &str, v: &str) -> Result<T, String> {
             v.parse()
                 .map_err(|_| format!("{k} = {v:?}: expected a number"))
@@ -565,15 +664,8 @@ impl TrainConfig {
             let (k, v) = line.split_once('=').ok_or_else(|| {
                 format!("{source}:{}: expected `key = value`, got {line:?}", i + 1)
             })?;
-            let v = v.trim();
-            let v = if let Some(rest) = v.strip_prefix('"') {
-                rest.split_once('"')
-                    .map(|(s, _)| s)
-                    .ok_or_else(|| format!("{source}:{}: unterminated quote", i + 1))?
-            } else {
-                v.split('#').next().unwrap_or("").trim()
-            };
-            self.set(k, v)
+            let v = parse_value(v).map_err(|e| format!("{source}:{}: {e}", i + 1))?;
+            self.set(k, &v)
                 .map_err(|e| format!("{source}:{}: {e}", i + 1))?;
         }
         Ok(())
@@ -637,14 +729,7 @@ impl TrainConfig {
     /// All keys, as a config file.
     pub fn render_all(&self) -> String {
         KEYS.iter()
-            .map(|(k, _, _)| {
-                let v = self.get(k);
-                if v.contains('#') || v.contains(' ') || v.is_empty() {
-                    format!("{k} = \"{v}\"\n")
-                } else {
-                    format!("{k} = {v}\n")
-                }
-            })
+            .map(|(k, _, _)| format!("{k} = {}\n", quote_value(&self.get(k))))
             .collect()
     }
 
@@ -862,6 +947,60 @@ mod tests {
         let mut d = TrainConfig::default();
         d.apply_file_text(&c.render_all(), "rendered").unwrap();
         assert_eq!(c, d);
+    }
+
+    #[test]
+    fn quoted_values_keep_their_spaces_and_escapes() {
+        let mut c = TrainConfig::default();
+        c.apply_file_text(
+            "sample_prompt = \"def \"  # trailing space kept\ndata = C:\\runs\\tiny\n",
+            "q.cfg",
+        )
+        .unwrap();
+        assert_eq!(c.sample_prompt, "def ");
+        assert_eq!(c.data, "C:\\runs\\tiny"); // unquoted: backslashes literal
+        c.apply_file_text(
+            "sample_prompt = \"  say \\\"hi\\\"\\n\\tx \\\\ \\q\"\n",
+            "q.cfg",
+        )
+        .unwrap();
+        assert_eq!(c.sample_prompt, "  say \"hi\"\n\tx \\ \\q");
+        // flags are verbatim too
+        c.apply_flags(&["--sample-prompt".into(), " def f(): ".into()])
+            .unwrap();
+        assert_eq!(c.sample_prompt, " def f(): ");
+        assert!(c.apply_file_text("sample_prompt = \"x\" y\n", "q").is_err());
+        assert!(c.apply_file_text("sample_prompt = \"x\n", "q").is_err());
+        // numbers are still trimmed
+        c.set("n_layer", " 6 ").unwrap();
+        assert_eq!(c.n_layer, 6);
+    }
+
+    #[test]
+    fn run_txt_round_trips_awkward_values() {
+        for prompt in [
+            "def ",
+            " leading",
+            "",
+            "a # b",
+            "quote \" inside",
+            "\"starts with a quote",
+            "back\\slash \\n not a newline",
+            "line one\nline two\r\n\tindented",
+            "plain",
+        ] {
+            let c = TrainConfig {
+                sample_prompt: prompt.to_string(),
+                data: "C:\\data dir\\tiny".to_string(),
+                ..TrainConfig::default()
+            };
+            let text = c.render_all();
+            let mut d = TrainConfig::default();
+            d.apply_file_text(&text, "run.txt")
+                .unwrap_or_else(|e| panic!("{prompt:?}: {e}\n{text}"));
+            assert_eq!(d.sample_prompt, prompt, "{text}");
+            assert_eq!(c, d);
+        }
     }
 
     #[test]

@@ -7,15 +7,20 @@
 //! * `train`: train / resume a model ([`trainer::train`]);
 //! * `generate`: sample from a checkpoint ([`load_model`]), or from a base + LoRA adapter;
 //! * `finetune`: LoRA supervised fine-tuning on prompt/response examples ([`finetune::finetune`]);
-//! * `merge`: fold a LoRA adapter into its base and save a plain checkpoint ([`finetune::merge`]).
+//! * `merge`: fold a LoRA adapter into its base and save a plain checkpoint ([`finetune::merge`]);
+//! * `quantize`: weight-only INT8 / INT4 copy of a checkpoint for CPU inference ([`quantize`]);
+//!   `generate`, `perplexity` and `bench-decode` take either kind of file
+//!   ([`load_inference_model`]).
 
 pub mod config;
 pub mod finetune;
 pub mod trainer;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
-use ferrite_nn::{Gpt, SamplingConfig};
+use ferrite_nn::quant::{QuantGpt, QuantSpec};
+use ferrite_nn::{Config, Decoder, Gpt, SamplingConfig, generation};
 use ferrite_tok::Tokenizer;
 
 pub use config::TrainConfig;
@@ -42,8 +47,25 @@ pub fn load_tokenizer(path: &str) -> Result<Tokenizer, String> {
 /// [`trainer::train`] and load its weights. The tokenizer is `tokenizer` if given, otherwise the
 /// dataset's `tokenizer.json` recorded in the file; either way its hash must match the one the
 /// model was trained with.
+///
+/// Refuses a quantized file ([`quantize`]): training, fine-tuning and merging need the f32
+/// weights; [`load_inference_model`] reads both kinds.
 pub fn load_model(path: &str, tokenizer: Option<&str>) -> Result<(Gpt, Tokenizer), String> {
+    let (model, meta) = load_checkpoint_weights(path)?;
+    let tok = checkpoint_tokenizer(&meta, path, tokenizer)?;
+    Ok((model, tok))
+}
+
+/// The f32 model of a ferrite-train checkpoint plus the file's metadata, without a tokenizer.
+pub fn load_checkpoint_weights(path: &str) -> Result<(Gpt, BTreeMap<String, String>), String> {
     use trainer::meta;
+    let header =
+        ferrite_core::safetensors::load_metadata(path).map_err(|e| format!("{path}: {e}"))?;
+    if QuantGpt::is_quantized_file(&header) {
+        return Err(format!(
+            "{path} is a quantized model; this needs the f32 checkpoint it was made from              (quantized files are for generate, perplexity and bench-decode)"
+        ));
+    }
     let st =
         ferrite_core::safetensors::SafeTensors::load(path).map_err(|e| format!("{path}: {e}"))?;
     let get = |k: &str| {
@@ -58,15 +80,36 @@ pub fn load_model(path: &str, tokenizer: Option<&str>) -> Result<(Gpt, Tokenizer
         .parse()
         .map_err(|_| format!("{path}: bad {} metadata", meta::VOCAB))?;
     let mcfg = cfg.model_config(vocab)?;
+    let model = Gpt::new(mcfg, 0);
+    model
+        .load_weights_from(&st, path)
+        .map_err(|e| format!("{path}: {e}"))?;
+    Ok((model, st.metadata))
+}
+
+/// The tokenizer for a file written by ferrite-train (a checkpoint, or a quantized copy of one):
+/// `tokenizer` if given, otherwise the recorded dataset's `tokenizer.json`; its hash must match
+/// the recorded one.
+fn checkpoint_tokenizer(
+    meta: &BTreeMap<String, String>,
+    path: &str,
+    tokenizer: Option<&str>,
+) -> Result<Tokenizer, String> {
+    use trainer::meta as m;
+    let get = |k: &str| {
+        meta.get(k)
+            .cloned()
+            .ok_or_else(|| format!("{path} has no {k} metadata (not written by ferrite-train?)"))
+    };
     let tok_path = match tokenizer {
         Some(t) => t.to_string(),
-        None => Path::new(&get(meta::DATA_DIR)?)
+        None => Path::new(&get(m::DATA_DIR)?)
             .join(ferrite_data::TOKENIZER_FILE)
             .to_string_lossy()
             .into_owned(),
     };
     let tok = load_tokenizer(&tok_path)?;
-    let want = get(meta::TOKENIZER)?;
+    let want = get(m::TOKENIZER)?;
     let have = ferrite_data::tokenizer_sha256(&tok);
     if want != have {
         return Err(format!(
@@ -74,11 +117,156 @@ pub fn load_model(path: &str, tokenizer: Option<&str>) -> Result<(Gpt, Tokenizer
              checkpoint expects {want})"
         ));
     }
-    let model = Gpt::new(mcfg, 0);
-    model
-        .load_weights_from(&st, path)
-        .map_err(|e| format!("{path}: {e}"))?;
+    Ok(tok)
+}
+
+/// A model loaded for inference: the f32 [`Gpt`] or a weight-quantized [`QuantGpt`].
+pub enum InferenceModel {
+    F32(Gpt),
+    Quant(QuantGpt),
+}
+
+impl InferenceModel {
+    /// The model as the generation API's [`Decoder`].
+    pub fn decoder(&self) -> &dyn Decoder {
+        match self {
+            InferenceModel::F32(m) => m,
+            InferenceModel::Quant(m) => m,
+        }
+    }
+
+    pub fn config(&self) -> &Config {
+        self.decoder().config()
+    }
+
+    /// Parameters of the (original) model.
+    pub fn num_params(&self) -> usize {
+        match self {
+            InferenceModel::F32(m) => m.num_params(),
+            InferenceModel::Quant(m) => m.num_params(),
+        }
+    }
+
+    /// `f32`, or e.g. `INT4 g32, head INT8 (kernel avx2-fma)`.
+    pub fn describe_weights(&self) -> String {
+        match self {
+            InferenceModel::F32(_) => "f32".to_string(),
+            InferenceModel::Quant(m) => format!(
+                "{} (kernel {})",
+                m.spec().describe(),
+                ferrite_core::kernels::qmatmul_path()
+            ),
+        }
+    }
+}
+
+/// Where a model for inference comes from.
+#[derive(Clone, Copy, Debug)]
+pub enum ModelSource<'a> {
+    /// A ferrite-train checkpoint or a quantized file ([`quantize`]); the kind is read from the
+    /// file's metadata.
+    File(&'a str),
+    /// OpenAI GPT-2 weights in Hugging Face's `model.safetensors` ([`Gpt::from_hf_gpt2`]).
+    HfGpt2(&'a str),
+}
+
+/// Load the weights only (no tokenizer). A quantized file loads as [`InferenceModel::Quant`]
+/// and is never converted; an f32 file as [`InferenceModel::F32`].
+pub fn load_inference_weights(
+    src: ModelSource,
+) -> Result<(InferenceModel, BTreeMap<String, String>), String> {
+    match src {
+        ModelSource::HfGpt2(p) => {
+            let m = Gpt::from_hf_gpt2(p).map_err(|e| format!("{p}: {e}"))?;
+            Ok((InferenceModel::F32(m), BTreeMap::new()))
+        }
+        ModelSource::File(p) => {
+            let header =
+                ferrite_core::safetensors::load_metadata(p).map_err(|e| format!("{p}: {e}"))?;
+            if QuantGpt::is_quantized_file(&header) {
+                let m = QuantGpt::load(p).map_err(|e| e.to_string())?;
+                Ok((InferenceModel::Quant(m), header))
+            } else {
+                let (m, meta) = load_checkpoint_weights(p)?;
+                Ok((InferenceModel::F32(m), meta))
+            }
+        }
+    }
+}
+
+/// [`load_inference_weights`] plus the tokenizer. For files written by ferrite-train (and
+/// quantized copies of them) the tokenizer's hash is checked as in [`load_model`]; GPT-2 weights,
+/// and quantized copies of them, record no tokenizer, so `tokenizer` is required.
+pub fn load_inference_model(
+    src: ModelSource,
+    tokenizer: Option<&str>,
+) -> Result<(InferenceModel, Tokenizer), String> {
+    let (model, meta) = load_inference_weights(src)?;
+    let path = match src {
+        ModelSource::File(p) | ModelSource::HfGpt2(p) => p,
+    };
+    let tok = if meta.contains_key(trainer::meta::TOKENIZER) {
+        checkpoint_tokenizer(&meta, path, tokenizer)?
+    } else {
+        let t = tokenizer.ok_or_else(|| {
+            format!("{path} records no tokenizer (GPT-2 weights?); pass --tokenizer")
+        })?;
+        load_tokenizer(t)?
+    };
     Ok((model, tok))
+}
+
+/// Metadata keys a quantized copy keeps from its ferrite-train checkpoint (model shape and
+/// tokenizer, so `generate` can check the tokenizer as for the checkpoint).
+const KEPT_META: &[&str] = &[
+    trainer::meta::MODEL,
+    trainer::meta::VOCAB,
+    trainer::meta::DATASET,
+    trainer::meta::DATA_DIR,
+    trainer::meta::TOKENIZER,
+    trainer::meta::STEP,
+    trainer::meta::BEST_VAL,
+];
+
+/// What [`quantize`] did.
+pub struct QuantizeReport {
+    pub model: QuantGpt,
+    /// Bytes of the written file.
+    pub file_bytes: u64,
+    /// Bytes the same tensors take in f32 (`4 · params`).
+    pub f32_bytes: u64,
+}
+
+/// Quantize a ferrite-train checkpoint (or GPT-2 weights) and write the quantized file
+/// (format: [`ferrite_nn::quant`]). The checkpoint's model and tokenizer metadata are kept, and
+/// `source` records where the weights came from.
+pub fn quantize(src: ModelSource, spec: QuantSpec, out: &str) -> Result<QuantizeReport, String> {
+    let (gpt, meta, source) = match src {
+        ModelSource::File(p) => {
+            let (g, m) = load_checkpoint_weights(p)?;
+            (g, m, format!("ferrite-train checkpoint {p}"))
+        }
+        ModelSource::HfGpt2(p) => (
+            Gpt::from_hf_gpt2(p).map_err(|e| format!("{p}: {e}"))?,
+            BTreeMap::new(),
+            format!("Hugging Face GPT-2 weights {p}"),
+        ),
+    };
+    let q = QuantGpt::quantize(&gpt, spec).map_err(|e| format!("quantizing: {e}"))?;
+    let mut extra: Vec<(&str, &str)> = KEPT_META
+        .iter()
+        .filter_map(|k| meta.get(*k).map(|v| (*k, v.as_str())))
+        .collect();
+    extra.push(("source", source.as_str()));
+    q.save(out, &extra).map_err(|e| format!("{out}: {e}"))?;
+    let file_bytes = std::fs::metadata(out)
+        .map_err(|e| format!("{out}: {e}"))?
+        .len();
+    Ok(QuantizeReport {
+        f32_bytes: 4 * gpt.num_params() as u64,
+        model: q,
+        file_bytes,
+    })
 }
 
 /// Sampling settings for [`generate_text`] and friends.
@@ -166,7 +354,7 @@ fn to_u32(ids: &[usize]) -> Vec<u32> {
 /// Sample after `prompt` and decode the prompt plus the continuation (stopping at the first EOS
 /// or stop token, which is not included). An empty prompt starts from the EOS token.
 pub fn generate_text(
-    model: &Gpt,
+    model: &dyn Decoder,
     tok: &Tokenizer,
     prompt: &str,
     o: &SampleOptions,
@@ -179,7 +367,7 @@ pub fn generate_text(
 /// characters (a token can end inside a multi-byte character), so the pieces concatenate to
 /// exactly the returned string.
 pub fn generate_text_streaming(
-    model: &Gpt,
+    model: &dyn Decoder,
     tok: &Tokenizer,
     prompt: &str,
     o: &SampleOptions,
@@ -193,21 +381,20 @@ pub fn generate_text_streaming(
     let mut utf8 = Utf8Stream::default();
     let mut err = None;
     let cfg = o.sampling_config();
-    model
-        .generate_streaming(&ids, &cfg, |t| {
-            if err.is_some() {
-                return;
+    generation::generate_streaming(model, &ids, &cfg, |t| {
+        if err.is_some() {
+            return;
+        }
+        match tok.decode_bytes(&[t as u32]) {
+            Ok(b) => {
+                let piece = utf8.push(&b);
+                on_text(&piece);
+                text.push_str(&piece);
             }
-            match tok.decode_bytes(&[t as u32]) {
-                Ok(b) => {
-                    let piece = utf8.push(&b);
-                    on_text(&piece);
-                    text.push_str(&piece);
-                }
-                Err(e) => err = Some(e.to_string()),
-            }
-        })
-        .map_err(|e| e.to_string())?;
+            Err(e) => err = Some(e.to_string()),
+        }
+    })
+    .map_err(|e| e.to_string())?;
     if let Some(e) = err {
         return Err(e);
     }
@@ -221,7 +408,7 @@ pub fn generate_text_streaming(
 /// each like [`generate_text`]. Prompt `i` samples with seed `seed + i`, so a batch of one is
 /// exactly [`generate_text`].
 pub fn generate_texts(
-    model: &Gpt,
+    model: &dyn Decoder,
     tok: &Tokenizer,
     prompts: &[String],
     o: &SampleOptions,
@@ -231,9 +418,8 @@ pub fn generate_texts(
         rows.push(prompt_ids(tok, p, o.eos)?);
     }
     let ids: Vec<&[usize]> = rows.iter().map(|(ids, _)| ids.as_slice()).collect();
-    let outs = model
-        .generate_batch(&ids, &o.sampling_config())
-        .map_err(|e| e.to_string())?;
+    let outs =
+        generation::generate_batch(model, &ids, &o.sampling_config()).map_err(|e| e.to_string())?;
     rows.iter()
         .zip(outs)
         .map(|((ids, plen), g)| {

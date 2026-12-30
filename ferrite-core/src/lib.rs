@@ -43,6 +43,8 @@ mod ops;
 mod ops_ext;
 pub mod optim;
 pub mod precision;
+/// Weight-only INT8 / INT4 matrices for CPU inference ([`kernels::qmatmul`]).
+pub mod quant;
 pub mod safetensors;
 mod tensor;
 

@@ -7,6 +7,10 @@
 //!             [--seed 0] [--batch 8] [--limit 0]
 //! ```
 //!
+//! `--ckpt` takes a ferrite-train checkpoint or a quantized file from `ferrite-train quantize`
+//! (INT8 / INT4 weights; the kind is read from the file, recorded in `<out>.meta.json` and never
+//! converted). A quantized copy of GPT-2 weights records no tokenizer, so it needs `--tokenizer`.
+//!
 //! Why not `ferrite-train generate`: its `--prompt-file` takes one prompt per line (HumanEval
 //! prompts span many lines) and it stops only on token ids, while these benchmarks stop on text
 //! sequences such as `"\ndef"` that can span or split tokens. This driver reads the harness's
@@ -25,8 +29,9 @@
 use std::io::{BufWriter, Write};
 use std::time::Instant;
 
-use ferrite_nn::{FinishReason, Gpt, SamplingConfig};
+use ferrite_nn::{FinishReason, SamplingConfig};
 use ferrite_tok::Tokenizer;
+use ferrite_train::{InferenceModel, ModelSource};
 use serde_json::{Value, json};
 
 const USAGE: &str = "usage: ferrite-gen --problems FILE.jsonl --out FILE.jsonl
@@ -143,12 +148,17 @@ fn find_stop(bytes: &[u8], from: usize, stops: &[String]) -> Option<usize> {
     (from..bytes.len()).find(|&i| stops.iter().any(|s| bytes[i..].starts_with(s.as_bytes())))
 }
 
-fn load(a: &Args) -> Result<(Gpt, Tokenizer, Value), String> {
+fn load(a: &Args) -> Result<(InferenceModel, Tokenizer, Value), String> {
     match (a.get("ckpt"), a.get("hf-gpt2")) {
         (Some(c), None) => {
-            let (m, t) = ferrite_train::load_model(c, a.get("tokenizer"))?;
+            let (m, t) =
+                ferrite_train::load_inference_model(ModelSource::File(c), a.get("tokenizer"))?;
+            let kind = match m {
+                InferenceModel::F32(_) => "ferrite-train-checkpoint",
+                InferenceModel::Quant(_) => "ferrite-quantized",
+            };
             let meta = json!({
-                "kind": "ferrite-train-checkpoint",
+                "kind": kind,
                 "path": c,
                 "tokenizer_path": a.get("tokenizer"),
             });
@@ -158,8 +168,7 @@ fn load(a: &Args) -> Result<(Gpt, Tokenizer, Value), String> {
             let tp = a
                 .get("tokenizer")
                 .ok_or("--hf-gpt2 needs --tokenizer DIR (vocab.json + merges.txt)")?;
-            let m = Gpt::from_hf_gpt2(w).map_err(|e| format!("{w}: {e}"))?;
-            let t = ferrite_train::load_tokenizer(tp)?;
+            let (m, t) = ferrite_train::load_inference_model(ModelSource::HfGpt2(w), Some(tp))?;
             let meta = json!({
                 "kind": "huggingface-gpt2-weights-via-ferrite",
                 "path": w,
@@ -207,12 +216,14 @@ fn run() -> Result<(), String> {
     let load_s = t_load.elapsed().as_secs_f64();
     let eos = tok.special_token_id(ferrite_tok::io::GPT2_ENDOFTEXT);
     model_meta["params"] = json!(model.num_params());
-    model_meta["config"] = json!(model.cfg.describe());
+    model_meta["config"] = json!(model.config().describe());
+    model_meta["weights"] = json!(model.describe_weights());
     model_meta["tokenizer_sha256"] = json!(ferrite_data::tokenizer_sha256(&tok));
     eprintln!(
-        "[ferrite-gen] {} params ({}), loaded in {load_s:.1}s; {} problems x {n} samples, batch {batch}",
+        "[ferrite-gen] {} params ({}), weights {}, loaded in {load_s:.1}s; {} problems x {n} samples, batch {batch}",
         model.num_params(),
-        model.cfg.describe(),
+        model.config().describe(),
+        model.describe_weights(),
         problems.len()
     );
 
@@ -254,8 +265,7 @@ fn run() -> Result<(), String> {
             stop_tokens: eos.iter().map(|&e| e as usize).collect(),
             seed: seed.wrapping_add(first as u64),
         };
-        let mut st = model
-            .stream_batch(&prompts, &cfg)
+        let mut st = ferrite_nn::generation::stream_batch(model.decoder(), &prompts, &cfg)
             .map_err(|e| e.to_string())?;
         let b = chunk.len();
         let mut bytes: Vec<Vec<u8>> = vec![Vec::new(); b];
