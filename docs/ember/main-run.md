@@ -192,3 +192,49 @@ $W modal volume put --force ember-runs <dir>/ckpt.safetensors /ember-100m-main/c
 ferrite-train checks the trajectory and the dataset fingerprint (the Kaggle dataset holds the same
 `manifest.json` as the volume), so a wrong config or dataset fails loudly instead of training a
 different run. Keep `eval_iters = 100` (it is in the config file) so the val set stays the same.
+
+## Segment 2: Kaggle 2×T4, steps 760 → 2310
+
+Source: branch `ember-seg2` at `23905e0` (`main` `5d48140` + `sample_prompt = "def"`; `sample_prompt`
+is not a trajectory key, so the checkpoint resumed). Kaggle kernel `ember-main` (private), datasets
+`ember-main-src` (git archive), `ember-100m-main-ckpt` (the run dir, published from the Modal
+volume by a Modal CPU function, not through the laptop) and `ember-starcoder-py-tok16k`.
+Rust 1.101.0, driver 580.178.04 / CUDA 13.0, two Tesla T4 (PCI 00:04.0, 00:05.0), all-reduce over
+p2p. Logs: `C:\Users\dasari\audit\kaggle\ember-main\out-smoke\`, `...\out-seg2\`.
+
+- **Resume checks:** the copied `ckpt.safetensors` had the volume's sha256 (`292a5205…`); ferrite-train
+  accepted the trajectory and dataset fingerprint ("resumed from … at step 760") in both sessions.
+  The smoke session (`--stop_after 780`) and the long session produced the **same** rows 770
+  (train 1.85742) and 780 (train 1.84011): two independent 2×T4 resumes from 760 agree. Val at 780
+  (smoke, `--eval_interval 20`): 1.7941, continuous with 1.8092 at 760.
+- **Throughput (measured, 2×T4, ctx 1024, batch 4 × 64 accum):** steps 770–1130 non-eval rows median
+  **15,954 tokens/s** (15,189–16,645), i.e. 1.64× the single-T4 bench (9,740). All-reduce 74.8 ms/step.
+  From ~2.5 h into the session (step ~1150) throughput fell to a median **9,365 tokens/s**
+  (7,087–9,771, steps 1300–2330). `nvidia-smi` sampled each minute shows both GPUs at 91–100 % for
+  the first 2.5 h and then **idle (0 %) in 8–21 of every 30 minutes**, both GPUs together, power
+  31–46 W while idle, temperatures 69–80 °C. So the GPUs were waiting on the host, not throttled.
+  The cause was not determined; the shards were read from `/kaggle/input` (Modal copies them to
+  local disk first). The next segment's script copies them to `/tmp/data` and logs `vmstat`
+  (untested).
+- **Session:** `--stop_after 3180` was not reached; the 11 h deadline (`timeout`) stopped training
+  at step ~2339 after 39,527 s; the last checkpoint is **step 2310**. Kaggle GPU quota: 1.46 h used
+  before, 12.60 h after the two sessions (smoke 0.13 h).
+- **fp16:** no overflow, no skipped step; loss scale grew 65,536 → 131,072 at step 2000 (2,000 clean
+  steps).
+
+| step | tokens | lr | train loss | **val loss** | grad norm |
+|---:|---:|---:|---:|---:|---:|
+| 780 | 204.5M | 5.96e-4 | 1.8401 | **1.7941** (smoke) | 0.49 |
+| 1140 | 298.8M | 5.89e-4 | 1.7153 | **1.6735** | 0.23 |
+| 1520 | 398.5M | 5.77e-4 | 1.6415 | **1.6056** | 0.20 |
+| 1900 | 498.1M | 5.61e-4 | 1.5977 | **1.5587** | 0.18 |
+| 2280 | 597.7M | 5.41e-4 | 1.5466 | **1.5224** | 0.18 |
+
+Largest train-loss rise between 10-step rows: 0.024; largest grad norm 0.88 (step 830).
+
+State: `ember-runs:/ember-100m-main/` holds step **2310** (605,552,640 of 2,500,853,760 tokens, 24.2%):
+`ckpt.safetensors` sha256 `3fb955ea…d07009`, `best.safetensors` (val 1.5224, step 2280)
+`c24f08fe…64ea`, `log.csv` (rows to 2330; the resume trims rows after 2310), `samples.txt`,
+`config.conf` (now this branch's config, `"def"`), `train-kaggle-seg2-20261230.log`. Backups:
+`bak-760/` and `bak-2310/`. The Kaggle dataset `ember-100m-main-ckpt` has a version at step 2310.
+Modal cost of the transfers: ~$0.06 (billing report).
