@@ -221,11 +221,12 @@ Baseline audit: [FERRITE_AUDIT_REPORT.md](FERRITE_AUDIT_REPORT.md) (commit `5e6c
 - **Limits:** batch 1 only; no tree/adaptive-k/Medusa; no trained draft for Ember 100M yet; multi-row quantized kernel not optimised. 0.21 T4-hours used (draft training).
 - **Logs:** `C:\Users\dasari\audit\kaggle\spec\final\`; details in [guide/04-transformer.md §15](guide/04-transformer.md).
 
-### Ember 100M main run, segment 1 (2026-12-30, `34af3c3`)
+### Ember 100M main run, segments 1-2 (2026-12-30 to 31, `34af3c3`, `23905e0`)
 - **Config** (`ember/main/ember-100m.conf`, rationale in [ember/main-run.md](ember/main-run.md)): 88,099,584 params (12 layers, 768 wide, GQA 12/4, RMSNorm, RoPE, SwiGLU, tied, vocab 16,384), ctx 1024, 4 x 64 accumulation x 1024 = 262,144 tokens/step, **9,540 steps = 2.50B tokens** (0.86 epoch, no token repeated), lr 6e-4 -> 6e-5 cosine, warmup 300, fp16.
 - **Segment 1** on Modal A10G: steps 0-760 (199.2M tokens, 8% of the run), $3.76 of compute (billing report), median 19,069 tokens/s. Survived two laptop network drops and two Modal preemptions by resuming from checkpoints; step 570 was bit-identical in all three launches that reached it.
 - **Validation loss** (409,600 fixed val tokens): 9.854 (step 0), 4.003 (190), 2.288 (380), 1.938 (570), **1.809 (760)**. No fp16 overflows, skipped steps or NaN; grad norm 0.30-0.55 after step 450.
-- **Remaining:** 8,780 steps (2.30B tokens), planned mostly on Kaggle 2xT4 (estimated 37-40 h, not yet measured at ctx 1024), since Modal alone would cost about $38.
+- **Segment 2** on Kaggle 2xT4 (2026-12-31, build `23905e0`, 11.1 T4x2-hours): steps 760-2310 (406M tokens), resume checks passed (checkpoint sha256, trajectory and dataset fingerprint; two independent resumes gave identical rows). Val loss 1.794 (780), 1.674 (1140), 1.606 (1520), 1.559 (1900), **1.522 (2280)**; loss scale grew to 131,072, no overflows. Throughput **15,954 tok/s** median for the first 2.5 h (1.64x one T4), then **9,365 tok/s** with both GPUs idle 8-21 min in every 30 (host-side stall, cause not found; next segment copies the data to local disk and logs `vmstat`).
+- **Progress:** step 2,310 of 9,540 (24.2%, 605.6M tokens). Remaining 7,230 steps (1.90B tokens).
 - **Logs:** `C:\Users\dasari\audit\modal\runs\ember-100m-main\`; checkpoint on Modal volume `ember-runs:/ember-100m-main/`.
 
 ### M7 step 4, data-parallel training on two GPUs (2026-12-30, `9db7c47`..`605c383`)
