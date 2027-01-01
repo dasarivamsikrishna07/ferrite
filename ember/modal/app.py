@@ -44,8 +44,10 @@ import time
 
 import modal
 
-# ---- prices (https://modal.com/pricing and `modal billing rates`, both read 2026-12-30) ----
-GPU_USD_PER_S = {"T4": 0.000150, "L4": 0.000206, "A10G": 0.000275}
+# ---- prices (https://modal.com/pricing and `modal billing rates`: T4/L4/A10G read 2026-12-30,
+# L40S/A100/A100-80GB/H100 read 2027-01-02 -- $1.99, $2.19, $2.69, $4.29 per hour) ----
+GPU_USD_PER_S = {"T4": 0.000150, "L4": 0.000206, "A10G": 0.000275, "L40S": 0.000553,
+                 "A100": 0.000608, "A100-80GB": 0.000747, "H100": 0.001192}
 CPU_USD_PER_CORE_S = 0.0000131
 MEM_USD_PER_GIB_S = 0.00000222
 CPU_CORES = 2.0  # requested per GPU container (billed as max(request, use))
@@ -164,15 +166,21 @@ def build_check(full: bool = True) -> str:
 
 @app.function(timeout=1200, **GPU_KW)
 def bench_suite(cases: list[str], precision: str = "fp16", steps: int = 10) -> list[str]:
-    """`bench_train_step` for each "preset:batch[:ctx]" case; returns the BENCH lines."""
+    """`bench_train_step` for each "preset:batch[:ctx[:accum]]" case; returns the BENCH lines.
+
+    accum defaults to the preset's; `steps` timed steps after 1 warmup step when accum > 8
+    (each step is then already long), otherwise after bench_train_step's default 3."""
     out: list[str] = []
     log: list[str] = []
     _sh("nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader", log)
     out.append("GPU " + log[1])
     for case in cases:
         preset, _, rest = case.partition(":")
-        batch, _, ctx = rest.partition(":")
+        batch, _, rest = rest.partition(":")
+        ctx, _, accum = rest.partition(":")
         b = (f" --batch {batch}" if batch else "") + (f" --ctx {ctx}" if ctx else "")
+        if accum:
+            b += f" --accum {accum}" + (" --warmup 1" if int(accum) > 8 else "")
         _sh(f"set -o pipefail; {BENCH} --preset {preset} --device cuda --precision {precision}"
             f" --steps {steps}{b} 2>&1 | tail -3", log, timeout=600)
         bench = [line for line in log[-2].splitlines() if line.startswith("BENCH")]
