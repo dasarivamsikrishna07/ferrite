@@ -131,10 +131,15 @@ codegen-350M-mono and tiny_starcoder_py (`eval/README.md`). Results file: `eval/
 
 | benchmark | Ember 100M (f32) | Ember 100M (INT4) |
 |---|---:|---:|
-| HumanEval pass@1 (164 problems, verbatim prompt) | {{HUMANEVAL_PASS1}} | {{HUMANEVAL_PASS1_INT4}} |
-| HumanEval pass@1 (stripped prompt) | {{HUMANEVAL_STRIPPED_PASS1}} | |
+| HumanEval pass@1 (164 problems, stripped prompt) | {{HUMANEVAL_STRIPPED_PASS1}} | {{HUMANEVAL_STRIPPED_PASS1_INT4}} |
+| HumanEval pass@1 (verbatim prompt, see below) | {{HUMANEVAL_PASS1}} | |
 | MBPP sanitized pass@1 (257 problems, zero-shot docstring prompt) | {{MBPP_PASS1}} | {{MBPP_PASS1_INT4}} |
 | validation perplexity ({{PPL_TOKENS}} held-out tokens) | {{PPL_F32}} | {{PPL_INT4}} |
+
+The stripped prompt (`prompt.strip()`, as bigcode-evaluation-harness does) is the meaningful
+HumanEval number for Ember: its tokenizer attaches indentation to the following token, so after
+the verbatim prompt's bare trailing newline the model tends to start a new top-level `def` or `#`,
+which ends the completion empty.
 
 For scale, with the same harness: `bigcode/tiny_starcoder_py` scored 9.15% on HumanEval (greedy,
 stripped prompt) and `Salesforce/codegen-350M-mono` 13.41% (pass@1 from 20 samples at T = 0.2;

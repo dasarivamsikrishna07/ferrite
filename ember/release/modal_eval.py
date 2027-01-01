@@ -131,7 +131,11 @@ VOLS = {"/runs": runs_vol, "/data": data_vol}
 
 def _kw(size: tuple[float, int, int], **extra) -> dict:
     cpu, mem, timeout = size
-    return dict(cpu=(cpu, cpu), memory=mem, timeout=timeout, volumes=VOLS, **extra)
+    # scaledown_window=2 (Modal's minimum): every container here runs one call, and the default
+    # 60 s idle window was billed for each of the 47 containers of the dry run (billing report
+    # $0.52 vs $0.31 of in-function time)
+    return dict(cpu=(cpu, cpu), memory=mem, timeout=timeout, volumes=VOLS, scaledown_window=2,
+                **extra)
 
 
 # ---- remote helpers (pure stdlib; unit-tested through ember/release/report.py) ----

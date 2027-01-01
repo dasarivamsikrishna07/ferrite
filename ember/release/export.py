@@ -96,13 +96,31 @@ def count_params(header: dict) -> int:
     return n
 
 
-def model_config(header: dict, ckpt_sha256: str) -> dict:
+def resolved_shape(spec: dict) -> dict:
+    """The model shape with ferrite-train's defaults filled in. In the checkpoint an empty value
+    (and mlp_hidden = 0) means "the preset's default"; `llama = true` selects RMSNorm, RoPE,
+    SwiGLU and no biases (ferrite-train/src/config.rs, ferrite-nn/src/gpt.rs)."""
+    shape = {k: v for k, v in spec.items() if v != "" and not (k == "mlp_hidden" and v == 0)}
+    llama = bool(shape.get("llama"))
+    shape.setdefault("norm", "rmsnorm" if llama else "layernorm")
+    shape.setdefault("pos", "rope" if llama else "learned")
+    shape.setdefault("mlp", "swiglu" if llama else "gelu")
+    shape.setdefault("bias", not llama)
+    c = int(shape["n_embd"])
+    if "mlp_hidden" not in shape:  # Config::mlp_hidden
+        shape["mlp_hidden"] = 8 * max(1, (c + 1) // 3) if shape["mlp"] == "swiglu" else 4 * c
+    shape.setdefault("n_kv_head", shape.get("n_head"))
+    shape["head_dim"] = c // int(shape["n_head"])
+    return shape
+
+
+def model_config(header: dict, ckpt_sha256: str, train_config: dict | None = None) -> dict:
     """config.json: the model shape from the checkpoint's `ferrite_train.model` metadata, plus
     provenance. Ferrite tensor names; this is not a transformers config."""
     meta = header.get("__metadata__", {})
     if "ferrite_train.model" not in meta:
         raise ValueError("checkpoint has no ferrite_train.model metadata (not from ferrite-train?)")
-    shape = parse_conf(meta["ferrite_train.model"])
+    shape = resolved_shape(parse_conf(meta["ferrite_train.model"]))
     vocab = int(meta["ferrite_train.vocab_size"])
 
     def num(k):
@@ -113,6 +131,11 @@ def model_config(header: dict, ckpt_sha256: str) -> dict:
             return None
 
     step = meta.get("ferrite_train.step")
+    training = {"step": int(step) if step and step.isdigit() else step,
+                "val_loss": num("ferrite_train.val_loss")}
+    if train_config:
+        skip = {"device", "data", "out", "devices"}
+        training["config"] = {k: v for k, v in train_config.items() if k not in skip}
     return {
         "library": "ferrite",
         "model_type": "ferrite-gpt",
@@ -123,12 +146,10 @@ def model_config(header: dict, ckpt_sha256: str) -> dict:
         "vocab_size": vocab,
         "num_parameters": count_params(header),
         "tensor_dtype": sorted({t["dtype"] for k, t in header.items() if k != "__metadata__"}),
+        "ferrite_config": meta.get("model_config"),
         "tokenizer": {"file": "tokenizer.json", "format": "ferrite-tok v1",
                       "sha256_canonical": meta.get("ferrite_train.tokenizer_sha256")},
-        "training": {"step": int(step) if step and step.isdigit() else step,
-                     "val_loss": num("ferrite_train.val_loss"),
-                     "best_val": num("ferrite_train.best_val"),
-                     "trajectory": parse_conf(meta.get("ferrite_train.trajectory", ""))},
+        "training": training,
         "source_checkpoint_sha256": ckpt_sha256,
     }
 
@@ -142,7 +163,8 @@ def card_problems(card: str) -> list[str]:
 
 
 def build(ckpt: str, tokenizer: str, card: str, out: str, results: str | None = None,
-          int4: str | None = None, int8: str | None = None, force: bool = False) -> dict:
+          int4: str | None = None, int8: str | None = None, force: bool = False,
+          train_config: str | None = None) -> dict:
     final = pathlib.Path(out)
     if final.exists() and any(final.iterdir()):
         if not force:
@@ -156,7 +178,9 @@ def build(ckpt: str, tokenizer: str, card: str, out: str, results: str | None = 
         shutil.rmtree(outp)
     outp.mkdir(parents=True)
     try:
-        res = _fill(outp, ckpt, tokenizer, card, results, int4, int8)
+        tc = parse_conf(pathlib.Path(train_config).read_text(encoding="utf-8")) \
+            if train_config else None
+        res = _fill(outp, ckpt, tokenizer, card, results, int4, int8, tc)
     except BaseException:
         shutil.rmtree(outp, ignore_errors=True)
         raise
@@ -166,10 +190,10 @@ def build(ckpt: str, tokenizer: str, card: str, out: str, results: str | None = 
     return {**res, "out": str(final)}
 
 
-def _fill(outp: pathlib.Path, ckpt, tokenizer, card, results, int4, int8) -> dict:
+def _fill(outp: pathlib.Path, ckpt, tokenizer, card, results, int4, int8, train_config) -> dict:
     header = safetensors_header(ckpt)
     src_sha = sha256(ckpt)
-    cfg = model_config(header, src_sha)
+    cfg = model_config(header, src_sha, train_config)
     files = {"model.safetensors": ckpt, "tokenizer.json": tokenizer}
     for name, path in (("model-int4.safetensors", int4), ("model-int8.safetensors", int8)):
         if path:
@@ -242,6 +266,8 @@ def main(argv=None) -> int:
     ap.add_argument("--tokenizer", required=True, help="the dataset's tokenizer.json")
     ap.add_argument("--card", required=True, help="model card markdown with YAML front matter")
     ap.add_argument("--results", help="directory with summary.json / summary.md")
+    ap.add_argument("--train-config", help="the run's config file (ember/main/ember-100m.conf), "
+                    "recorded in config.json")
     ap.add_argument("--int4")
     ap.add_argument("--int8")
     ap.add_argument("--out", required=True)
@@ -251,7 +277,8 @@ def main(argv=None) -> int:
     ap.add_argument("--repo-id", help="USER/NAME, needed with --upload")
     ap.add_argument("--env-file", default=str(pathlib.Path(__file__).resolve().parents[3] / ".env"))
     a = ap.parse_args(argv)
-    res = build(a.ckpt, a.tokenizer, a.card, a.out, a.results, a.int4, a.int8, a.force)
+    res = build(a.ckpt, a.tokenizer, a.card, a.out, a.results, a.int4, a.int8, a.force,
+                a.train_config)
     for line in res["files"]:
         print(line)
     blockers = upload_blockers(res)

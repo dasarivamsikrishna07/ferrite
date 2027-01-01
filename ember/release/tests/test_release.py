@@ -13,7 +13,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import export  # noqa: E402
 import report  # noqa: E402
 
-CONF = "n_layer = 2\nn_embd = 8\nn_head = 2\nn_kv_head = 1\nctx_len = 16\nllama = true\n"
+# the form ferrite-train writes (empty = preset default), as in the real Ember checkpoint
+CONF = ("n_layer=2\nn_head=2\nn_kv_head=1\nn_embd=8\nctx_len=16\nllama=true\nnorm=\npos=\nmlp=\n"
+        "bias=\nmlp_hidden=0\n")
 
 
 def write_safetensors(path, tensors: dict, metadata: dict):
@@ -35,8 +37,7 @@ def write_safetensors(path, tensors: dict, metadata: dict):
 def ckpt_meta(**extra):
     return {"ferrite_train.model": CONF, "ferrite_train.vocab_size": "32",
             "ferrite_train.step": "2280", "ferrite_train.val_loss": "1.5224",
-            "ferrite_train.best_val": "1.5224", "ferrite_train.tokenizer_sha256": "ab" * 32,
-            "ferrite_train.trajectory": "lr = 0.0006\nsteps = 9540\n", **extra}
+            "ferrite_train.tokenizer_sha256": "ab" * 32, **extra}
 
 
 def shard(i, n, comp, new_tokens=10, secs=5.0, model=None):
@@ -155,14 +156,26 @@ class ExportTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_resolved_shape_matches_ember(self):
+        spec = export.parse_conf("n_layer=12\nn_head=12\nn_kv_head=4\nn_embd=768\nctx_len=1024\n"
+                                 "llama=true\nnorm=\npos=\nmlp=\nbias=\nmlp_hidden=0\n")
+        s = export.resolved_shape(spec)
+        self.assertEqual((s["mlp_hidden"], s["head_dim"], s["n_kv_head"]), (2048, 64, 4))
+        # 88,099,584 = embedding + 12 x (q, k, v, proj, 3 SwiGLU matrices, 2 norms) + final norm
+        c, kv, h = 768, 4 * 64, s["mlp_hidden"]
+        per_layer = c * c + 2 * c * kv + c * c + 3 * c * h + 2 * c
+        self.assertEqual(16384 * c + 12 * per_layer + c, 88_099_584)
+
     def test_parse_conf(self):
         c = export.parse_conf('a = 1\nb = 2.5\nc = true\nd = "def"\n# x = 9\ne = cuda  # dev\n')
         self.assertEqual(c, {"a": 1, "b": 2.5, "c": True, "d": "def", "e": "cuda"})
 
     def test_build_folder(self):
         out = self.d / "out"
+        conf = self.d / "run.conf"
+        conf.write_text("steps = 9540\nlr = 6e-4\ndevice = cuda\n")
         res = export.build(str(self.ckpt), str(self.tok), str(self.card), str(out),
-                           int4=str(self.q4))
+                           int4=str(self.q4), train_config=str(conf))
         names = sorted(p.name for p in out.iterdir())
         self.assertEqual(names, ["README.md", "SHA256SUMS", "config.json",
                                  "model-int4.safetensors", "model.safetensors", "tokenizer.json"])
@@ -170,8 +183,12 @@ class ExportTests(unittest.TestCase):
         self.assertEqual((cfg["n_layer"], cfg["vocab_size"], cfg["num_parameters"]),
                          (2, 32, 32 * 8 + 8))
         self.assertTrue(cfg["llama"])
+        self.assertEqual((cfg["norm"], cfg["pos"], cfg["mlp"], cfg["bias"]),
+                         ("rmsnorm", "rope", "swiglu", False))
+        self.assertEqual((cfg["mlp_hidden"], cfg["head_dim"]), (24, 4))  # 8 * round(8 / 3)
         self.assertEqual(cfg["training"]["step"], 2280)
-        self.assertEqual(cfg["training"]["trajectory"]["steps"], 9540)
+        self.assertEqual(cfg["training"]["config"]["steps"], 9540)
+        self.assertNotIn("device", cfg["training"]["config"])
         self.assertEqual(cfg["source_checkpoint_sha256"], export.sha256(self.ckpt))
         sums = (out / "SHA256SUMS").read_text().splitlines()
         self.assertEqual(len(sums), 5)
