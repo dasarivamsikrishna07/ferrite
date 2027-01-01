@@ -181,6 +181,44 @@ price and 2.1x its 100M speed, so it gives the most tokens per dollar of the two
 unmeasured**: both attempts sat at `tasks=0` (no container scheduled) until stopped, so no L4 time
 was billed. `app.py` defaults to A10G.
 
+### Bigger GPUs at the main-run shape (`bench`, 2027-01-02)
+
+The Ember main-run shape: `100m` at ctx 1024, fp16, 262,144 tokens per optimizer step (the
+config's 4 x 64), 1 warmup + 3 timed steps per case, one container per GPU, commit 40e4dbe:
+
+    modal run ember/modal/app.py::bench --gpu <GPU> --steps 3 \
+        --cases "100m:4:1024:64,100m:8:1024:32,100m:16:1024:16"
+
+Prices from `modal billing rates` / <https://modal.com/pricing>, read 2027-01-02: L40S $1.99/h,
+A100 (40 GB) $2.19/h, A100-80GB $2.69/h, H100 $4.29/h (A10G still $0.99/h). "Container" adds
+the 2 cores + 8 GiB ($0.158/h).
+
+| GPU | batch x accum | step ms | tokens/s | GPU MiB | tokens/$ container |
+|---|---|---|---|---|---|
+| A10G | 4 x 64 | 13,494 | 19,426 | 14,766 | 60.9M |
+| A10G | 8 x 32, 16 x 16 | OOM | | | |
+| **L40S** | **4 x 64** | 6,861 | **38,209** | 14,966 | **64.0M** |
+| L40S | 8 x 32 | 6,970 | 37,610 | 27,948 | 63.0M |
+| L40S | 16 x 16 | OOM (46 GB) | | | |
+| A100 40GB | 4 x 64 | 8,309 | 31,550 | 14,954 | 48.4M |
+| A100 40GB | 8 x 32 | 7,733 | 33,899 | 27,936 | 52.0M |
+| A100 40GB | 16 x 16 | OOM | | | |
+| A100-80GB | 4 x 64 | 8,017 | 32,697 | 14,954 | 41.3M |
+| A100-80GB | 8 x 32 | 7,279 | 36,013 | 27,936 | 45.5M |
+| A100-80GB | 16 x 16 | 7,129 | 36,772 | 53,828 | 46.5M |
+| H100 | 4 x 64 | 6,085 | 43,082 | 15,112 | 34.9M |
+| H100 | 8 x 32 | 5,148 | 50,917 | 28,094 | 41.2M |
+| H100 | 16 x 16 | 5,017 | 52,250 | 53,986 | 42.3M |
+
+The A10G bench (19,426) is 1.9% above the real segment-1 trainer rate (19,069). **The L40S is the
+only GPU that is both faster (2.0x) and cheaper per token (+5%) than the A10G**, and at the
+config's 4 x 64, so it resumes the main run with no trajectory change. Larger micro-batches only
+pay off on the H100/A100 (HBM bandwidth-bound kernels at batch 4) and still lose to the L40S on
+cost; they also change `batch_size`/`grad_accum`, which are trajectory keys, so ferrite-train
+refuses to resume the main run with them. The full CUDA suites pass on the L40S (sm_89, `check`:
+82 test-result lines, 0 failed); kernels are NVRTC-compiled for the device's own
+`compute_XY`, so no arch list needs changing. The five benches plus the L40S check cost $0.36.
+
 ### Real training on the pilot shards (`train`, A10G)
 
 `pilot30m-a10g-s200`: `ember/pilot/pilot-30m.conf` with `--steps 200 --eval_interval 50
