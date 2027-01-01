@@ -51,8 +51,17 @@ pub enum GenerateError {
     EmptyPrompt(usize),
     /// A prompt holds a token id outside the vocabulary: (row, id, vocab size).
     TokenOutOfVocab(usize, usize, usize),
-    /// A [`SamplingConfig`] setting is invalid ([`SamplingConfig::validate`]'s message).
+    /// A [`SamplingConfig`] setting is invalid ([`SamplingConfig::validate`]'s message), or
+    /// another generation setting is (for example a speculative draft length of 0).
     Config(String),
+    /// Speculative decoding ([`crate::speculative`]) with a draft model whose vocabulary size
+    /// differs from the target's: their token ids would not mean the same tokens.
+    VocabMismatch {
+        /// The target model's vocabulary size.
+        target: usize,
+        /// The draft model's vocabulary size.
+        draft: usize,
+    },
 }
 
 impl fmt::Display for GenerateError {
@@ -66,13 +75,18 @@ impl fmt::Display for GenerateError {
                 )
             }
             GenerateError::Config(m) => write!(f, "invalid sampling settings: {m}"),
+            GenerateError::VocabMismatch { target, draft } => write!(
+                f,
+                "the draft model's vocabulary ({draft} tokens) differs from the target's ({target}); \
+                 speculative decoding needs one shared vocabulary"
+            ),
         }
     }
 }
 
 impl std::error::Error for GenerateError {}
 
-fn check(
+pub(crate) fn check(
     model: &dyn Decoder,
     prompts: &[&[usize]],
     cfg: &SamplingConfig,

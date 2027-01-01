@@ -89,7 +89,28 @@ impl KvCache {
         self.v.iter_mut().for_each(Vec::clear);
         self.len = 0;
     }
+
+    /// Roll back to the first `len` positions: forget every later key and value (keeps the
+    /// allocation). A `len` at or past [`KvCache::len`] changes nothing.
+    ///
+    /// Cached entries depend only on the tokens at and before their own position (causal
+    /// attention; RoPE keys are rotated to their absolute position), so the kept prefix is
+    /// exactly what a cache that had only ever seen those tokens would hold. Speculative decoding
+    /// ([`crate::speculative`]) uses this to drop rejected draft tokens.
+    pub fn truncate(&mut self, len: usize) {
+        if len >= self.len {
+            return;
+        }
+        let keep = len * self.width;
+        self.k.iter_mut().for_each(|k| k.truncate(keep));
+        self.v.iter_mut().for_each(|v| v.truncate(keep));
+        self.len = len;
+    }
 }
+
+/// Input rows the f32 output head processes together, block by block over the vocabulary (see
+/// [`lm_head_f32`]); larger inputs go in groups of this many.
+const SMALL_ROWS: usize = 16;
 
 /// out = x @ w (+ b) for x [m, k], w [k, n], b [n] or empty (no bias).
 ///
@@ -100,11 +121,11 @@ impl KvCache {
 fn linear(x: &[f32], m: usize, w: &[f32], b: &[f32], k: usize, n: usize) -> Vec<f32> {
     debug_assert_eq!(x.len(), m * k);
     debug_assert_eq!(w.len(), k * n);
+    const COLS: usize = 64;
     let mut out = if m >= 4 {
         kernels::matmul(x, w, 1, m, k, n, false)
     } else {
         let mut out = vec![0.0f32; m * n];
-        const COLS: usize = 64;
         for (xr, out_row) in x.chunks(k).zip(out.chunks_mut(n)) {
             let cols = |(blk, o): (usize, &mut [f32])| {
                 let j0 = blk * COLS;
@@ -354,15 +375,57 @@ impl CachedWeights for Gpt {
 }
 
 /// The f32 tied output head (see [`CachedWeights::lm_head`] for [`Gpt`]): `wte` is `[V, C]`.
+///
+/// One row (a decode step) splits the vocabulary across threads. Several rows (a speculative
+/// verification pass, a prefill's full logits) go block by block over the vocabulary, every row
+/// through a block while its `wte` rows are in cache, so the table is read from memory once
+/// rather than once per row. Each logit is the same `dot_rows` either way.
 pub(crate) fn lm_head_f32(wte: &[f32], c: usize, vocab: usize, x: &[f32]) -> Vec<f32> {
-    const PER_TASK: usize = 1024; // vocab rows per parallel task
+    const PER_TASK: usize = 1024; // vocab rows per parallel task (one input row)
+    const PER_BLOCK: usize = 256; // vocab rows per block (several input rows)
     let rows = x.len() / c;
     let mut out = vec![0.0f32; rows * vocab];
+    let par = vocab * c >= PAR_MACS;
+    if rows > 1 {
+        // groups of up to SMALL_ROWS input rows (bounding the scratch buffer); in a group,
+        // block b (vocab rows v0 ..) holds its logits for every row of the group, row-major
+        let mut blocks = vec![0.0f32; rows.min(SMALL_ROWS) * vocab];
+        for (xg, og) in x
+            .chunks(SMALL_ROWS * c)
+            .zip(out.chunks_mut(SMALL_ROWS * vocab))
+        {
+            let g = xg.len() / c;
+            let blocks = &mut blocks[..g * vocab];
+            let block = |(b, ob): (usize, &mut [f32])| {
+                let v0 = b * PER_BLOCK;
+                let width = ob.len() / g;
+                let table = &wte[v0 * c..(v0 + width) * c];
+                for (xr, o) in xg.chunks(c).zip(ob.chunks_mut(width)) {
+                    kernels::dot_rows(xr, table, o);
+                }
+            };
+            if par {
+                blocks
+                    .par_chunks_mut(g * PER_BLOCK)
+                    .enumerate()
+                    .for_each(block);
+            } else {
+                blocks.chunks_mut(g * PER_BLOCK).enumerate().for_each(block);
+            }
+            for (b, ob) in blocks.chunks(g * PER_BLOCK).enumerate() {
+                let (v0, width) = (b * PER_BLOCK, ob.len() / g);
+                for (r, src) in ob.chunks(width).enumerate() {
+                    og[r * vocab + v0..r * vocab + v0 + width].copy_from_slice(src);
+                }
+            }
+        }
+        return out;
+    }
     let task = |xr: &[f32], v0: usize, o: &mut [f32]| {
         kernels::dot_rows(xr, &wte[v0 * c..(v0 + o.len()) * c], o);
     };
     for (xr, orow) in x.chunks(c).zip(out.chunks_mut(vocab)) {
-        if vocab * c >= PAR_MACS {
+        if par {
             orow.par_chunks_mut(PER_TASK)
                 .enumerate()
                 .for_each(|(i, o)| task(xr, i * PER_TASK, o));

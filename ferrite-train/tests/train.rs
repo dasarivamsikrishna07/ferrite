@@ -1028,3 +1028,187 @@ fn cli_quantize_then_generate_perplexity_and_bench() {
     ]);
     assert!(e.contains("exceeds the context"), "{e}");
 }
+
+#[test]
+fn cli_speculative_generate_and_bench() {
+    let dir = tmp("spec");
+    let ds = dataset(&dir);
+    let ds = ds.to_str().unwrap();
+    let target = dir.join("target");
+    let target_s = target.to_str().unwrap();
+    ok(&train_args(ds, target_s));
+    // a smaller draft on the same data (so the same tokenizer): 1 layer, 16 wide
+    let draft = dir.join("draft");
+    let draft_s = draft.to_str().unwrap();
+    let mut a = train_args(ds, draft_s);
+    a.extend(["--n-layer", "1", "--n-embd", "16"]);
+    ok(&a);
+    let best = target.join("best.safetensors");
+    let best_s = best.to_str().unwrap();
+    let dbest = draft.join("best.safetensors");
+    let dbest_s = dbest.to_str().unwrap();
+    let d4 = dir.join("draft-int4.safetensors");
+    let d4_s = d4.to_str().unwrap();
+    ok(&["quantize", "--ckpt", dbest_s, "--bits", "4", "--out", d4_s]);
+    let q8 = dir.join("target-int8.safetensors");
+    let q8_s = q8.to_str().unwrap();
+    ok(&["quantize", "--ckpt", best_s, "--bits", "8", "--out", q8_s]);
+
+    let gen_text = |ckpt: &str, extra: &[&str]| {
+        let mut a = vec![
+            "generate",
+            "--ckpt",
+            ckpt,
+            "--tokens",
+            "10",
+            "--temperature",
+            "0",
+            "--prompt",
+            "Once upon",
+        ];
+        a.extend(extra);
+        let o = run(&a);
+        assert!(
+            o.status.success(),
+            "{a:?}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        (
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    // greedy speculative text equals the target's own greedy text, for f32 and INT8 targets and
+    // f32 and INT4 drafts, streamed or not
+    for t in [best_s, q8_s] {
+        let (want, _) = gen_text(t, &[]);
+        assert!(want.starts_with("Once upon"), "{want}");
+        for d in [dbest_s, d4_s] {
+            for extra in [&["--draft-k", "3"][..], &["--draft-k", "1", "--stream"][..]] {
+                let mut x = vec!["--draft", d];
+                x.extend(extra);
+                let (got, err) = gen_text(t, &x);
+                assert_eq!(got, want, "target {t}, draft {d}, {extra:?}");
+                assert!(err.contains("[target "), "{err}");
+                assert!(err.contains("draft "), "{err}");
+                assert!(err.contains("acceptance "), "{err}");
+            }
+        }
+    }
+    let (_, err) = gen_text(q8_s, &["--draft", d4_s]);
+    assert!(
+        err.contains("weights INT8 g32, head INT8 (kernel "),
+        "{err}"
+    );
+    assert!(
+        err.contains("weights INT4 g32, head INT8 (kernel "),
+        "{err}"
+    );
+    // sampling runs too (any text; the distribution is tested in ferrite-nn)
+    let (s, _) = gen_text(
+        best_s,
+        &["--draft", d4_s, "--temperature", "0.8", "--seed", "3"],
+    );
+    assert!(s.starts_with("Once upon"), "{s}");
+
+    // bench: HumanEval-style jsonl prompts, two draft lengths
+    let prompts = dir.join("prompts.jsonl");
+    fs::write(
+        &prompts,
+        "{\"task_id\": \"a\", \"prompt\": \"Once upon a time the cat\"}\n\
+         {\"task_id\": \"b\", \"prompt\": \"the dog ran to\"}\n",
+    )
+    .unwrap();
+    let out = ok(&[
+        "bench-decode",
+        "--ckpt",
+        q8_s,
+        "--draft",
+        d4_s,
+        "--draft-k",
+        "2,4",
+        "--prompt-file",
+        prompts.to_str().unwrap(),
+        "--tokens",
+        "6",
+    ]);
+    assert!(out.contains("target-only:"), "{out}");
+    assert!(out.contains("speculative k 4:"), "{out}");
+    assert!(
+        out.contains("output identical to target-only greedy"),
+        "{out}"
+    );
+    let spec: Vec<serde_json::Value> = out
+        .lines()
+        .filter_map(|l| l.strip_prefix("RESULT "))
+        .map(|l| serde_json::from_str(l).unwrap())
+        .filter(|v: &serde_json::Value| v["mode"] == "speculative")
+        .collect();
+    assert_eq!(spec.len(), 2, "{out}");
+    for v in &spec {
+        assert_eq!(v["new_tokens"].as_u64(), Some(12), "{v}");
+        let a = v["acceptance"].as_f64().unwrap();
+        assert!((0.0..=1.0).contains(&a), "{v}");
+        assert!(v["tokens_per_s"].as_f64().unwrap() > 0.0, "{v}");
+    }
+    // sampling bench: no identity claim
+    let out = ok(&[
+        "bench-decode",
+        "--ckpt",
+        best_s,
+        "--draft",
+        dbest_s,
+        "--prompt-file",
+        prompts.to_str().unwrap(),
+        "--tokens",
+        "6",
+        "--temperature",
+        "1",
+    ]);
+    assert!(!out.contains("output identical"), "{out}");
+
+    // clear errors
+    let e = fails(&[
+        "generate",
+        "--ckpt",
+        best_s,
+        "--draft",
+        d4_s,
+        "--prompt-file",
+        prompts.to_str().unwrap(),
+    ]);
+    assert!(e.contains("batch size 1"), "{e}");
+    let e = fails(&[
+        "generate",
+        "--ckpt",
+        best_s,
+        "--draft",
+        d4_s,
+        "--draft-k",
+        "0",
+        "--prompt",
+        "the",
+    ]);
+    assert!(e.contains("at least 1"), "{e}");
+    let e = fails(&[
+        "bench-decode",
+        "--ckpt",
+        best_s,
+        "--draft",
+        d4_s,
+        "--draft-k",
+        "0",
+        "--prompt-file",
+        prompts.to_str().unwrap(),
+    ]);
+    assert!(e.contains("--draft-k"), "{e}");
+    let e = fails(&[
+        "generate",
+        "--ckpt",
+        best_s,
+        "--draft",
+        dir.join("missing.safetensors").to_str().unwrap(),
+    ]);
+    assert!(e.contains("missing.safetensors"), "{e}");
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -45,6 +45,11 @@ impl BatchKvCache {
         self.rows[r].clear();
     }
 
+    /// Roll row `r` back to its first `len` positions ([`KvCache::truncate`]).
+    pub fn truncate_row(&mut self, r: usize, len: usize) {
+        self.rows[r].truncate(len);
+    }
+
     /// Forget every row.
     pub fn clear(&mut self) {
         self.rows.iter_mut().for_each(KvCache::clear);
