@@ -1,0 +1,19 @@
+{
+  "id": "vamsikrishna00007/ember-main",
+  "title": "ember-main",
+  "code_file": "run_main.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "vamsikrishna00007/ember-main-src",
+    "vamsikrishna00007/ember-100m-main-ckpt",
+    "vamsikrishna00007/ember-starcoder-py-tok16k"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

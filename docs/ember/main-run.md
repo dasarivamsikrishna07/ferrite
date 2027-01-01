@@ -238,3 +238,10 @@ State: `ember-runs:/ember-100m-main/` holds step **2310** (605,552,640 of 2,500,
 `config.conf` (now this branch's config, `"def"`), `train-kaggle-seg2-20261230.log`. Backups:
 `bak-760/` and `bak-2310/`. The Kaggle dataset `ember-100m-main-ckpt` has a version at step 2310.
 Modal cost of the transfers: ~$0.06 (billing report).
+
+## From segment 3 on: the orchestrator
+
+From the end of Kaggle segment 3 the remaining segments are chained by the deployed Modal app
+`ember-orch` (Kaggle 2×T4 ↔ Modal L40S, $12.60 training cap, laptop off):
+[orchestrator.md](orchestrator.md). `ember/kaggle/ember-main/` holds the Kaggle driver it patches
+and pushes (a copy of segment 3's `run_main.py` and `kernel-metadata.json`).
