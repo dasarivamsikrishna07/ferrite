@@ -535,6 +535,133 @@ There are no f16 scales. The kernels are CPU only: `QuantGpt::quantize` refuses 
 there is no CUDA kernel. A model with LoRA adapters attached is refused, and a quantized model
 cannot be fine-tuned.
 
+## 15. Speculative decoding: a small draft, one verification pass
+
+A decode step at batch 1 reads every weight to produce a single token (section 12). Speculative
+decoding ([Leviathan et al., 2023](https://arxiv.org/abs/2211.17192);
+[Chen et al., 2023](https://arxiv.org/abs/2302.01318)) makes one of those expensive passes produce
+several tokens. A small **draft** model proposes $k$ tokens one at a time. The **target** model
+then scores all of them in one cached forward pass over $k+1$ rows, and an accept/reject rule keeps a
+prefix of the proposals.
+
+**One round** ([`ferrite-nn/src/speculative.rs`](../../ferrite-nn/src/speculative.rs)). Call the
+sequence so far $x$. The draft proposes $d_i \sim q_i$ for $i = 0..k-1$, where $q_i$ is its
+next-token distribution after the same repetition penalty, temperature, top-k and top-p the
+target uses. The target's pass over $[x_{L-1}, d_0, \dots, d_{k-1}]$ gives $p_0, \dots, p_k$.
+Proposal $d_i$ is accepted with probability $\min(1, p_i(d_i)/q_i(d_i))$. At the first rejection,
+the replacement is drawn from the normalised residual $\max(0, p_i - q_i)$ and the round ends. If
+all $k$ proposals are accepted, a bonus token is drawn from $p_k$. Each round therefore emits
+between 1 and $k+1$ tokens. The output distribution is exactly the target's. Token $d$ comes out
+either as an accepted proposal, with probability $\min(p(d), q(d))$, or as a residual draw, with
+probability $\max(0, p(d) - q(d))$, and the two add up to $p(d)$. Both KV caches are then rolled
+back to the accepted length (`KvCache::truncate`). A cached entry depends only on its own position
+and the ones before it, so what remains is exactly the cache that the accepted tokens alone would
+have built.
+
+**Greedy is exact, not approximately equal.** At temperature 0 the rule becomes "accept $d_i$ if it
+is the target's arg-max, otherwise emit the arg-max", and no random numbers are drawn. The
+verification pass computes each row with the same operations, in the same order, as a one-token
+decode step: the GEMM and `qmatmul` sum every output in a fixed order whatever the row count
+(sections 12 and 14). So the logits are bit-identical, and so is the text. The tests check this
+token for token on f32 targets and on INT8 and INT4 targets, against f32, INT8, INT4 and unrelated
+drafts, past the context window and with a draft whose context is shorter. A target drafting for
+itself accepts 100% of proposals, which is a direct check of the bit-identity. The sampled
+distribution is checked with a chi-square test on a vocab-8 model, 20,000 seeded runs, on the
+joint distribution of the first two tokens against exact target probabilities: χ² 54.2 with 63
+degrees of freedom (the 0.001 critical value is 103.5), and 21.2 with 23 (critical 49.8) with
+top-k 5, top-p 0.9 and repetition penalty 1.3. The same counts measured against the *draft's*
+distribution give χ² of 6,351 and 1.1·10⁷, so the test does detect the wrong distribution.
+
+**Scope.** Batch size 1 only; there is no batched speculative decoding. Draft and target can be any
+two `Decoder`s (f32 or quantized, in any mix) with the same vocabulary size; the CLI also checks
+that the tokenizer hashes match. Near the end of either context window $k$ shrinks. Once the draft's
+window is full, or the target's window starts to slide, the stream decodes with the target alone.
+
+```text
+ferrite-train generate --ckpt run/best.safetensors --draft draft/best-int8.safetensors --draft-k 4 --prompt "def "
+ferrite-train bench-decode --ckpt run/best.safetensors --draft draft/best-int8.safetensors \
+    --draft-k 2,3,4,6 --prompt-file humaneval.jsonl --max-prompts 40 --tokens 128
+```
+
+### Measured (Kaggle CPU: 4 vCPU Intel Xeon @ 2.20 GHz with AVX2 + FMA, 31 GB; tested commit `47d040a`)
+
+**Models.** The target is the Ember 30M pilot (`best.safetensors`, validation perplexity 10.80).
+There was no trained draft, so two were trained for this section on the same `ember-smol-tokens`
+data, tokenizer and context of 512. Both are Llama-style, 256 wide, with 4/2 heads, 4,000 steps ×
+8,192 tokens in fp16 on a Kaggle T4. The 2-layer draft has 5.63M parameters, took 272 s to train
+and reaches validation perplexity 39.57. The 4-layer draft has 7.07M parameters, took 426 s and
+reaches 14.26. The GPU session took 760 s in total. Most of each draft's parameters are the
+16,384 × 256 embedding/head table, which is why 4 layers cost only 1.26× the parameters of 2.
+
+**Benchmark.** The prompts are the first 40 HumanEval prompts (revision `7dce6050`, parquet
+sha256-checked, mean 102.6 tokens). Each gets 128 greedy new tokens with no stop token, so
+5,120 tokens per setting. Tokens/s is end to end, prefill included. Every speculative greedy run
+(28 of 28) produced output identical to target-only greedy.
+
+| target | draft | target-only | k=2 | k=3 | k=4 | k=6 |
+|---|---|---|---|---|---|---|
+| f32 | 4-layer f32 | 44.9 tok/s | 46.9 (1.04×) | 51.7 (1.15×) | 53.3 (1.19×) | 52.6 (1.17×) |
+| f32 | 4-layer INT8 | 44.4 | 51.2 (1.15×) | 58.3 (1.31×) | 61.8 (1.39×) | **63.0 (1.42×)** |
+| f32 | 2-layer INT8 | 44.3 | 37.3 (0.84×) | 39.0 (0.88×) | 36.9 (0.83×) | 32.7 (0.74×) |
+| INT8 | 4-layer INT8 | 168.6 | 183.9 (1.09×) | 181.7 (1.08×) | 167.5 (0.99×) | 157.7 (0.94×) |
+| INT8 | 4-layer INT4 | 169.8 | **187.4 (1.10×)** | 184.7 (1.09×) | 167.0 (0.98×) | 159.8 (0.94×) |
+| INT8 | 2-layer INT8 | 167.7 | 152.5 (0.91×) | 137.4 (0.82×) | 113.0 (0.67×) | 92.6 (0.55×) |
+| INT4 | 4-layer INT4 | 172.7 | 185.9 (1.08×) | 183.1 (1.06×) | 167.2 (0.97×) | 161.3 (0.93×) |
+
+Acceptance rate, with tokens per target pass in parentheses (greedy, same runs):
+
+| draft | k=2 | k=3 | k=4 | k=6 |
+|---|---|---|---|---|
+| 4-layer (f32 or INT8) | 0.770 (2.54) | 0.698 (3.09) | 0.643 (3.54) | 0.552 (4.27) |
+| 2-layer INT8 | 0.383 (1.76) | 0.316 (1.94) | 0.249 (1.99) | 0.177 (2.04) |
+
+Sampling (temperature 0.8, top-k 40, seed 1) with the 4-layer INT8 draft: acceptance 0.611 at k=2
+and 0.457 at k=4. Against an f32 target that gave 1.01× and 1.12×; against an INT8 target, 0.96×
+and 0.80×.
+
+**Why the gains are small: the verification pass is not free on this CPU.** The table below is
+from `cargo run --release -p ferrite-nn --example bench_spec`. The models are random-init, so only
+the costs mean anything, not the acceptance. It shows one cached pass over $m$ new rows after a
+64-token prefix, relative to a one-row decode step:
+
+| shape, weights | 1 row | 2 | 3 | 5 | 7 | 9 rows | draft step |
+|---|---|---|---|---|---|---|---|
+| Ember 30M, f32 | 20.9 ms | 1.59× | 2.00× | 2.11× | 2.42× | 2.65× | 0.10× |
+| Ember 30M, INT8 | 4.0 ms | 1.24× | 1.62× | 2.43× | 3.02× | 3.81× | 0.17× |
+| Ember-100M shape, f32 | 46.1 ms | 1.74× | 2.38× | 2.38× | 2.70× | 2.88× | 0.05× |
+| Ember-100M shape, INT8 | 9.4 ms | 1.28× | 1.52× | 2.36× | 2.93× | 3.82× | 0.06× |
+| Ember-100M shape, INT4 | 9.4 ms | 1.30× | 1.56× | 2.56× | 3.10× | 4.15× | 0.07× |
+
+(The draft is a 2-layer, 256-wide INT8 or f32 model of matching weights.) On a GPU a pass over 5
+rows costs about as much as a pass over 1, because a decode step is bound by memory bandwidth. Here
+it costs 2.1 to 2.6×. The f32 path runs 1 to 3 rows through a column-split `axpy` loop and 4 or more through the GEMM, which re-packs the weights on every call. The quantized
+kernel tiles only 4 rows at a time, re-dequantizing the weights for each tile, so its cost grows
+almost linearly past 2 rows. That explains the measurements above. The 4-layer draft decides 3.5
+tokens per target pass at k=4, which is enough to beat the f32 target. The quantized target has a
+cheap one-row step but an expensive multi-row pass, so only k = 2 or 3 gains anything (about
+1.1×). The 2-layer draft agrees too rarely (1.8 to 2.0 tokens per pass) and is slower than
+target-only decoding in every setting measured. Draft quality mattered more than draft speed: the
+2-layer draft is 1.5× faster per step than the 4-layer one but loses overall.
+
+With random weights both models keep predicting their input token again, so they agree 93% of
+the time. At k=4 that gives 1.64× (30M f32), 1.36× (30M INT8), 1.65× (100M f32), 1.50× (100M
+INT8) and 1.37× (100M INT4). These are **not** expected speed-ups for trained models. They are what
+the measured pass costs allow at 0.93 acceptance. No trained draft exists for the Ember-100M run,
+which uses a context of 1024.
+
+This commit also changes how the f32 output head handles several rows at once: it now goes
+block by block over the vocabulary, reading the table once instead of once per row, and gives the
+same logits. In the same session, target-only decoding of the pilot measured 47.9 tok/s f32 and
+210.9 INT8 at batch 1, and 140.2 / 488.5 at batch 8. That is not a regression against section 14's
+39.6 / 149.0 / 108.3 / 372.7, but shared vCPUs vary by about 15% between sessions (section 14), so
+the improvement should not be credited to this change.
+
+Limitations, stated plainly. Batch size 1 only. Nothing is tree-based (no multiple candidate
+continuations), there is no self-speculation (no early exit or Medusa heads), and there is no
+adaptive $k$. The quantized multi-row kernel is the bottleneck, and a wider `qmatmul` tile is the
+obvious next step. Sampling uses a dense distribution over the whole vocabulary for every drafted
+and verified position.
+
 ## What GPT-2 does *not* have (and modern small models do)
 
 GPT-2 lacks rotary position embeddings, grouped-query attention ([GQA](https://arxiv.org/abs/2305.13245)),
