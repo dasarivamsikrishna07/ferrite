@@ -1,0 +1,506 @@
+{
+ "schema": "ember-release-eval/1",
+ "label": "step 2280 (mid-training, NOT final)",
+ "final": false,
+ "date": "2027-01-01T23:01:47+00:00",
+ "code_commit": "40e4dbeb05d1f3086ce49a0b2ab25a5ff3ab35b7",
+ "checkpoint": {
+  "source": "/ember-100m-main/best.safetensors",
+  "sha256": "c24f08feb429cccf98320843023bb7654cc900a91ae824b7afc650254beb64ea",
+  "step": 2280,
+  "val_loss_at_save": 1.5223926,
+  "best_val": null,
+  "tokenizer_sha256": "0eee844512c5ca6b96f1dcb6785b727c781c827eac4f0c55f0191b0d005bcdd4",
+  "params": 88099584,
+  "config": "Config { vocab_size: 16384, ctx_len: 1024, n_embd: 768, n_head: 12, n_layer: 12, arch: Arch { norm: RmsNorm, pos: Rope, mlp: SwiGlu, n_kv_head: Some(4), mlp_hidden: None, bias: false } }"
+ },
+ "files": {
+  "f32": {
+   "path": "/release-dryrun/model.safetensors",
+   "bytes": 352406264,
+   "sha256": "c24f08feb429cccf98320843023bb7654cc900a91ae824b7afc650254beb64ea"
+  },
+  "int8": {
+   "path": "/release-dryrun/model-int8.safetensors",
+   "bytes": 99181192,
+   "sha256": "4a838a6b397b436b64bfbab452be8fe45ac1bd031c824fafd7a97f77674e4a49"
+  },
+  "int4": {
+   "path": "/release-dryrun/model-int4.safetensors",
+   "bytes": 61432456,
+   "sha256": "2b283365e53e1aae255c2fda9eab585e61920c24701d5b73f7d86069f327bb0e"
+  }
+ },
+ "benchmarks": {
+  "humaneval": {
+   "f32": {
+    "run_id": "ember-step-2280-mid-training-not-final-f32-greedy-humaneval",
+    "pass@1": 0.0,
+    "passed": 0,
+    "n_problems": 164,
+    "n_problems_in_dataset": 164,
+    "status_counts": {
+     "failed": 159,
+     "error": 5
+    },
+    "generation_wall_s": 3.9,
+    "generation_shard_seconds_sum": 32.8,
+    "new_tokens": 328,
+    "mean_new_tokens": 2.0,
+    "finish_reasons": {
+     "stop_sequence": 164
+    },
+    "execution_seconds": 5.1,
+    "execution_timeout_s": 20.0,
+    "network": "modal block_network=True; connects to 1.1.1.1:80 and huggingface.co:443 failed",
+    "dataset_revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+    "problems_sha256": "fc9c3c76a434411a4c87abab9814c78b320479d4c22b92a648033f4cc5ccf5d5"
+   }
+  },
+  "humaneval-stripped": {
+   "f32": {
+    "run_id": "ember-step-2280-mid-training-not-final-f32-greedy-humaneval-stripped",
+    "pass@1": 0.012195121951219513,
+    "passed": 2,
+    "n_problems": 164,
+    "n_problems_in_dataset": 164,
+    "status_counts": {
+     "error": 82,
+     "failed": 80,
+     "passed": 2
+    },
+    "generation_wall_s": 164.6,
+    "generation_shard_seconds_sum": 1445.5,
+    "new_tokens": 80240,
+    "mean_new_tokens": 489.2682926829268,
+    "finish_reasons": {
+     "length": 41,
+     "stop_sequence": 123
+    },
+    "execution_seconds": 4.0,
+    "execution_timeout_s": 20.0,
+    "network": "modal block_network=True; connects to 1.1.1.1:80 and huggingface.co:443 failed",
+    "dataset_revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+    "problems_sha256": "e4b21fa41382bd30a00a4e89926e12abe284465fa11052eedc5cdde6d57dc3f5"
+   }
+  },
+  "mbpp": {
+   "f32": {
+    "run_id": "ember-step-2280-mid-training-not-final-f32-greedy-mbpp",
+    "pass@1": 0.0,
+    "passed": 0,
+    "n_problems": 257,
+    "n_problems_in_dataset": 257,
+    "status_counts": {
+     "error": 254,
+     "failed": 3
+    },
+    "generation_wall_s": 172.1,
+    "generation_shard_seconds_sum": 2039.3,
+    "new_tokens": 131584,
+    "mean_new_tokens": 512.0,
+    "finish_reasons": {
+     "length": 249,
+     "stop_sequence": 8
+    },
+    "execution_seconds": 7.6,
+    "execution_timeout_s": 20.0,
+    "network": "modal block_network=True; connects to 1.1.1.1:80 and huggingface.co:443 failed",
+    "dataset_revision": "4bb6404fdc6cacfda99d4ac4205087b89d32030c",
+    "problems_sha256": "b5437f287b6b5857833f00663e7d80b2a909b29fa50b37b5e129a3fd059714be"
+   }
+  }
+ },
+ "perplexity": {
+  "f32": {
+   "ppl": 4.715201670595065,
+   "nll": 1.550791687301168,
+   "scored_tokens": 130944,
+   "window": 1024,
+   "tokens_fnv1a64": "d9a0ce9b997cf6ff",
+   "seconds": 270.4,
+   "threads": 8,
+   "weights_desc": "f32"
+  },
+  "int8": {
+   "ppl": 4.7152646546561,
+   "nll": 1.5508050448720163,
+   "scored_tokens": 130944,
+   "window": 1024,
+   "tokens_fnv1a64": "d9a0ce9b997cf6ff",
+   "seconds": 198.1,
+   "threads": 8,
+   "weights_desc": "INT8 g32, head INT8 (kernel avx2-fma)"
+  },
+  "int4": {
+   "ppl": 4.751495496237262,
+   "nll": 1.558459409807532,
+   "scored_tokens": 130944,
+   "window": 1024,
+   "tokens_fnv1a64": "d9a0ce9b997cf6ff",
+   "seconds": 239.7,
+   "threads": 8,
+   "weights_desc": "INT4 g32, head INT8 (kernel avx2-fma)"
+  }
+ },
+ "decode": {
+  "f32": {
+   "decode_tokens_per_s": 19.212547813611568,
+   "prefill_ms": 170.09500699999998,
+   "prompt_tokens": 32,
+   "new_tokens": 128,
+   "batch": 1,
+   "repeats": 3,
+   "threads": 4,
+   "weights_desc": "f32"
+  },
+  "int8": {
+   "decode_tokens_per_s": 121.19393500812434,
+   "prefill_ms": 62.007131,
+   "prompt_tokens": 32,
+   "new_tokens": 128,
+   "batch": 1,
+   "repeats": 3,
+   "threads": 4,
+   "weights_desc": "INT8 g32, head INT8 (kernel avx2-fma)"
+  },
+  "int4": {
+   "decode_tokens_per_s": 151.1470516425393,
+   "prefill_ms": 55.152368,
+   "prompt_tokens": 32,
+   "new_tokens": 128,
+   "batch": 1,
+   "repeats": 3,
+   "threads": 4,
+   "weights_desc": "INT4 g32, head INT8 (kernel avx2-fma)"
+  }
+ },
+ "speculative": {
+  "skipped": "no draft model trained with the Ember tokenizer (give --draft PATH)"
+ },
+ "machine": {
+  "prepare": {
+   "cpu_model": "unknown",
+   "threads": 2,
+   "commit": "40e4dbeb05d1f3086ce49a0b2ab25a5ff3ab35b7"
+  },
+  "bench": {
+   "cpu_model": "unknown",
+   "threads": 4,
+   "commit": "40e4dbeb05d1f3086ce49a0b2ab25a5ff3ab35b7"
+  }
+ },
+ "settings": {
+  "max_new_tokens": 512,
+  "batch": 8,
+  "limit": 0,
+  "ppl_tokens": 131072,
+  "bench_tokens": 128,
+  "data": "ember-starcoder-py-tok16k",
+  "bench_repeats": 3,
+  "shards": {
+   "humaneval": 11,
+   "humaneval-stripped": 11,
+   "mbpp": 17
+  },
+  "final": false,
+  "eval_weights": [
+   "f32"
+  ],
+  "pipeline_commit": "e7234fa9fdd116334c822ab9f199588c3a7a84bf",
+  "binaries_commit": "40e4dbeb05d1f3086ce49a0b2ab25a5ff3ab35b7"
+ },
+ "timing": {
+  "wall_s": 297.2,
+  "until_generation_done_s": 201.2,
+  "prepare_s": 12.3
+ },
+ "cost": {
+  "calls": [
+   {
+    "fn": "prepare",
+    "seconds": 12.3,
+    "usd": 0.0004,
+    "note": "ckpt=/ember-100m-main/best.safetensors scratch=/release-dryrun"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 6.0,
+    "usd": 0.0004,
+    "note": "humaneval f32 0/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 6.2,
+    "usd": 0.0004,
+    "note": "humaneval f32 1/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 6.0,
+    "usd": 0.0004,
+    "note": "humaneval f32 2/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 5.4,
+    "usd": 0.0003,
+    "note": "humaneval f32 3/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 5.3,
+    "usd": 0.0003,
+    "note": "humaneval f32 4/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 4.0,
+    "usd": 0.0002,
+    "note": "humaneval f32 5/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 6.9,
+    "usd": 0.0004,
+    "note": "humaneval f32 6/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 4.9,
+    "usd": 0.0003,
+    "note": "humaneval f32 7/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 6.1,
+    "usd": 0.0004,
+    "note": "humaneval f32 8/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 6.2,
+    "usd": 0.0004,
+    "note": "humaneval f32 9/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 5.8,
+    "usd": 0.0004,
+    "note": "humaneval f32 10/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 167.6,
+    "usd": 0.0103,
+    "note": "humaneval-stripped f32 0/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 134.2,
+    "usd": 0.0082,
+    "note": "humaneval-stripped f32 1/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 150.4,
+    "usd": 0.0092,
+    "note": "humaneval-stripped f32 2/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 106.4,
+    "usd": 0.0065,
+    "note": "humaneval-stripped f32 3/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 125.2,
+    "usd": 0.0077,
+    "note": "humaneval-stripped f32 4/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 152.3,
+    "usd": 0.0093,
+    "note": "humaneval-stripped f32 5/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 100.0,
+    "usd": 0.0061,
+    "note": "humaneval-stripped f32 6/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 147.4,
+    "usd": 0.009,
+    "note": "humaneval-stripped f32 7/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 147.8,
+    "usd": 0.0091,
+    "note": "humaneval-stripped f32 8/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 94.3,
+    "usd": 0.0058,
+    "note": "humaneval-stripped f32 9/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 150.9,
+    "usd": 0.0092,
+    "note": "humaneval-stripped f32 10/11"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 175.1,
+    "usd": 0.0107,
+    "note": "mbpp f32 0/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 98.5,
+    "usd": 0.006,
+    "note": "mbpp f32 1/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 109.7,
+    "usd": 0.0067,
+    "note": "mbpp f32 2/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 104.0,
+    "usd": 0.0064,
+    "note": "mbpp f32 3/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 115.0,
+    "usd": 0.007,
+    "note": "mbpp f32 4/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 115.8,
+    "usd": 0.0071,
+    "note": "mbpp f32 5/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 113.8,
+    "usd": 0.007,
+    "note": "mbpp f32 6/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 114.8,
+    "usd": 0.007,
+    "note": "mbpp f32 7/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 98.4,
+    "usd": 0.006,
+    "note": "mbpp f32 8/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 137.4,
+    "usd": 0.0084,
+    "note": "mbpp f32 9/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 140.2,
+    "usd": 0.0086,
+    "note": "mbpp f32 10/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 144.3,
+    "usd": 0.0088,
+    "note": "mbpp f32 11/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 91.6,
+    "usd": 0.0056,
+    "note": "mbpp f32 12/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 129.9,
+    "usd": 0.008,
+    "note": "mbpp f32 13/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 102.7,
+    "usd": 0.0063,
+    "note": "mbpp f32 14/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 137.1,
+    "usd": 0.0084,
+    "note": "mbpp f32 15/17"
+   },
+   {
+    "fn": "gen_shard",
+    "seconds": 156.7,
+    "usd": 0.0096,
+    "note": "mbpp f32 16/17"
+   },
+   {
+    "fn": "score",
+    "seconds": 6.4,
+    "usd": 0.0004,
+    "note": "ember-step-2280-mid-training-not-final-f32-greedy-humaneval"
+   },
+   {
+    "fn": "score",
+    "seconds": 6.0,
+    "usd": 0.0004,
+    "note": "ember-step-2280-mid-training-not-final-f32-greedy-humaneval-stripped"
+   },
+   {
+    "fn": "score",
+    "seconds": 9.0,
+    "usd": 0.0006,
+    "note": "ember-step-2280-mid-training-not-final-f32-greedy-mbpp"
+   },
+   {
+    "fn": "perplexity",
+    "seconds": 270.4,
+    "usd": 0.0307,
+    "note": "f32"
+   },
+   {
+    "fn": "perplexity",
+    "seconds": 198.1,
+    "usd": 0.0225,
+    "note": "int8"
+   },
+   {
+    "fn": "perplexity",
+    "seconds": 239.7,
+    "usd": 0.0273,
+    "note": "int4"
+   },
+   {
+    "fn": "bench",
+    "seconds": 38.8,
+    "usd": 0.0024,
+    "note": "f32,int8,int4"
+   }
+  ],
+  "usd_estimated": 0.3066,
+  "note": "container seconds x CPU+memory rate; image builds not included"
+ }
+}
