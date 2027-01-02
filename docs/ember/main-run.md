@@ -239,6 +239,84 @@ State: `ember-runs:/ember-100m-main/` holds step **2310** (605,552,640 of 2,500,
 `bak-760/` and `bak-2310/`. The Kaggle dataset `ember-100m-main-ckpt` has a version at step 2310.
 Modal cost of the transfers: ~$0.06 (billing report).
 
+## Segment 3: Kaggle 2×T4, steps 2310 → 4530
+
+Source: `main` at `40e4dbe` (archived from branch `ember-seg3`), same kernel and datasets as segment 2.
+Logs: `C:\Users\dasari\audit\kaggle\ember-main\out-seg3-smoke\`, `...\out-seg3\`.
+
+### The segment-2 stall
+
+- **What the segment-2 logs actually show.** The slow phase was about 11.4 s of host time added to
+  every step, not minutes-long pauses. Steps 1400–2330 took a median 27.8 s (10-step rows of 278 s;
+  the longest row was 370 s), against 16.4 s in the fast phase. 41.6 % of the 60 s `nvidia-smi` samples
+  from 21:00 on read 0 %, which matches 1 − 16.4/27.8 = 0.41. The "8–21 idle minutes in every 30" came
+  from sampling: two ~28–30 s steps fit in one 60 s sample interval, so the sample phase drifted
+  slowly through the idle part of each step and produced long runs of 0 %. A 20-minute run of 0 %
+  samples (21:19–21:38) overlaps rows that each took ~290 s. The idle time did not line up with
+  checkpoints or evals. Checkpoint rows cost ~8 s per 30 steps in the fast phase (visible as every
+  third row at ~15.2k instead of ~15.95k tok/s).
+- **Likely cause.** `env.log` shows that `/kaggle/input/datasets/.../ember-starcoder-py-tok16k` is a
+  **`fuse.gcsfuse`** mount, i.e. Cloud Storage over the network. The trainer reads every window
+  synchronously at the start of a step: 256 reads of 2 KB (`ShardReader::read`, seek + `read_exact`),
+  one after another, on the thread that drives the GPUs. The 6.1 GB of shards fit in the page cache
+  after the start-up sha256 check. The slowdown began ~2.5 h in (step ~1140) and got worse over
+  ~40 min. By then ~13 checkpoints of 1.06 GB had been written to `/kaggle/working`, which is a loop
+  device, so every write passes through the page cache. That matches shard pages being pushed out of
+  the cache, after which each window becomes a network read (~45 ms each × 256 ≈ 11.4 s per step).
+  This was not reproduced in a controlled test; the fix below is consistent with it.
+- **Ruled out in segment 3** (`mon.log` every 60 s, `vmstat -t 60`, `nvidia-smi` every 7 s):
+  CPU steal 0 (vmstat `st` 0 throughout, us 43 / sy 5 / id 52 / wa 0.2); no swap (none configured);
+  `/kaggle/working` at 7 % of its 20 GB. The page cache was full the whole session (MemFree ~4.7–5.9 GB,
+  Cached ~21.5–23.7 GB out of 32 GB). GPU clock-event reason 0x4 (SW power cap) in 9,906 of 10,216
+  busy samples: the T4s sit at their 70 W cap, the same as in the fast phase of segment 2.
+
+### What changed (script only, no Rust change)
+
+`run_main.py` copies the dataset to **`/dev/shm/data`** (tmpfs, 14 GB; the copy took 24 s) and
+trains from there. tmpfs pages are never evicted (no swap), so shard reads can no longer miss the
+cache, whatever the checkpoint writes do. If `/dev/shm` is too small it falls back to
+`/tmp/data`. The script also checks `best.safetensors` against its sha256 alongside `ckpt`, and
+logs `mon.log`, `vmstat.log` and `smi.csv` (7 s, with SM clock, pstate and clock-event reasons).
+`ckpt_interval` stays at 30.
+
+Evidence that it worked: the trainer's `/proc/<pid>/io` `read_bytes` stayed at **158.8 MB** (all of it
+at start-up) from 18:13 to 04:11 UTC, while `rchar` grew 9.03 → 10.19 GB. So ~1.2 GB of window reads
+were served from RAM with no block I/O. Throughput stayed flat for 10 h (below). Only 3.2 % of the 7 s
+GPU-0 samples during training read < 10 %.
+
+### Session
+
+- **Smoke** (`--stop_after 2340`, 660 s): the checkpoint matched `3fb955ea…` and `best` matched
+  `c24f08fe…`. It resumed at 2310 and reproduced segment 2's rows **2320 (train 1.54982) and 2330
+  (1.55890)** exactly, at 16,214 / 15,449 tok/s where segment 2 ran at 9,448 / 9,692.
+- **Long session** (kernel version 4, `--stop_after 4530 --eval_interval 380`, 11 h deadline): it
+  reached **4530** by `stop_after` after 35,942 s of training (36,038 s for the whole script). The
+  final checkpoint was written and the trainer exited with 0. Checks: the same two sha256s on input,
+  trajectory and dataset fingerprint accepted ("resumed from … at step 2310").
+- **Throughput:** 16,215 tok/s over the whole session including evals and checkpoints (16.16 s/step).
+  Median of the non-eval rows per window: 2320–2800 **16,540**, 2800–3400 16,524, 3400–4000 16,517,
+  4000–4530 16,502 (min 15,574, max 16,857). There was no slow phase. That is 1.70× the single-T4 bench
+  and 1.04× segment 2's fast phase. All-reduce 74.8 ms/step.
+- **fp16:** no overflow, no skipped step. The loss scale grew 131,072 → 262,144 at step 4000.
+
+| step | tokens | lr | train loss | **val loss** | grad norm |
+|---:|---:|---:|---:|---:|---:|
+| 2660 | 697.3M | 5.18e-4 | 1.5208 | **1.4948** | 0.19 |
+| 3040 | 796.9M | 4.91e-4 | 1.4769 | **1.4715** | 0.16 |
+| 3420 | 896.5M | 4.62e-4 | 1.4832 | **1.4521** | 0.17 |
+| 3800 | 996.1M | 4.30e-4 | 1.4624 | **1.4350** | 0.16 |
+| 4180 | 1,095.8M | 3.97e-4 | 1.4433 | **1.4200** | 0.16 |
+| 4530 | 1,187.5M | 3.66e-4 | 1.4309 | (no eval) | 0.16 |
+
+Largest train-loss rise between 10-step rows: 0.027. Largest grad norm 0.23.
+
+Output (`out-seg3\run\`): `ckpt.safetensors` at **step 4530** (1,187,512,320 of 2,500,853,760 tokens,
+47.5 %), sha256 `44605894580bcccfa0d676f7fe256ace951905cea7384abcf9ae4558ad264e64`. The kernel logged
+it and the laptop copy matches. `best.safetensors` (val 1.4200, step 4180) is
+`e81ed9f7f0cbe5fc683cf37d972cbfb8070d5c3ecdf7207fcf5d4a2b1dff19c0`, which also matches.
+`log.csv` ends at row 4530. Moving the checkpoint onto the Modal volume is left to the `ember-orch`
+orchestrator and is not part of this segment.
+
 ## From segment 3 on: the orchestrator
 
 From the end of Kaggle segment 3 the remaining segments are chained by the deployed Modal app
